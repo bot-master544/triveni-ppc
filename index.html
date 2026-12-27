@@ -697,9 +697,57 @@ function notify(kind, text){
   }
 }
 
+/* Haptic Feedback (Android Vibration API + iOS 18+ Safari Switch Haptic Fallback) */
+let _iosHapticLabel = null;
+function _initIosHaptic(){
+  if(_iosHapticLabel) return _iosHapticLabel;
+  try{
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden";
+    const inp = document.createElement("input");
+    inp.type = "checkbox";
+    inp.id = "_triveniHapticSw";
+    inp.setAttribute("switch", "");
+    const lbl = document.createElement("label");
+    lbl.htmlFor = "_triveniHapticSw";
+    wrap.appendChild(inp);
+    wrap.appendChild(lbl);
+    document.body.appendChild(wrap);
+    _iosHapticLabel = lbl;
+  }catch(e){}
+  return _iosHapticLabel;
+}
+
+function haptic(style="light"){
+  try{
+    if(navigator && typeof navigator.vibrate === "function"){
+      if(style === "success") navigator.vibrate([18, 38, 28]);
+      else if(style === "error") navigator.vibrate([32, 32, 32]);
+      else if(style === "medium") navigator.vibrate(22);
+      else navigator.vibrate(12);
+      return;
+    }
+    const lbl = _initIosHaptic();
+    if(lbl) lbl.click();
+  }catch(e){}
+}
+
+document.addEventListener("pointerdown", (e) => {
+  const target = e.target && e.target.closest
+    ? e.target.closest("button, a, [data-go], [data-nav], .flow-step, .kpi, .menu-item, .almirah-intro-bg, input[type='checkbox'], select")
+    : null;
+  if(!target || target.disabled) return;
+  if(target.classList && (target.classList.contains("teal") || target.classList.contains("primary") || target.classList.contains("bad"))){
+    haptic("medium");
+  }else{
+    haptic("light");
+  }
+}, {passive: true});
+
 let submitPopTimer = null;
 function showSubmitPopup(title, subtitle, badge, kind="ok", nextTab=null, nextLabel=null){
   clearTimeout(submitPopTimer);
+  haptic(kind === "warn" ? "error" : "success");
   const existing = document.querySelector(".submit-pop-bg");
   if(existing) existing.remove();
   const isWarn = kind === "warn";
@@ -790,6 +838,7 @@ function playAlmirahOpenAnimation(userName){
     const hint = document.getElementById("almirahTapHint");
     if(st) st.classList.add("open");
     if(hint) hint.classList.add("hide");
+    haptic("medium");
     playNotifChime();
     setTimeout(() => {
       bg.classList.add("fade-out");
