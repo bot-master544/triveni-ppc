@@ -757,8 +757,15 @@ function logAudit(action, shop, ref, detail){
 const NOTIF_READ_KEY = "triveni.ppc.lastReadNotif";
 let _initialSyncDone = false;
 
-function getUnreadNotifCount(){
+function getVisibleNotifications(){
   const list = state.notifications || [];
+  if(!state.user) return [];
+  const role = state.user.role;
+  return list.filter(n => !Array.isArray(n.roles) || !n.roles.length || n.roles.includes(role));
+}
+
+function getUnreadNotifCount(){
+  const list = getVisibleNotifications();
   if(!list.length) return 0;
   let lastRead = "";
   try{ lastRead = localStorage.getItem(NOTIF_READ_KEY) || ""; }catch(e){}
@@ -768,7 +775,7 @@ function getUnreadNotifCount(){
 }
 
 function markAllNotifsRead(){
-  const list = state.notifications || [];
+  const list = getVisibleNotifications();
   if(list.length){
     try{ localStorage.setItem(NOTIF_READ_KEY, list[0].id); }catch(e){}
   }
@@ -917,24 +924,25 @@ function sendDeviceNotification(title, body){
   }
 }
 
-function pushNotification(type, title, detail){
+function pushNotification(type, title, detail, roles, byOverride){
   const item = {
     id: uid(),
     type,
     title,
     detail,
-    by: state.user ? state.user.name : "System",
+    roles: Array.isArray(roles) && roles.length ? roles : null,
+    by: byOverride || (state.user ? state.user.name : "System"),
     byId: state.user ? state.user.id : "",
     at: new Date().toLocaleTimeString("en-IN", {hour:"2-digit", minute:"2-digit"}),
     date: todayISO()
   };
   state.notifications.unshift(item);
   state.notifications = state.notifications.slice(0, 40);
-  markAllNotifsRead();
+  if(state.user) markAllNotifsRead();
 }
 
 function openNotificationsModal(){
-  const list = state.notifications || [];
+  const list = getVisibleNotifications();
   const canSysNotif = ("Notification" in window);
   const perm = canSysNotif ? Notification.permission : "unsupported";
   const bg = document.createElement("div");
@@ -960,11 +968,12 @@ function openNotificationsModal(){
               <div class="item-row">
                 <div class="item-main">
                   <div class="item-title">
-                    <span class="pill ${n.type==="target"?"warn":"teal"}">${n.type==="target"?"Target":"Report"}</span>
+                    <span class="pill ${n.type==="member_reg"?"bad":(n.type==="target"?"warn":"teal")}">${n.type==="member_reg"?"Approval":(n.type==="target"?"Target":"Report")}</span>
                     <span>${esc(n.title)}</span>
                   </div>
                   <div class="item-meta">${esc(n.detail)} · ${esc(n.by)} · ${esc(n.date)} ${esc(n.at)}</div>
                 </div>
+                ${(n.type==="member_reg" && canManageMembers()) ? `<div class="item-right"><button type="button" class="ok sm" data-nf-members="1">Review →</button></div>` : ""}
               </div>
             `).join("")}
           </div>
@@ -976,6 +985,9 @@ function openNotificationsModal(){
   const close = () => { bg.remove(); render(); };
   bg.querySelector("#nfX").onclick = close;
   bg.onclick = e => { if(e.target === bg) close(); };
+  bg.querySelectorAll("[data-nf-members]").forEach(b => {
+    b.onclick = () => { bg.remove(); state.tab = "members"; render(); };
+  });
   if(bg.querySelector("#btnMarkRead")){
     bg.querySelector("#btnMarkRead").onclick = () => { markAllNotifsRead(); close(); };
   }
@@ -1067,7 +1079,7 @@ function syncFromServer(forceFull){
             if(refreshedMe) state.user = refreshedMe;
           }
           if(_initialSyncDone && state.user){
-            const fresh = (state.notifications || []).filter(n => !prevNotifIds.has(n.id) && n.byId !== state.user.id);
+            const fresh = getVisibleNotifications().filter(n => !prevNotifIds.has(n.id) && n.byId !== state.user.id);
             if(fresh.length){
               const latest = fresh[0];
               playNotifChime();
@@ -1782,6 +1794,7 @@ function render(){
           blocked: false, pending: true
         });
         logAudit("Self-Registered", "Members", loginId, `${name} · Mob ${mobile} (Pending Approval)`);
+        pushNotification("member_reg", "Approve Member Registration", `${name} (${role.toUpperCase()}) · ID: ${loginId} · Mob: ${mobile}`, ["admin", "manager"], name);
         saveState();
         state.authMode = "login";
         render();
@@ -2198,6 +2211,13 @@ function renderHomeTab(el){
       </div>
       <div class="welcome-date">${esc(dateNice)}</div>
     </div>
+
+    ${(canManageMembers() && state.users.some(u => u.pending)) ? `
+      <div class="toast warn no-print" style="cursor:pointer" data-go="members">
+        <span>👤 ${state.users.filter(u => u.pending).length} new member registration(s) waiting for your approval</span>
+        <span class="pill warn">Review →</span>
+      </div>
+    ` : ""}
 
     <div class="kpis">
       <div class="kpi" style="cursor:pointer" data-go="lots"><small>In Production Lots</small><b>${prodLots.length}</b></div>
