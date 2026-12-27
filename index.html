@@ -284,6 +284,16 @@ button.sm{height:30px;padding:0 10px;font-size:12px;border-radius:8px}
 table.tbl{width:100%;border-collapse:collapse;font-size:12.6px}
 table.tbl th,table.tbl td{padding:8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 table.tbl th{background:#f0f4f8;color:var(--brand);font-size:11px;text-transform:uppercase;letter-spacing:.03em}
+
+/* Exact Lot Register / Daily Production Matrix Table */
+table.mx-tbl{width:100%;border-collapse:collapse;font-size:12px;background:#fff;border:1.5px solid #222}
+table.mx-tbl th,table.mx-tbl td{border:1px solid #334e68;padding:6px 7px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.mx-tbl thead th{background:#ffff00;color:#111;font-weight:800;font-size:11.5px;border-color:#222}
+table.mx-tbl thead tr.mx-sub th{background:#fff885;font-size:10.5px;padding:3px 5px}
+table.mx-tbl tr.mx-total td{background:#fff;font-weight:800;font-size:12.5px;border-top:2px solid #111;border-bottom:2.5px solid #111;color:#111}
+table.mx-tbl tbody tr:nth-child(even){background:#fafcfe}
+table.mx-tbl td.mx-lot{font-weight:700;text-align:left;color:#111}
+table.mx-tbl td.mx-mod{font-weight:700;color:#111}
 .num{text-align:right!important;font-variant-numeric:tabular-nums}
 
 /* Switch Row */
@@ -619,6 +629,8 @@ let state = {
   reportMode: "weekly",
   reportWeekEnd: todayISO(),
   reportMonth: todayISO().slice(0,7),
+  reportShop: "mc",
+  reportMetric: "body",
   selectedMcLotId: "",
   selectedFabLotId: "",
   toast: null,
@@ -3784,42 +3796,245 @@ function renderMembersTab(el){
   });
 }
 
-/* REPORTS TAB: SHOW ONLY REPORT DATA — NO RULES! */
+/* REPORTS TAB: LOT-WISE DAILY PRODUCTION MATRIX FORMAT */
 function shiftDateISO(iso, days){
   const d = new Date(iso + "T00:00:00");
   d.setDate(d.getDate() + days);
   return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
 }
 
+function fmtDMYDash(iso){
+  if(!iso || iso.length < 10) return "";
+  const [y,m,d] = iso.slice(0,10).split("-");
+  return `${d}-${m}-${y}`;
+}
+
+function fmtDMYDot(iso){
+  if(!iso || iso.length < 10) return "";
+  const [y,m,d] = iso.slice(0,10).split("-");
+  return `${d}.${m}.${y}`;
+}
+
+function fmtNum(n){
+  return whole(n).toLocaleString("en-IN");
+}
+
 function getReportWindow(mode){
   if(mode === "weekly"){
     const endISO = state.reportWeekEnd || todayISO();
-    const startISO = shiftDateISO(endISO, -6);
-    return {startISO, endISO, label:`${startISO} to ${endISO}`, title:`WEEKLY PRODUCTION REPORT (${startISO} to ${endISO})`};
+    const startISO = shiftDateISO(endISO, -5); // 6-day production week (Mon-Sat style)
+    const dates = [];
+    for(let i = 0; i < 6; i++) dates.push(shiftDateISO(startISO, i));
+    return {startISO, endISO, dates, label:`${fmtDMYDash(startISO)} to ${fmtDMYDash(endISO)}`, title:`WEEKLY PRODUCTION REPORT (${fmtDMYDash(startISO)} to ${fmtDMYDash(endISO)})`};
   }
   const ym = state.reportMonth || todayISO().slice(0,7);
   const [y, m] = ym.split("-").map(Number);
   const lastDay = new Date(y, m, 0).getDate();
-  return {startISO: `${ym}-01`, endISO: `${ym}-${String(lastDay).padStart(2, "0")}`, label: ym, title:`MONTHLY PRODUCTION REPORT (${ym})`};
+  const dates = [];
+  for(let day = 1; day <= lastDay; day++){
+    dates.push(`${ym}-${String(day).padStart(2,"0")}`);
+  }
+  return {startISO: `${ym}-01`, endISO: `${ym}-${String(lastDay).padStart(2, "0")}`, dates, label: ym, title:`MONTHLY PRODUCTION REPORT (${ym})`};
+}
+
+function buildMatrixReportData(mode, shopKey, metric){
+  const win = getReportWindow(mode);
+  const dates = win.dates;
+  const shopMeta = SHOPS.find(s => s.key === shopKey) || SHOPS[0];
+  const qtyField = metric === "door" ? "doorQty" : "bodyQty";
+  const allShopSubs = state.submissions.filter(s => !s.reverted && s.shop === shopKey);
+  const rows = [];
+
+  if(shopKey === "mc" || shopKey === "fab"){
+    const activeLots = state.lots.filter(l => !l.archived).slice().reverse();
+    activeLots.forEach((l, idx) => {
+      const lotSubs = allShopSubs.filter(s => s.lotId === l.id);
+      const lotQty = whole(l[qtyField]);
+      const doneTotal = lotSubs.reduce((a, r) => a + whole(r[qtyField]), 0);
+      const pendingQty = Math.max(0, lotQty - doneTotal);
+
+      const subDates = lotSubs.map(s => s.date).filter(Boolean).sort();
+      const startDate = subDates[0] || "";
+      const endDate = (pendingQty === 0 && subDates.length) ? subDates[subDates.length - 1] : "";
+
+      const daily = {};
+      dates.forEach(dt => { daily[dt] = {A: 0, B: 0}; });
+      lotSubs.forEach(s => {
+        if(daily[s.date]){
+          const sh = s.shift === "B" ? "B" : "A";
+          daily[s.date][sh] += whole(s[qtyField]);
+        }
+      });
+
+      rows.push({
+        sr: idx + 1,
+        lotNo: l.lotRangeLabel || l.lotStart || "—",
+        model: l.model,
+        qty: lotQty,
+        startDate,
+        pendingQty,
+        endDate,
+        daily
+      });
+    });
+  } else {
+    const models = allKnownModels();
+    models.forEach((m, idx) => {
+      const modSubs = allShopSubs.filter(s => normModel(s.model) === m);
+      const av = downstreamAvailable(shopKey, m, null);
+      const openQty = metric === "door" ? av.openDoor : av.openBody;
+      const pendingQty = metric === "door" ? av.remDoor : av.remBody;
+      if(openQty <= 0 && !modSubs.length) return;
+
+      const subDates = modSubs.map(s => s.date).filter(Boolean).sort();
+      const startDate = subDates[0] || "";
+      const endDate = (pendingQty === 0 && subDates.length) ? subDates[subDates.length - 1] : "";
+
+      const daily = {};
+      dates.forEach(dt => { daily[dt] = {A: 0, B: 0}; });
+      modSubs.forEach(s => {
+        if(daily[s.date]){
+          const sh = s.shift === "B" ? "B" : "A";
+          daily[s.date][sh] += whole(s[qtyField]);
+        }
+      });
+
+      rows.push({
+        sr: rows.length + 1,
+        lotNo: "—",
+        model: m,
+        qty: openQty,
+        startDate,
+        pendingQty,
+        endDate,
+        daily
+      });
+    });
+  }
+
+  const totQty = rows.reduce((a, r) => a + r.qty, 0);
+  const totPending = rows.reduce((a, r) => a + r.pendingQty, 0);
+  const dailyTotals = {};
+  dates.forEach(dt => {
+    dailyTotals[dt] = {
+      A: rows.reduce((a, r) => a + (r.daily[dt] ? r.daily[dt].A : 0), 0),
+      B: rows.reduce((a, r) => a + (r.daily[dt] ? r.daily[dt].B : 0), 0)
+    };
+  });
+
+  return {win, dates, shopMeta, metric, rows, totQty, totPending, dailyTotals};
+}
+
+function renderMatrixTableHtml(mx){
+  return `
+    <table class="mx-tbl">
+      <thead>
+        <tr>
+          <th rowspan="2">Sr.<br>No.</th>
+          <th rowspan="2">Lot No.</th>
+          <th rowspan="2">Model</th>
+          <th rowspan="2">Qty</th>
+          <th rowspan="2">Start Date</th>
+          <th rowspan="2">Pending<br>Qty</th>
+          <th rowspan="2">End Date</th>
+          ${mx.dates.map(dt => `<th colspan="2">${esc(fmtDMYDash(dt))}</th>`).join("")}
+        </tr>
+        <tr class="mx-sub">
+          ${mx.dates.map(() => `<th>A</th><th>B</th>`).join("")}
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="mx-total">
+          <td></td>
+          <td>TOTAL</td>
+          <td></td>
+          <td>${fmtNum(mx.totQty)}</td>
+          <td></td>
+          <td>${fmtNum(mx.totPending)}</td>
+          <td></td>
+          ${mx.dates.map(dt => `<td>${fmtNum(mx.dailyTotals[dt].A)}</td><td>${fmtNum(mx.dailyTotals[dt].B)}</td>`).join("")}
+        </tr>
+        ${mx.rows.length ? mx.rows.map(r => `
+          <tr>
+            <td><b>${r.sr}</b></td>
+            <td class="mx-lot">${esc(r.lotNo)}</td>
+            <td class="mx-mod">${esc(r.model)}</td>
+            <td><b>${fmtNum(r.qty)}</b></td>
+            <td>${esc(fmtDMYDot(r.startDate))}</td>
+            <td><b>${fmtNum(r.pendingQty)}</b></td>
+            <td>${esc(fmtDMYDot(r.endDate))}</td>
+            ${mx.dates.map(dt => {
+              const a = r.daily[dt].A;
+              const b = r.daily[dt].B;
+              return `<td>${a > 0 ? fmtNum(a) : ""}</td><td>${b > 0 ? fmtNum(b) : ""}</td>`;
+            }).join("")}
+          </tr>
+        `).join("") : `<tr><td colspan="${7 + mx.dates.length * 2}" class="muted" style="padding:14px">No lots or production records found for ${esc(mx.shopMeta.name)}.</td></tr>`}
+      </tbody>
+    </table>`;
+}
+
+function downloadMatrixReportCsv(mode){
+  const mx = buildMatrixReportData(mode, state.reportShop || "mc", state.reportMetric || "body");
+  const escCsv = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const h1 = ["Sr. No.", "Lot No.", "Model", "Qty", "Start Date", "Pending Qty", "End Date"];
+  mx.dates.forEach(dt => {
+    h1.push(`${fmtDMYDash(dt)} (Shift A)`);
+    h1.push(`${fmtDMYDash(dt)} (Shift B)`);
+  });
+  const totRow = ["", "TOTAL", "", mx.totQty, "", mx.totPending, ""];
+  mx.dates.forEach(dt => {
+    totRow.push(mx.dailyTotals[dt].A);
+    totRow.push(mx.dailyTotals[dt].B);
+  });
+  const bodyRows = mx.rows.map(r => {
+    const arr = [r.sr, r.lotNo, r.model, r.qty, fmtDMYDot(r.startDate), r.pendingQty, fmtDMYDot(r.endDate)];
+    mx.dates.forEach(dt => {
+      arr.push(r.daily[dt].A || "");
+      arr.push(r.daily[dt].B || "");
+    });
+    return arr.map(escCsv).join(",");
+  });
+  const csvContent = "\uFEFF" + [h1.map(escCsv).join(","), totRow.map(escCsv).join(","), ...bodyRows].join("\r\n");
+  const blob = new Blob([csvContent], {type:"text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `triveni-${mx.shopMeta.key}-production-report-${todayISO()}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  notify("ok", "Production Report CSV downloaded.");
+  render();
 }
 
 function renderReportsTab(el){
-  const win = getReportWindow(state.reportMode);
-  const inRange = d => d >= win.startISO && d <= win.endISO;
-  const subs = state.submissions.filter(s => !s.reverted && inRange(s.date));
-  const extras = state.extraProductions.filter(x => inRange(x.date));
+  const shopKey = state.reportShop || "mc";
+  const metric = state.reportMetric || "body";
+  const mx = buildMatrixReportData(state.reportMode, shopKey, metric);
+  const inRange = d => d >= mx.win.startISO && d <= mx.win.endISO;
+  const subs = state.submissions.filter(s => !s.reverted && s.shop === shopKey && inRange(s.date));
   const pending = state.submissions.filter(s => !s.reverted && !s.verified);
-
-  const sumB = arr => arr.reduce((a,r)=>a+whole(r.bodyQty),0);
-  const sumD = arr => arr.reduce((a,r)=>a+whole(r.doorQty),0);
 
   el.innerHTML = `
     <div class="card no-print">
       <div class="form-grid">
+        <label>Shop
+          <select id="rpShop">
+            ${SHOPS.map(sh => `<option value="${sh.key}"${shopKey===sh.key?" selected":""}>${esc(sh.name)}</option>`).join("")}
+          </select>
+        </label>
+        <label>Quantity Type
+          <select id="rpMetric">
+            <option value="body"${metric==="body"?" selected":""}>Body Production</option>
+            <option value="door"${metric==="door"?" selected":""}>Door Production</option>
+          </select>
+        </label>
         <label>Period
           <select id="rpMode">
-            <option value="weekly"${state.reportMode==="weekly"?" selected":""}>Weekly Report</option>
-            <option value="monthly"${state.reportMode==="monthly"?" selected":""}>Monthly Report</option>
+            <option value="weekly"${state.reportMode==="weekly"?" selected":""}>Weekly (6-Day Matrix)</option>
+            <option value="monthly"${state.reportMode==="monthly"?" selected":""}>Monthly Matrix</option>
           </select>
         </label>
         ${state.reportMode === "weekly"
@@ -3828,7 +4043,7 @@ function renderReportsTab(el){
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
         <button class="teal" style="flex:1" id="btnOpenRepPdf">🖨 Print / Save Report PDF</button>
-        <button style="flex:1" id="btnOpenLotPdf">📄 Lot Register PDF</button>
+        <button style="flex:1" id="btnDlRepCsv">⬇ Excel / CSV</button>
       </div>
     </div>
 
@@ -3841,64 +4056,23 @@ function renderReportsTab(el){
 
     <div class="card">
       <div class="card-hd">
-        <h2>${state.reportMode === "weekly" ? "Weekly Report" : "Monthly Report"}</h2>
-        <span class="pill teal">${esc(win.label)}</span>
+        <h2>${esc(mx.shopMeta.name)} — Production Report (${metric === "door" ? "Door" : "Body"})</h2>
+        <span class="pill teal">${esc(mx.win.label)}</span>
       </div>
       <div class="tbl-wrap">
-        <table class="tbl">
-          <thead>
-            <tr>
-              <th>Shop</th>
-              <th class="num">Verified (B/D)</th>
-              <th class="num">Pending (B/D)</th>
-              <th class="num">Total (B/D)</th>
-              <th class="num">Extra (B/D)</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${SHOPS.map(sh => {
-              const rows = subs.filter(s => s.shop === sh.key);
-              const ver = rows.filter(s => s.verified);
-              const pnd = rows.filter(s => !s.verified);
-              const ex = extras.filter(x => x.shop === sh.key);
-              return `<tr>
-                <td><b>${esc(sh.name)}</b></td>
-                <td class="num">B ${sumB(ver)} / D ${sumD(ver)}</td>
-                <td class="num">B ${sumB(pnd)} / D ${sumD(pnd)}</td>
-                <td class="num"><b>B ${sumB(rows)} / D ${sumD(rows)}</b></td>
-                <td class="num">B ${sumB(ex)} / D ${sumD(ex)}</td>
-              </tr>`;
-            }).join("")}
-          </tbody>
-        </table>
+        ${renderMatrixTableHtml(mx)}
       </div>
+    </div>
 
-      <div class="tbl-wrap" style="margin-top:12px">
-        <table class="tbl">
-          <thead>
-            <tr>
-              <th>Date</th><th>Shift</th><th>Shop</th><th>Lot No.</th><th>Model</th>
-              <th class="num">Body</th><th class="num">Door</th><th>Status</th>
-              ${canModifyOrDelete() ? `<th class="no-print">Admin</th>` : ""}
-            </tr>
-          </thead>
-          <tbody>
-            ${subs.map(s => `<tr>
-              <td>${esc(s.date)}</td>
-              <td>${esc(s.shift)}</td>
-              <td><b>${esc(s.shopName)}</b></td>
-              <td>${esc(s.lotNo || "—")}</td>
-              <td><b>${esc(s.model)}</b></td>
-              <td class="num">${s.bodyQty}</td>
-              <td class="num">${s.doorQty}</td>
-              <td>${s.verified ? "Verified" : "Pending"}</td>
-              ${canModifyOrDelete() ? `<td class="no-print"><button class="sm" data-edit="${esc(s.id)}">Modify</button> <button class="bad sm" data-del="${esc(s.id)}">Delete</button></td>` : ""}
-            </tr>`).join("") || `<tr><td colspan="${canModifyOrDelete()?9:8}" class="muted">No entries in selected period.</td></tr>`}
-          </tbody>
-        </table>
+    ${canModifyOrDelete() ? `
+      <div class="card no-print">
+        <div class="card-hd"><h2>Admin — Period Entries (${subs.length})</h2></div>
+        ${renderSubmissionsListHtml(subs, true, false)}
       </div>
-    </div>`;
+    ` : ""}`;
 
+  document.getElementById("rpShop").onchange = e => { state.reportShop = e.target.value; render(); };
+  document.getElementById("rpMetric").onchange = e => { state.reportMetric = e.target.value; render(); };
   document.getElementById("rpMode").onchange = e => { state.reportMode = e.target.value; render(); };
   document.getElementById("rpDatePick").onchange = e => {
     if(state.reportMode === "weekly") state.reportWeekEnd = e.target.value || todayISO();
@@ -3906,74 +4080,41 @@ function renderReportsTab(el){
     render();
   };
   document.getElementById("btnOpenRepPdf").onclick = () => openPeriodPrint(state.reportMode);
-  document.getElementById("btnOpenLotPdf").onclick = openLotRegisterPdf;
+  document.getElementById("btnDlRepCsv").onclick = () => downloadMatrixReportCsv(state.reportMode);
   wireSubmissionActions(el);
 }
 
-/* Clean Printable Report PDF — ONLY Report Tables, Zero Rules */
+/* Printable Report PDF — Exact Yellow-Header Lot Register / Daily Production Matrix */
 function openPeriodPrint(mode){
-  const win = getReportWindow(mode);
-  const inRange = d => d >= win.startISO && d <= win.endISO;
-  const subs = state.submissions.filter(s => !s.reverted && inRange(s.date));
-  const extras = state.extraProductions.filter(x => inRange(x.date));
-
-  const sumB = arr => arr.reduce((a,r)=>a+whole(r.bodyQty),0);
-  const sumD = arr => arr.reduce((a,r)=>a+whole(r.doorQty),0);
-
-  const summaryRows = SHOPS.map(sh => {
-    const rows = subs.filter(s => s.shop === sh.key);
-    const ver = rows.filter(s => s.verified);
-    const pend = rows.filter(s => !s.verified);
-    const ex = extras.filter(x => x.shop === sh.key);
-    return `<tr>
-      <td><b>${esc(sh.name)}</b></td>
-      <td class="num">B ${sumB(ver)} / D ${sumD(ver)}</td>
-      <td class="num">B ${sumB(pend)} / D ${sumD(pend)}</td>
-      <td class="num"><b>B ${sumB(rows)} / D ${sumD(rows)}</b></td>
-      <td class="num">B ${sumB(ex)} / D ${sumD(ex)}</td>
-    </tr>`;
-  }).join("");
-
-  const detailRows = subs.map((s, i) => `<tr>
-    <td>${i+1}</td><td>${esc(s.date)}</td><td>${esc(s.shift)}</td>
-    <td><b>${esc(s.shopName)}</b></td><td>${esc(s.lotNo || "—")}</td><td><b>${esc(s.model)}</b></td>
-    <td class="num">${s.bodyQty}</td><td class="num">${s.doorQty}</td>
-    <td>${esc(s.submittedBy)}</td><td>${s.verified ? `Verified (${esc(s.verifiedBy)})` : "Pending"}</td>
-  </tr>`).join("");
-
-  const extraRows = extras.map((x, i) => `<tr>
-    <td>${i+1}</td><td>${esc(x.date)}</td><td>${esc(x.shift)}</td>
-    <td><b>${esc(x.shopName)}</b></td><td><b>${esc(x.model)}</b></td>
-    <td class="num">${x.bodyQty}</td><td class="num">${x.doorQty}</td>
-    <td>${esc(x.reason)}</td><td>${esc(x.by)}</td>
-  </tr>`).join("");
+  const shopKey = state.reportShop || "mc";
+  const metric = state.reportMetric || "body";
+  const mx = buildMatrixReportData(mode, shopKey, metric);
 
   const w = window.open("", "_blank");
   if(!w){ notify("warn", "Allow pop-ups to open the Report PDF."); render(); return; }
-  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(COMPANY)} — ${esc(win.title)}</title>
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(COMPANY)} — ${esc(mx.shopMeta.name)} ${esc(mx.win.title)}</title>
   <style>
-    @page{size:A4 landscape;margin:9mm}
-    body{font:11px/1.38 "Segoe UI",Arial,sans-serif;color:#102438;margin:0}
-    .hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0c233c;padding-bottom:8px;margin-bottom:12px}
-    h1{margin:0;font-size:16px}h3{margin:13px 0 5px;font-size:12px;color:#006659;text-transform:uppercase}
-    table{width:100%;border-collapse:collapse;margin-bottom:10px}
-    th,td{border:1px solid #334e68;padding:5px 6px;text-align:left}
-    th{background:#e5f5f2;font-size:10px;text-transform:uppercase}
-    .num{text-align:right}
-    .sigs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px;margin-top:26px}
-    .sig{border-top:1px solid #334e68;padding-top:5px;text-align:center;font-weight:600}
+    @page{size:A4 landscape;margin:7mm}
+    body{font:10.5px/1.35 "Segoe UI",Arial,sans-serif;color:#111;margin:0}
+    .hd{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0c233c;padding-bottom:6px;margin-bottom:10px}
+    h1{margin:0;font-size:15px}
+    table.mx-tbl{width:100%;border-collapse:collapse;font-size:${mode==="monthly" ? "8.5px" : "10.5px"};border:1.5px solid #111}
+    table.mx-tbl th,table.mx-tbl td{border:1px solid #222;padding:${mode==="monthly" ? "3px 2px" : "5px 4px"};text-align:center;white-space:nowrap}
+    table.mx-tbl thead th{background:#ffff00!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;color:#111;font-weight:800}
+    table.mx-tbl thead tr.mx-sub th{background:#fff885!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-size:${mode==="monthly" ? "7.5px" : "9.5px"}}
+    table.mx-tbl tr.mx-total td{font-weight:800;border-top:2px solid #111;border-bottom:2.5px solid #111}
+    table.mx-tbl td.mx-lot{text-align:left;font-weight:700}
+    table.mx-tbl td.mx-mod{font-weight:700}
+    .sigs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px;margin-top:24px}
+    .sig{border-top:1px solid #222;padding-top:5px;text-align:center;font-weight:600}
     .btn{background:#008272;color:#fff;border:0;padding:7px 14px;border-radius:6px;cursor:pointer;font-weight:600}
     @media print{.no-print{display:none}}
   </style></head><body>
     <div class="hd">
-      <div><h1>${esc(COMPANY)}</h1><div><b>${esc(win.title)}</b></div></div>
+      <div><h1>${esc(COMPANY)} — ${esc(mx.shopMeta.name.toUpperCase())} (${metric === "door" ? "DOOR" : "BODY"})</h1><div><b>${esc(mx.win.title)}</b></div></div>
       <button class="btn no-print" onclick="window.print()">Save as PDF / Print</button>
     </div>
-    <h3>Shop Summary</h3>
-    <table><thead><tr><th>Shop</th><th class="num">Verified</th><th class="num">Pending</th><th class="num">Total</th><th class="num">Extra</th></tr></thead><tbody>${summaryRows}</tbody></table>
-    <h3>Production Entries (${subs.length})</h3>
-    <table><thead><tr><th>#</th><th>Date</th><th>Shift</th><th>Shop</th><th>Lot No.</th><th>Model</th><th class="num">Body</th><th class="num">Door</th><th>Submitted By</th><th>Status</th></tr></thead><tbody>${detailRows || `<tr><td colspan="10">No entries in selected period.</td></tr>`}</tbody></table>
-    ${extras.length ? `<h3>Extra Production (${extras.length})</h3><table><thead><tr><th>#</th><th>Date</th><th>Shift</th><th>Shop</th><th>Model</th><th class="num">Body</th><th class="num">Door</th><th>Reason</th><th>By</th></tr></thead><tbody>${extraRows}</tbody></table>` : ""}
+    ${renderMatrixTableHtml(mx)}
     <div class="sigs"><div class="sig">Plant Incharge</div><div class="sig">Manager</div><div class="sig">Authorized Signatory</div></div>
     <script>setTimeout(()=>window.print(),250);<\/script>
   </body></html>`);
