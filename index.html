@@ -302,6 +302,17 @@ table.mx-tbl td.mx-mod{font-weight:700;color:#111}
 
 /* Login */
 .login-wrap{max-width:390px;margin:9vh auto;padding:0 14px}
+.auth-choice-btn{
+  width:100%;height:auto;padding:14px 16px;border-radius:12px;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  text-align:left;cursor:pointer;margin-top:10px;
+}
+.auth-choice-btn .ac-title{font-size:15px;font-weight:800;line-height:1.2}
+.auth-choice-btn .ac-sub{font-size:12px;opacity:.82;font-weight:500;margin-top:2px}
+.auth-choice-btn.reg{
+  background:var(--teal-soft);border:1.5px solid #9ed8cf;color:var(--teal-dark);
+}
+.auth-choice-btn.reg:hover{background:#d4efe9}
 
 /* Progressive Step-by-Step Form Fields */
 .step-box{animation:pageFadeUp .22s ease}
@@ -654,7 +665,7 @@ function buildAutoLotRange(group, startSeq, qty, mmyy){
 
 let state = {
   user: null,
-  authMode: "login",
+  authMode: "choice",
   otpResetStep: 1,
   otpLoginId: "",
   pendingOtps: [],
@@ -1828,6 +1839,40 @@ function render(){
       </div>`;
     const toastHtml = state.toast ? `<div class="toast ${state.toast.kind}" style="margin-bottom:10px"><span>${esc(state.toast.text)}</span><button id="btnAuthToastX">✕</button></div>` : "";
 
+    if(state.authMode === "choice"){
+      shell.innerHTML = `${authHeader}
+        <div class="login-wrap" style="margin:8vh auto">
+          ${toastHtml}
+          ${renderInstallBannerHtml()}
+          <div class="card" style="text-align:center;padding:22px 18px">
+            <div style="display:flex;justify-content:center;margin-bottom:12px">${logoSvg(46)}</div>
+            <h2 style="font-size:18px;margin-bottom:4px">${esc(COMPANY)}</h2>
+            <div class="muted" style="margin-bottom:16px">Production Planning &amp; Control</div>
+
+            <button type="button" class="auth-choice-btn reg" id="btnChoiceReg">
+              <div>
+                <div class="ac-title">New Registration</div>
+                <div class="ac-sub">Create a new member account</div>
+              </div>
+              <span style="font-size:18px;font-weight:800">→</span>
+            </button>
+
+            <button type="button" class="teal auth-choice-btn" id="btnChoiceLogin">
+              <div>
+                <div class="ac-title" style="color:#fff">Log In (Existing User)</div>
+                <div class="ac-sub" style="color:#e5f5f2">Sign in with User ID &amp; Password</div>
+              </div>
+              <span style="font-size:18px;font-weight:800;color:#fff">→</span>
+            </button>
+          </div>
+        </div>`;
+      wireInstallBanner();
+      if(document.getElementById("btnAuthToastX")) document.getElementById("btnAuthToastX").onclick = () => { state.toast = null; render(); };
+      document.getElementById("btnChoiceReg").onclick = () => { state.authMode = "register"; state.toast = null; render(); };
+      document.getElementById("btnChoiceLogin").onclick = () => { state.authMode = "login"; state.toast = null; render(); };
+      return;
+    }
+
     if(state.authMode === "register"){
       shell.innerHTML = `${authHeader}
         <div class="login-wrap" style="max-width:430px;margin:5vh auto">
@@ -1869,7 +1914,7 @@ function render(){
             <button class="teal btn-block" style="margin-top:14px" id="btnDoReg">Submit Registration</button>
             <div id="regErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
             <div class="auth-links">
-              <button type="button" class="link-btn" id="goBackLogin">← Back to Sign In</button>
+              <button type="button" class="link-btn" id="goBackLogin">← Back</button>
             </div>
           </div>
         </div>`;
@@ -1881,7 +1926,7 @@ function render(){
       };
       uidEl.oninput = () => { uidEl.dataset.touched = "1"; };
 
-      document.getElementById("goBackLogin").onclick = () => { state.authMode = "login"; state.toast = null; render(); };
+      document.getElementById("goBackLogin").onclick = () => { state.authMode = "choice"; state.toast = null; render(); };
       if(document.getElementById("btnAuthToastX")) document.getElementById("btnAuthToastX").onclick = () => { state.toast = null; render(); };
 
       document.getElementById("btnDoReg").onclick = () => {
@@ -2069,14 +2114,14 @@ function render(){
           <button class="teal btn-block" style="margin-top:14px" id="btnSignIn">Sign In</button>
           <div id="loginErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
           <div class="auth-links">
-            <button type="button" class="link-btn" id="btnGoReg">New Member? Register</button>
+            <button type="button" class="link-btn" id="btnGoReg">← Back</button>
             <button type="button" class="link-btn" id="btnGoForgot">Forgot Password?</button>
           </div>
         </div>
       </div>`;
     wireInstallBanner();
     if(document.getElementById("btnAuthToastX")) document.getElementById("btnAuthToastX").onclick = () => { state.toast = null; render(); };
-    document.getElementById("btnGoReg").onclick = () => { state.authMode = "register"; state.toast = null; render(); };
+    document.getElementById("btnGoReg").onclick = () => { state.authMode = "choice"; state.toast = null; render(); };
     document.getElementById("btnGoForgot").onclick = () => { state.authMode = "forgot"; state.toast = null; render(); };
 
     const doLogin = () => {
@@ -2238,7 +2283,7 @@ function render(){
       document.getElementById("mnuMyProfile").onclick = () => { state.menuOpen = false; render(); openMyProfileModal(); };
     }
     document.getElementById("mnuChangePwd").onclick = () => { state.menuOpen = false; render(); openChangePasswordModal(); };
-    document.getElementById("mnuLogout").onclick = () => { state.user = null; try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){} state.menuOpen = false; state.toast = null; render(); };
+    document.getElementById("mnuLogout").onclick = () => { state.user = null; state.authMode = "choice"; try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){} state.menuOpen = false; state.toast = null; render(); };
   }
 
   const body = document.getElementById("pageBody");
