@@ -121,6 +121,25 @@ def index():
     return send_from_directory(BASE_DIR, "index.html")
 
 
+@app.route("/manifest.json")
+def manifest_file():
+    return send_from_directory(BASE_DIR, "manifest.json", mimetype="application/manifest+json")
+
+
+@app.route("/sw.js")
+def sw_file():
+    resp = send_from_directory(BASE_DIR, "sw.js", mimetype="application/javascript")
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@app.route("/icon.png")
+def icon_file():
+    if os.path.exists(os.path.join(BASE_DIR, "icon.png")):
+        return send_from_directory(BASE_DIR, "icon.png", mimetype="image/png")
+    return "", 404
+
+
 @app.route("/api/health", methods=["GET"])
 def api_health():
     _, current_v, updated_at = get_doc("ppc/state")
