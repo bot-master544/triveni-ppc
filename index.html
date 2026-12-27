@@ -1,0 +1,2956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Triveni Almirah — PPC</title>
+<style>
+:root{
+  --bg:#f2f5f8;
+  --card:#ffffff;
+  --text:#132334;
+  --muted:#607285;
+  --line:#dfe6ee;
+  --brand:#0c233c;
+  --teal:#008272;
+  --teal-dark:#006659;
+  --teal-soft:#e5f5f2;
+  --ok:#107c41;
+  --ok-bg:#e8f6ee;
+  --warn:#b26a00;
+  --warn-bg:#fff6e5;
+  --bad:#c42b1c;
+  --bad-bg:#fdeceb;
+  --input:#f5f8fb;
+  --radius:14px;
+  --shadow:0 2px 10px rgba(12,35,60,.05);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
+
+/* Sleek Mobile-First App Header */
+.app-bar{
+  position:sticky;top:0;z-index:40;
+  background:var(--brand);color:#fff;
+  height:54px;padding:0 14px;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  box-shadow:0 2px 8px rgba(12,35,60,.16);
+}
+.bar-left{display:flex;align-items:center;gap:10px;min-width:0}
+.bar-titles{min-width:0}
+.bar-screen{font-size:15.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+.bar-sub{font-size:11px;color:#9ab3cc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-right{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+
+.sync-dot{width:8px;height:8px;border-radius:50%;background:#37d683;display:inline-block}
+.sync-dot.off{background:#ffb020}
+
+.home-btn{
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);
+  color:#fff;border-radius:10px;height:38px;padding:0 11px;
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:13px;font-weight:600;cursor:pointer;
+}
+.menu-trigger{
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);
+  color:#fff;border-radius:10px;height:38px;padding:0 12px;
+  display:inline-flex;align-items:center;gap:7px;
+  font-size:13.5px;font-weight:600;cursor:pointer;position:relative;
+}
+.menu-trigger:active,.home-btn:active{transform:scale(.97)}
+.badge-dot{
+  background:#ff4d4f;color:#fff;font-size:10.5px;font-weight:700;
+  min-width:18px;height:18px;padding:0 5px;border-radius:999px;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+
+/* Slide-Over Menu Drawer */
+.drawer-bg{
+  position:fixed;inset:0;z-index:80;
+  background:rgba(12,28,44,.48);backdrop-filter:blur(2px);
+  display:flex;justify-content:flex-end;
+  animation:fadeIn .15s ease;
+}
+.drawer{
+  width:min(310px,86vw);height:100%;background:#fff;
+  display:flex;flex-direction:column;
+  box-shadow:-8px 0 28px rgba(0,0,0,.18);
+  animation:slideIn .18s ease;
+}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes slideIn{from{transform:translateX(100%)}to{transform:translateX(0)}}
+
+.drawer-hd{
+  background:var(--brand);color:#fff;padding:16px 16px 14px;
+  display:flex;justify-content:space-between;align-items:flex-start;gap:10px;
+}
+.drawer-user{font-weight:700;font-size:15px}
+.drawer-role{font-size:11.5px;color:#9edbd2;margin-top:2px;text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.drawer-close{background:rgba(255,255,255,.14);border:0;color:#fff;width:32px;height:32px;border-radius:8px;font-size:15px;cursor:pointer}
+
+.drawer-body{flex:1;overflow-y:auto;padding:10px}
+.menu-sec{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:8px 10px 4px}
+.menu-item{
+  width:100%;border:0;background:transparent;color:var(--text);
+  padding:11px 12px;border-radius:10px;margin-bottom:2px;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:14px;font-weight:600;text-align:left;cursor:pointer;
+}
+.menu-item:hover{background:var(--input)}
+.menu-item.active{background:var(--teal-soft);color:var(--teal-dark)}
+.menu-item.danger{color:var(--bad)}
+
+/* Main Container */
+.wrap{max-width:780px;margin:0 auto;padding:12px}
+
+/* Minimal Toast */
+.toast{
+  padding:10px 13px;border-radius:11px;margin-bottom:10px;
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  font-size:13px;font-weight:600;box-shadow:var(--shadow);
+}
+.toast.ok{background:var(--ok-bg);color:var(--ok);border:1px solid #b5e2c7}
+.toast.err{background:var(--bad-bg);color:var(--bad);border:1px solid #f3bcbc}
+.toast.warn{background:var(--warn-bg);color:var(--warn);border:1px solid #f2cf8d}
+.toast button{background:transparent;border:0;color:inherit;font-size:15px;padding:2px 6px;cursor:pointer}
+
+/* Compact KPI Strip */
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;box-shadow:var(--shadow)}
+.kpi small{display:block;font-size:10.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.02em}
+.kpi b{display:block;font-size:15px;margin-top:2px;color:var(--brand);font-variant-numeric:tabular-nums}
+@media (max-width:420px){.kpis{grid-template-columns:repeat(2,1fr)}.kpis .kpi:last-child{grid-column:span 2}}
+
+/* Home Process Flow Pipeline */
+.flow-wrap{display:flex;flex-direction:column;gap:0;margin-bottom:12px}
+.flow-step{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;
+  padding:13px 14px;box-shadow:var(--shadow);cursor:pointer;
+  transition:border-color .15s,transform .08s;position:relative;
+}
+.flow-step:hover{border-color:var(--teal)}
+.flow-step:active{transform:scale(.99)}
+.flow-step.ready{border-left:4px solid var(--teal)}
+.flow-step.empty{border-left:4px solid #cbd5e1}
+.flow-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.flow-name{font-weight:700;font-size:14.8px;color:var(--brand);display:flex;align-items:center;gap:7px}
+.flow-num{
+  width:24px;height:24px;border-radius:7px;background:var(--brand);color:#fff;
+  font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;
+}
+.flow-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.flow-box{background:var(--input);border-radius:9px;padding:7px 9px}
+.flow-box small{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:600}
+.flow-box b{display:block;font-size:13px;color:var(--brand);margin-top:1px;font-variant-numeric:tabular-nums}
+.flow-arrow{
+  display:flex;align-items:center;justify-content:center;
+  height:24px;color:var(--teal-dark);font-size:12px;font-weight:700;gap:6px;
+}
+.progress-bar{height:6px;background:#e6edf4;border-radius:999px;overflow:hidden;margin-top:9px}
+.progress-fill{height:100%;background:var(--teal);border-radius:999px;transition:width .25s}
+
+/* Cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px;box-shadow:var(--shadow)}
+.card.extra{background:#f7fbfa;border:1px dashed #8acbc1}
+.card-hd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+h2{margin:0;font-size:14.5px;font-weight:700;color:var(--brand)}
+.muted{color:var(--muted);font-size:12px}
+
+/* Forms */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.span2{grid-column:span 2}
+@media (max-width:540px){
+  .form-grid,.form-grid3{grid-template-columns:1fr}
+  .span2{grid-column:span 1}
+}
+
+label{display:block;font-size:12px;font-weight:600;color:var(--muted)}
+input,select,button{font:inherit;color:var(--text)}
+input,select{
+  width:100%;height:42px;margin-top:4px;padding:0 11px;
+  background:var(--input);border:1px solid var(--line);border-radius:10px;
+  font-size:15px;font-weight:500;
+}
+@media (max-width:640px){input,select{font-size:16px;height:44px}}
+input:focus,select:focus{outline:none;border-color:var(--teal);background:#fff;box-shadow:0 0 0 3px rgba(0,130,114,.12)}
+input[readonly]{background:#eaf0f6;color:#274059;font-weight:700}
+
+/* Buttons */
+button{
+  height:40px;padding:0 14px;border-radius:10px;
+  background:var(--card);border:1px solid var(--line);
+  font-size:13.5px;font-weight:600;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+button.btn-block{width:100%;height:44px;font-size:14.5px}
+button.teal{background:var(--teal);border-color:var(--teal);color:#fff}
+button.primary{background:#0078d4;border-color:#0078d4;color:#fff}
+button.ok{background:var(--ok-bg);border-color:#a5dec0;color:var(--ok)}
+button.bad{background:var(--bad-bg);border-color:#f2b8b5;color:var(--bad)}
+button.ghost{background:transparent;border:1px dashed var(--line);color:var(--teal-dark)}
+button.sm{height:30px;padding:0 10px;font-size:12px;border-radius:8px}
+
+/* Pills */
+.pill{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--input);border:1px solid var(--line);display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.pill.ok{background:var(--ok-bg);border-color:#b2e2c6;color:var(--ok)}
+.pill.warn{background:var(--warn-bg);border-color:#f2cf8d;color:var(--warn)}
+.pill.bad{background:var(--bad-bg);border-color:#f3bcbc;color:var(--bad)}
+.pill.teal{background:var(--teal-soft);border-color:#9ed8cf;color:var(--teal-dark)}
+
+/* Clean Mobile-Ready List Items & Tables */
+.item-list{display:flex;flex-direction:column;gap:8px}
+.item-row{
+  border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:#fafcfe;
+  display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
+}
+.item-main{min-width:180px;flex:1}
+.item-title{font-weight:700;font-size:13.8px;color:var(--brand);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.item-meta{font-size:12px;color:var(--muted);margin-top:2px}
+.item-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.qty-chip{font-weight:700;font-size:13px;background:#edf2f7;padding:4px 9px;border-radius:8px;font-variant-numeric:tabular-nums}
+
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table.tbl{width:100%;border-collapse:collapse;font-size:12.6px}
+table.tbl th,table.tbl td{padding:8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+table.tbl th{background:#f0f4f8;color:var(--brand);font-size:11px;text-transform:uppercase;letter-spacing:.03em}
+.num{text-align:right!important;font-variant-numeric:tabular-nums}
+
+/* Switch Row */
+.switch-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:7px;background:#fafcfe}
+.switch-row input[type="checkbox"]{width:20px;height:20px;margin:0;accent-color:var(--teal);flex:0 0 auto}
+
+/* Login */
+.login-wrap{max-width:390px;margin:9vh auto;padding:0 14px}
+
+/* Modal */
+.modal-bg{position:fixed;inset:0;background:rgba(12,28,44,.52);display:flex;align-items:center;justify-content:center;padding:14px;z-index:90}
+.modal-box{background:#fff;border-radius:16px;max-width:460px;width:100%;padding:16px;box-shadow:0 20px 44px rgba(0,0,0,.25)}
+
+@media print{.no-print{display:none!important}body{background:#fff}.card{box-shadow:none;border-color:#bbb}}
+</style>
+</head>
+<body>
+<div id="shell"></div>
+
+<datalist id="modelList">
+  <option value="URVASHI MODEL"><option value="URVASHI-3 MODEL"><option value="MOHINI-3 MODEL"><option value="BHAGYALAXMI MODEL">
+  <option value="SAJNI MODEL"><option value="MOHINI MODEL"><option value="MOHINI-2 MODEL"><option value="MOHINI-4 MODEL">
+  <option value="URVASHI-2 MODEL"><option value="URVASHI-4 MODEL"><option value="KADAMBARI MODEL"><option value="MALTI MODEL">
+  <option value="BAHURANI MODEL"><option value="GANGA-2 MODEL"><option value="GANGA-3 MODEL"><option value="DULHAN MODEL">
+  <option value="DULHA DULHAN MODEL"><option value="GRIH LAXMI-2 MODEL"><option value="GRIH LAXMI-3 MODEL"><option value="BHAGYA SHREE-4 MODEL">
+  <option value="SWATI-2 MODEL"><option value="SWATI-2 DARPAN MODEL"><option value="SWATI-3 MODEL"><option value="SWATI-3 DARPAN MODEL">
+  <option value="GOMTI-2 MODEL"><option value="GOMTI-2 DARPAN MODEL"><option value="GOMTI-3 MODEL"><option value="GOMTI-3 DARPAN MODEL">
+  <option value="SHAKUNTALA MODEL"><option value="GANGA-4 MODEL"><option value="SUNDARI MODEL"><option value="CHITRLEKHA MODEL">
+  <option value="SHELF-MEDIUM MODEL"><option value="TIJORI-MEDIUM MODEL"><option value="GLASS-MEDIUM MODEL">
+  <option value="GLASS DOOR-2 MODEL"><option value="GLASS DOOR MEDIUM-TIJORI LOCKER MODEL"><option value="GLASS DOOR 2-TIJORI LOCKER MODEL">
+  <option value="ANNAPURNA-4 MODEL"><option value="ANNAPURNA-5 MODEL">
+  <option value="GG3"><option value="GT2"><option value="GT3"><option value="GT4"><option value="GL2"><option value="GL3"><option value="GL4"><option value="ST-2"><option value="ST-3"><option value="GAURI-3"><option value="MLT">
+</datalist>
+
+<script>
+const COMPANY = "Triveni Almirah Pvt Ltd";
+const SHOPS = [
+  {key:"mc",  num:1, name:"Machine Shop",   prevName:"Lot Register",   lotRequired:true,  verb:"Produced"},
+  {key:"fab", num:2, name:"Fabrication",    prevName:"Machine Shop",   lotRequired:true,  verb:"Fabricated"},
+  {key:"nc",  num:3, name:"Powder Coating", prevName:"Fabrication",    lotRequired:false, verb:"Painted"},
+  {key:"fit", num:4, name:"Fitting Shop",   prevName:"Powder Coating", lotRequired:false, verb:"Fitted"}
+];
+const LOT_GROUPS = ["7K", "8K", "4K", "5K", "6K", "9K"];
+const BODY_COLORS = ["Sand Beige", "Coffee"];
+const DOOR_COLORS = ["Sand Beige", "Coffee", "Maroon", "Silver", "Gold", "Pastel Green", "White", "Brown"];
+
+const DEFAULT_USERS = [
+  {id:"u_admin", loginId:"admin",    name:"System Admin",   pin:"0000", role:"admin",      shop:"all", shift:"AB", responsibility:"Full Control, Modify & Delete", blocked:false},
+  {id:"u_mgr",   loginId:"manager",  name:"Plant Manager",  pin:"9999", role:"manager",    shop:"all", shift:"AB", responsibility:"Targets, Members & Verification", blocked:false},
+  {id:"u_inc",   loginId:"incharge", name:"Plant Incharge", pin:"8888", role:"incharge",   shop:"all", shift:"AB", responsibility:"Daily Shop Submissions", blocked:false},
+  {id:"u_sup1",  loginId:"sup1",     name:"Manoj Sharma",   pin:"1001", role:"supervisor", shop:"mc",  shift:"A",  responsibility:"Machine Shop Flow View", blocked:false},
+  {id:"u_sup2",  loginId:"sup2",     name:"Pardeep Verma",  pin:"1002", role:"supervisor", shop:"fab", shift:"A",  responsibility:"Fabrication Flow View", blocked:false},
+  {id:"u_sup3",  loginId:"sup3",     name:"Rahul Singh",    pin:"1003", role:"supervisor", shop:"nc",  shift:"B",  responsibility:"Powder Coating Flow View", blocked:false},
+  {id:"u_sup4",  loginId:"sup4",     name:"Sandeep Kumar",  pin:"1004", role:"supervisor", shop:"fit", shift:"B",  responsibility:"Fitting Flow View", blocked:false}
+];
+
+function ensureUserLoginIds(users){
+  const used = new Set();
+  const defMap = {u_admin:"admin", u_mgr:"manager", u_inc:"incharge", u_sup1:"sup1", u_sup2:"sup2", u_sup3:"sup3", u_sup4:"sup4"};
+  (users || []).forEach((u, idx) => {
+    let lid = String(u.loginId || "").trim().toLowerCase();
+    if(!lid){
+      if(defMap[u.id]) lid = defMap[u.id];
+      else if(u.role === "admin") lid = "admin";
+      else {
+        const base = String(u.name || "user").trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+        lid = base || ("user" + (idx + 1));
+      }
+    }
+    if(!String(u.pin ?? "").trim()){
+      const defUser = DEFAULT_USERS.find(d => d.id === u.id || d.loginId === lid);
+      u.pin = defUser ? defUser.pin : "1234";
+    }
+    let finalLid = lid, n = 2;
+    while(used.has(finalLid)){ finalLid = lid + n; n++; }
+    used.add(finalLid);
+    u.loginId = finalLid;
+  });
+}
+
+const DEFAULT_FEATURES = {
+  strictOverProductionBlock: true,
+  enableExtraProductionSection: true,
+  requireVerifiedForDownstream: false,
+  enablePowderColorShades: true,
+  enableBufferOpeningStock: true,
+  strict10CharLotFormat: true,
+  enableCustomShopNotes: true
+};
+
+const LS_KEY = "triveni.ppc.data"; // Permanent storage key across all future updates
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+const whole = v => Math.max(0, Math.round(num(v)));
+const uid = () => "id_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2,6);
+const normModel = m => String(m || "").trim().toUpperCase();
+const todayISO = () => {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+};
+const currentMMYY = () => {
+  const d = new Date();
+  return String(d.getMonth()+1).padStart(2,"0") + String(d.getFullYear()).slice(-2);
+};
+
+function logoSvg(size=30){
+  return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none" style="flex:0 0 auto">
+    <rect x="2" y="2" width="44" height="44" rx="11" fill="#008272"/>
+    <path d="M12 13h24v5H26.5v19h-5V18H12v-5Z" fill="#fff"/>
+    <path d="M15 37V23m18 14V23" stroke="#a7f3e8" stroke-width="2.6" stroke-linecap="round"/>
+  </svg>`;
+}
+
+/* 10-Char Lot Parser & Auto-Calculator: GG + NNNN + MMYY (e.g. 7K00011226) */
+function parseLot10(code){
+  const raw = String(code || "").trim().toUpperCase();
+  if(raw.length !== 10){
+    return {valid:false, err:`Lot No. must be 10 characters (e.g. 7K00011226).`};
+  }
+  const m = /^([0-9][A-Z])([0-9]{4})(0[1-9]|1[0-2])([0-9]{2})$/.exec(raw);
+  if(!m){
+    return {valid:false, err:`Format: Group(2) + Serial(4) + MMYY(4), e.g. 7K00011226.`};
+  }
+  return {valid:true, code:raw, group:m[1], seq:parseInt(m[2],10), seqStr:m[2], mm:m[3], yy:m[4], mmyy:m[3]+m[4]};
+}
+
+function nextStartSeqForGroup(group, mmyy){
+  let maxEnd = 0;
+  state.lots.forEach(l => {
+    if(l.archived) return;
+    if(String(l.group).toUpperCase() === String(group).toUpperCase() && String(l.mmyy) === String(mmyy)){
+      const pe = parseLot10(l.lotEnd || l.lotStart);
+      if(pe.valid && pe.seq > maxEnd) maxEnd = pe.seq;
+    }
+  });
+  return maxEnd + 1;
+}
+
+function buildAutoLotRange(group, startSeq, qty, mmyy){
+  const grp = String(group || "7K").trim().toUpperCase();
+  const my = String(mmyy || currentMMYY()).trim();
+  if(!/^[0-9][A-Z]$/.test(grp)) return {valid:false, err:"Group must be 2 chars (e.g. 7K, 8K)."};
+  if(!/^(0[1-9]|1[0-2])[0-9]{2}$/.test(my)) return {valid:false, err:"MMYY must be valid month & year (e.g. 1226)."};
+  const q = Math.max(1, whole(qty));
+  const sSeq = Math.max(1, whole(startSeq));
+  const eSeq = sSeq + q - 1;
+  if(sSeq > 9999 || eSeq > 9999){
+    return {valid:false, err:`Sequence exceeds 4 digits (9999). Reduce quantity or start serial.`};
+  }
+  const sStr = String(sSeq).padStart(4, "0");
+  const eStr = String(eSeq).padStart(4, "0");
+  const startCode = `${grp}${sStr}${my}`;
+  const endCode = `${grp}${eStr}${my}`;
+  const label = q === 1 ? startCode : `${startCode}-${endCode}`;
+  return {
+    valid: true,
+    group: grp,
+    mmyy: my,
+    qty: q,
+    startSeq: sSeq,
+    endSeq: eSeq,
+    seqLabel: q === 1 ? sStr : `${sStr}–${eStr}`,
+    lotStart: startCode,
+    lotEnd: endCode,
+    lotRangeLabel: label
+  };
+}
+
+let state = {
+  user: null,
+  tab: "home",
+  menuOpen: false,
+  showExtraForm: false,
+  workDate: todayISO(),
+  reportMode: "weekly",
+  reportWeekEnd: todayISO(),
+  reportMonth: todayISO().slice(0,7),
+  selectedMcLotId: "",
+  selectedFabLotId: "",
+  toast: null,
+  online: false,
+  serverVer: -1,
+
+  users: JSON.parse(JSON.stringify(DEFAULT_USERS)),
+  features: Object.assign({}, DEFAULT_FEATURES),
+  customFields: [],
+  targets: [],
+  lots: [],
+  submissions: [],
+  extraProductions: [],
+  bufferStock: {},
+  audit: []
+};
+
+let toastTimer = null;
+function notify(kind, text){
+  clearTimeout(toastTimer);
+  state.toast = {kind, text};
+  if(kind === "ok"){
+    toastTimer = setTimeout(() => { state.toast = null; render(); }, 3400);
+  }
+}
+
+/* Strict Role Permissions:
+   - Modify & Delete ANY data: Admin ONLY
+   - Verify reports, add members, assign targets: Manager & Admin
+   - Submit shop reports (when previous shop has stock) & register lots: Plant Incharge & Admin
+   - View process flow & production: Supervisor (Read-Only) */
+const isAdmin = () => !!(state.user && state.user.role === "admin");
+const isMgr   = () => !!(state.user && state.user.role === "manager");
+const isInch  = () => !!(state.user && state.user.role === "incharge");
+const isSup   = () => !!(state.user && state.user.role === "supervisor");
+
+const canModifyOrDelete   = () => isAdmin();
+const canSubmitShopReport = () => isInch() || isAdmin();
+const canRegisterLots     = () => isInch() || isMgr() || isAdmin();
+const canVerifyReports    = () => isMgr() || isAdmin();
+const canManageMembers    = () => isMgr() || isAdmin();
+const canAssignTargets    = () => isMgr() || isAdmin();
+
+function logAudit(action, shop, ref, detail){
+  state.audit.unshift({
+    id: uid(),
+    at: new Date().toLocaleString("en-IN"),
+    by: state.user ? `${state.user.name} (${state.user.role})` : "System",
+    action, shop, ref, detail
+  });
+  state.audit = state.audit.slice(0, 350);
+}
+
+function applyPayload(p){
+  if(!p || typeof p !== "object") return;
+  if(Array.isArray(p.users) && p.users.length) state.users = p.users;
+  if(p.features && typeof p.features === "object") state.features = Object.assign({}, DEFAULT_FEATURES, p.features);
+  if(Array.isArray(p.customFields)) state.customFields = p.customFields;
+  if(Array.isArray(p.targets)) state.targets = p.targets;
+  if(Array.isArray(p.lots)) state.lots = p.lots;
+  if(Array.isArray(p.submissions)) state.submissions = p.submissions;
+  if(Array.isArray(p.extraProductions)) state.extraProductions = p.extraProductions;
+  if(p.bufferStock && typeof p.bufferStock === "object") state.bufferStock = p.bufferStock;
+  if(Array.isArray(p.audit)) state.audit = p.audit;
+  if(!state.users.some(u => u.role === "admin")){
+    state.users.unshift(JSON.parse(JSON.stringify(DEFAULT_USERS[0])));
+  }
+  ensureUserLoginIds(state.users);
+}
+
+function buildPayload(){
+  return {
+    users: state.users,
+    features: state.features,
+    customFields: state.customFields,
+    targets: state.targets,
+    lots: state.lots,
+    submissions: state.submissions,
+    extraProductions: state.extraProductions,
+    bufferStock: state.bufferStock,
+    audit: state.audit
+  };
+}
+
+function isUserTyping(){
+  if(document.querySelector(".modal-bg")) return true;
+  const a = document.activeElement;
+  if(!a) return false;
+  const tag = (a.tagName || "").toUpperCase();
+  return (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA");
+}
+
+function hasLocalRecords(){
+  return (state.lots && state.lots.length > 0) ||
+         (state.submissions && state.submissions.length > 0) ||
+         (state.targets && state.targets.length > 0) ||
+         (state.extraProductions && state.extraProductions.length > 0);
+}
+
+function syncFromServer(forceFull){
+  if(!window.fetch || location.protocol === "file:"){
+    state.online = false;
+    return;
+  }
+  const vParam = forceFull ? -1 : state.serverVer;
+  fetch("/api/data?v=" + vParam, {cache:"no-store"})
+    .then(r => r.ok ? r.json() : null)
+    .then(j => {
+      if(!j) return;
+      const wasOnline = state.online;
+      state.online = true;
+      if(j.docs){
+        const doc = j.docs["ppc/state"] || j.docs["ppc_v8/state"] || j.docs["ppc_v7/state"] || j.docs["ppc_v6/state"] || j.docs["allshops/state"];
+        if(doc){
+          state.serverVer = typeof j.v === "number" ? j.v : state.serverVer;
+          applyPayload(doc);
+          try{ localStorage.setItem(LS_KEY, JSON.stringify(buildPayload())); }catch(e){}
+          /* Keep logged-in user object refreshed */
+          if(state.user){
+            const refreshedMe = state.users.find(u => u.id === state.user.id || u.name === state.user.name);
+            if(refreshedMe) state.user = refreshedMe;
+          }
+          if(!isUserTyping()) render();
+        }else if(hasLocalRecords()){
+          /* First time switching main PC to server.py: push existing local browser records up to SQLite DB so other devices see them! */
+          saveState();
+        }else if(!wasOnline && !isUserTyping()){
+          render();
+        }
+      }else if(typeof j.v === "number"){
+        state.serverVer = j.v;
+        if(!wasOnline && !isUserTyping()) render();
+      }
+    })
+    .catch(() => {
+      if(state.online){
+        state.online = false;
+        if(!isUserTyping()) render();
+      }
+    });
+}
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(LS_KEY) || localStorage.getItem("triveni.ppc.v8") || localStorage.getItem("triveni.ppc.v7") || localStorage.getItem("triveni.ppc.v6");
+    if(raw) applyPayload(JSON.parse(raw));
+  }catch(e){}
+  syncFromServer(true);
+  /* Poll server every 3 seconds so phones & other PCs auto-update live */
+  setInterval(() => syncFromServer(false), 3000);
+  document.addEventListener("visibilitychange", () => {
+    if(!document.hidden) syncFromServer(false);
+  });
+}
+
+function saveState(){
+  const payload = buildPayload();
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(payload)); }catch(e){}
+  if(window.fetch && location.protocol !== "file:"){
+    fetch("/api/doc?path=ppc/state", {
+      method:"PUT",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(payload)
+    })
+      .then(r => {
+        if(!r.ok) throw new Error("Save failed");
+        return r.json();
+      })
+      .then(res => {
+        state.online = !!res;
+        if(res && typeof res.v === "number") state.serverVer = res.v;
+      })
+      .catch(() => {
+        state.online = false;
+        notify("warn", "Saved on this device only — check internet connection.");
+        if(!isUserTyping()) render();
+      });
+  }
+}
+
+/* Lot & Shop Stock Math */
+/* Target Allocation & Lot Achievement Helpers */
+function targetAllocatedTotals(targetId, excludeLotId){
+  let body = 0, door = 0;
+  state.lots.forEach(l => {
+    if(l.archived || l.id === excludeLotId) return;
+    if(l.targetId === targetId){
+      body += whole(l.bodyQty);
+      door += whole(l.doorQty);
+    }
+  });
+  return {body, door};
+}
+
+function targetRemainingStats(target, excludeLotId){
+  if(!target) return {allocBody:0, allocDoor:0, remBody:0, remDoor:0, remQty:0};
+  const al = targetAllocatedTotals(target.id, excludeLotId);
+  const remBody = Math.max(0, whole(target.bodyQty) - al.body);
+  const remDoor = Math.max(0, whole(target.doorQty) - al.door);
+  return {
+    allocBody: al.body,
+    allocDoor: al.door,
+    remBody,
+    remDoor,
+    remQty: Math.max(remBody, remDoor)
+  };
+}
+
+/* Machine Shop Target Achieved: Lot target reached in Machine Shop -> hide from Machine Shop production */
+function isMcLotAchieved(lot){
+  if(!lot) return false;
+  const mc = mcLotStats(lot, null);
+  return mc.madeBody >= whole(lot.bodyQty) && mc.madeDoor >= whole(lot.doorQty) && (whole(lot.bodyQty) > 0 || whole(lot.doorQty) > 0);
+}
+
+/* Full Lot Target Achieved (MC & Fabrication complete):
+   Once achieved, lot moves out of active Plant Production views and remains available in Lot Register Reports */
+function isLotFullyAchieved(lot){
+  if(!lot) return false;
+  if(!isMcLotAchieved(lot)) return false;
+  const fb = fabLotStats(lot, null);
+  return fb.madeBody >= whole(lot.bodyQty) && fb.madeDoor >= whole(lot.doorQty);
+}
+
+/* Active lots still in Plant Production (not yet fully achieved) */
+function plantProductionLots(){
+  return state.lots.filter(l => !l.archived && !isLotFullyAchieved(l));
+}
+
+/* Lots available for Machine Shop selection (MC target not yet achieved) */
+function machineShopOpenLots(){
+  return state.lots.filter(l => !l.archived && !isMcLotAchieved(l));
+}
+
+/* Lots available for Fabrication selection (not yet fully achieved in Fab) */
+function fabricationOpenLots(){
+  return state.lots.filter(l => !l.archived && !isLotFullyAchieved(l));
+}
+
+function shopLotTotals(shopKey, lotId, onlyVerified, excludeSubId){
+  let body = 0, door = 0;
+  state.submissions.forEach(s => {
+    if(s.reverted || s.shop !== shopKey || s.lotId !== lotId || s.id === excludeSubId) return;
+    if(onlyVerified && !s.verified) return;
+    body += whole(s.bodyQty);
+    door += whole(s.doorQty);
+  });
+  return {body, door};
+}
+
+function mcLotStats(lot, excludeSubId){
+  if(!lot) return {madeBody:0, madeDoor:0, verBody:0, verDoor:0, remBody:0, remDoor:0};
+  const all = shopLotTotals("mc", lot.id, false, excludeSubId);
+  const ver = shopLotTotals("mc", lot.id, true, excludeSubId);
+  return {
+    madeBody: all.body,
+    madeDoor: all.door,
+    verBody: ver.body,
+    verDoor: ver.door,
+    remBody: Math.max(0, whole(lot.bodyQty) - all.body),
+    remDoor: Math.max(0, whole(lot.doorQty) - all.door)
+  };
+}
+
+function fabLotStats(lot, excludeSubId){
+  if(!lot) return {mcBody:0, mcDoor:0, bufBody:0, bufDoor:0, openBody:0, openDoor:0, madeBody:0, madeDoor:0, verBody:0, verDoor:0, remBody:0, remDoor:0};
+  const mustVer = !!state.features.requireVerifiedForDownstream;
+  const mcOut = shopLotTotals("mc", lot.id, mustVer, null);
+  let bufB = 0, bufD = 0;
+  if(state.features.enableBufferOpeningStock){
+    const lotBuf = state.bufferStock[`fab_lot__${lot.id}`];
+    if(lotBuf){ bufB += whole(lotBuf.bodyQty); bufD += whole(lotBuf.doorQty); }
+  }
+  const fabAll = shopLotTotals("fab", lot.id, false, excludeSubId);
+  const fabVer = shopLotTotals("fab", lot.id, true, excludeSubId);
+  const openBody = mcOut.body + bufB;
+  const openDoor = mcOut.door + bufD;
+  return {
+    mcBody: mcOut.body,
+    mcDoor: mcOut.door,
+    bufBody: bufB,
+    bufDoor: bufD,
+    openBody,
+    openDoor,
+    madeBody: fabAll.body,
+    madeDoor: fabAll.door,
+    verBody: fabVer.body,
+    verDoor: fabVer.door,
+    remBody: Math.max(0, openBody - fabAll.body),
+    remDoor: Math.max(0, openDoor - fabAll.door)
+  };
+}
+
+function shopModelTotals(shopKey, modelName, onlyVerified, excludeSubId){
+  const m = modelName ? normModel(modelName) : null;
+  let body = 0, door = 0;
+  state.submissions.forEach(s => {
+    if(s.reverted || s.shop !== shopKey || s.id === excludeSubId) return;
+    if(onlyVerified && !s.verified) return;
+    if(m && normModel(s.model) !== m) return;
+    body += whole(s.bodyQty);
+    door += whole(s.doorQty);
+  });
+  return {body, door};
+}
+
+function shopExtraTotals(shopKey, modelName){
+  const m = modelName ? normModel(modelName) : null;
+  let body = 0, door = 0;
+  state.extraProductions.forEach(x => {
+    if(x.shop !== shopKey) return;
+    if(m && normModel(x.model) !== m) return;
+    body += whole(x.bodyQty);
+    door += whole(x.doorQty);
+  });
+  return {body, door};
+}
+
+function downstreamAvailable(shopKey, modelName, excludeSubId){
+  const m = normModel(modelName);
+  const prevKey = shopKey === "fab" ? "mc" : (shopKey === "nc" ? "fab" : "nc");
+  const mustVer = !!state.features.requireVerifiedForDownstream;
+  const upstream = shopModelTotals(prevKey, m || null, mustVer, null);
+  let bufB = 0, bufD = 0;
+  if(state.features.enableBufferOpeningStock){
+    Object.entries(state.bufferStock || {}).forEach(([k, v]) => {
+      if(shopKey === "fab" && k.startsWith("fab_lot__")){
+        const lid = k.slice("fab_lot__".length);
+        const lotObj = state.lots.find(l => l.id === lid);
+        if(!m || (lotObj && normModel(lotObj.model) === m)){
+          bufB += whole(v.bodyQty); bufD += whole(v.doorQty);
+        }
+      }else{
+        const [sk, mk] = k.split("__");
+        if(sk === shopKey && (!m || mk === m)){
+          bufB += whole(v.bodyQty); bufD += whole(v.doorQty);
+        }
+      }
+    });
+  }
+  const own = shopModelTotals(shopKey, m || null, false, excludeSubId);
+  const openBody = upstream.body + bufB;
+  const openDoor = upstream.door + bufD;
+  return {
+    prevKey,
+    openBody,
+    openDoor,
+    upstreamBody: upstream.body,
+    upstreamDoor: upstream.door,
+    bufBody: bufB,
+    bufDoor: bufD,
+    madeBody: own.body,
+    madeDoor: own.door,
+    remBody: Math.max(0, openBody - own.body),
+    remDoor: Math.max(0, openDoor - own.door)
+  };
+}
+
+/* Models that currently have available stock from previous shop */
+function modelsWithUpstreamStock(shopKey){
+  const candidates = allKnownModels();
+  return candidates.filter(m => {
+    const av = downstreamAvailable(shopKey, m, null);
+    return av.remBody > 0 || av.remDoor > 0;
+  });
+}
+
+function allKnownModels(){
+  const s = new Set();
+  state.lots.filter(l => !l.archived).forEach(l => { if(l.model) s.add(normModel(l.model)); });
+  state.targets.forEach(t => { if(t.model) s.add(normModel(t.model)); });
+  state.submissions.forEach(r => { if(!r.reverted && r.model) s.add(normModel(r.model)); });
+  Object.keys(state.bufferStock || {}).forEach(k => {
+    if(!k.startsWith("fab_lot__")){
+      const mk = k.split("__")[1];
+      if(mk) s.add(normModel(mk));
+    }
+  });
+  return Array.from(s).filter(Boolean).sort();
+}
+
+/* Lot Register Exports: PDF & CSV */
+function openLotRegisterPdf(){
+  const activeLots = state.lots.filter(l => !l.archived);
+  const totB = activeLots.reduce((a,l)=>a+whole(l.bodyQty),0);
+  const totD = activeLots.reduce((a,l)=>a+whole(l.doorQty),0);
+  const rows = activeLots.map((l, i) => {
+    const mc = mcLotStats(l, null);
+    const fb = fabLotStats(l, null);
+    const achieved = isLotFullyAchieved(l);
+    return `<tr>
+      <td>${i+1}</td>
+      <td><b>${esc(l.group)}</b></td>
+      <td><b>${esc(l.lotRangeLabel)}</b></td>
+      <td>${esc(l.mmyy)}</td>
+      <td><b>${esc(l.model)}</b></td>
+      <td class="num">B ${l.bodyQty} / D ${l.doorQty}</td>
+      <td class="num">B ${mc.madeBody} / D ${mc.madeDoor}</td>
+      <td class="num">B ${mc.remBody} / D ${mc.remDoor}</td>
+      <td class="num">B ${fb.madeBody} / D ${fb.madeDoor}</td>
+      <td class="num">B ${fb.remBody} / D ${fb.remDoor}</td>
+      <td><b>${achieved ? "Achieved" : "In Production"}</b></td>
+    </tr>`;
+  }).join("");
+  const w = window.open("", "_blank");
+  if(!w){ notify("warn", "Allow pop-ups to open Lot Register PDF."); render(); return; }
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Lot_Register_${todayISO()}</title>
+  <style>
+    @page{size:A4 landscape;margin:9mm}
+    body{font:11px/1.4 "Segoe UI",Arial,sans-serif;color:#132334;margin:0}
+    .hd{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0c233c;padding-bottom:8px;margin-bottom:12px}
+    h1{margin:0;font-size:16px}
+    table{width:100%;border-collapse:collapse}
+    th,td{border:1px solid #334e68;padding:5px 6px;text-align:left}
+    th{background:#e5f5f2;font-size:10px;text-transform:uppercase}
+    tfoot td{background:#f0f4f8;font-weight:700}
+    .num{text-align:right}
+    .btn{background:#008272;color:#fff;border:0;padding:7px 14px;border-radius:6px;cursor:pointer;font-weight:600}
+    @media print{.no-print{display:none}}
+  </style></head><body>
+    <div class="hd">
+      <div><h1>${esc(COMPANY)} — LOT REGISTER</h1><div>Date: ${esc(todayISO())} · Total Lots: ${activeLots.length}</div></div>
+      <button class="btn no-print" onclick="window.print()">Save as PDF / Print</button>
+    </div>
+    <table>
+      <thead><tr><th>#</th><th>Group</th><th>Lot No.</th><th>MMYY</th><th>Model</th><th class="num">Lot Qty</th><th class="num">MC Done</th><th class="num">MC Rem</th><th class="num">Fab Done</th><th class="num">Fab Rem</th><th>Status</th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="11">No lots registered.</td></tr>`}</tbody>
+      ${activeLots.length ? `<tfoot><tr><td colspan="5">TOTAL</td><td class="num">B ${totB} / D ${totD}</td><td colspan="5"></td></tr></tfoot>` : ""}
+    </table>
+    <script>setTimeout(()=>window.print(),250);<\/script>
+  </body></html>`);
+  w.document.close();
+}
+
+function downloadLotRegisterCsv(){
+  const activeLots = state.lots.filter(l => !l.archived);
+  if(!activeLots.length){
+    notify("warn", "No lots in Lot Register to download.");
+    render();
+    return;
+  }
+  const headers = [
+    "Sr No","Group","Lot No","Lot Start","Lot End","Serial Range","MMYY","Model",
+    "Lot Body Qty","Lot Door Qty",
+    "MC Done Body","MC Done Door","MC Rem Body","MC Rem Door",
+    "Fab Done Body","Fab Done Door","Fab Avail Body","Fab Avail Door","Status"
+  ];
+  const escCsv = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const rows = activeLots.map((l, i) => {
+    const mc = mcLotStats(l, null);
+    const fb = fabLotStats(l, null);
+    return [
+      i + 1, l.group, l.lotRangeLabel, l.lotStart, l.lotEnd, l.seqLabel, l.mmyy, l.model,
+      l.bodyQty, l.doorQty,
+      mc.madeBody, mc.madeDoor, mc.remBody, mc.remDoor,
+      fb.madeBody, fb.madeDoor, fb.remBody, fb.remDoor,
+      isLotFullyAchieved(l) ? "Achieved" : "In Production"
+    ].map(escCsv).join(",");
+  });
+  const csvContent = "\uFEFF" + [headers.map(escCsv).join(","), ...rows].join("\r\n");
+  const blob = new Blob([csvContent], {type:"text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `triveni-lot-register-${todayISO()}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  notify("ok", "Lot Register CSV downloaded.");
+  render();
+}
+
+/* Main Shell */
+function openChangePasswordModal(targetUserId){
+  if(!state.user) return;
+  const target = targetUserId ? state.users.find(u => u.id === targetUserId) : state.users.find(u => u.id === state.user.id);
+  if(!target) return;
+  const isSelf = target.id === state.user.id;
+  if(!isSelf && !isAdmin()) return;
+
+  const bg = document.createElement("div");
+  bg.className = "modal-bg no-print";
+  bg.innerHTML = `
+    <div class="modal-box">
+      <div class="card-hd">
+        <h2>${isSelf ? "Change My Password" : "Reset Password — " + esc(target.name)}</h2>
+        <button class="sm" id="cpX">✕</button>
+      </div>
+      <div class="form-grid">
+        ${isSelf ? `
+          <label class="span2">Current Password / PIN *
+            <input type="password" id="cpOld" placeholder="Enter current password">
+          </label>
+        ` : ""}
+        <label class="span2">New Password / PIN * (Min 4 characters)
+          <input type="password" id="cpNew" placeholder="Enter new password">
+        </label>
+        <label class="span2">Confirm New Password / PIN *
+          <input type="password" id="cpConfirm" placeholder="Re-enter new password">
+        </label>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;font-size:12.5px">
+        <input type="checkbox" id="cpShow" style="width:17px;height:17px;margin:0;accent-color:var(--teal)">
+        <span>Show password characters</span>
+      </label>
+      <div id="cpErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+        <button id="cpCancel">Cancel</button>
+        <button class="teal" id="cpSave">Update Password</button>
+      </div>
+    </div>`;
+  document.body.appendChild(bg);
+
+  const close = () => bg.remove();
+  bg.querySelector("#cpX").onclick = close;
+  bg.querySelector("#cpCancel").onclick = close;
+  bg.querySelector("#cpShow").onchange = e => {
+    const t = e.target.checked ? "text" : "password";
+    ["#cpOld", "#cpNew", "#cpConfirm"].forEach(sel => {
+      const inp = bg.querySelector(sel);
+      if(inp) inp.type = t;
+    });
+  };
+
+  const submitPwd = () => {
+    const errEl = bg.querySelector("#cpErr");
+    if(isSelf){
+      const oldVal = bg.querySelector("#cpOld").value.trim();
+      if(oldVal !== String(target.pin)){
+        errEl.textContent = "Current password is incorrect.";
+        return;
+      }
+    }
+    const newVal = bg.querySelector("#cpNew").value.trim();
+    const cfmVal = bg.querySelector("#cpConfirm").value.trim();
+    if(newVal.length < 4){
+      errEl.textContent = "New password must be at least 4 characters.";
+      return;
+    }
+    if(newVal !== cfmVal){
+      errEl.textContent = "New password and confirmation do not match.";
+      return;
+    }
+    target.pin = newVal;
+    if(isSelf) state.user = target;
+    logAudit(isSelf ? "Password Changed" : "Admin Reset Password", "Account", target.name, "Password updated");
+    close();
+    notify("ok", isSelf ? "Your password has been updated." : `Password updated for ${target.name}.`);
+    saveState();
+    render();
+  };
+
+  bg.querySelector("#cpSave").onclick = submitPwd;
+  bg.querySelector("#cpConfirm").onkeydown = e => { if(e.key === "Enter") submitPwd(); };
+}
+
+function render(){
+  const shell = document.getElementById("shell");
+
+  if(!state.user){
+    shell.innerHTML = `
+      <div class="app-bar">
+        <div class="bar-left">${logoSvg(30)}<div class="bar-titles"><div class="bar-screen">${esc(COMPANY)}</div><div class="bar-sub">${location.protocol==="file:" ? "⚠ Offline File Mode — Open via Server URL" : ("Connected · " + (location.host || "trivenialmirah.in"))}</div></div></div>
+      </div>
+      <div class="login-wrap">
+        <div class="card">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+            ${logoSvg(38)}
+            <div>
+              <h2 style="font-size:16px">Sign In</h2>
+              <div class="muted">Enter your User ID and Password</div>
+            </div>
+          </div>
+          <label>User ID
+            <input type="text" id="loginUid" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Enter User ID">
+          </label>
+          <label style="margin-top:10px">Password
+            <input type="password" id="loginPin" autocomplete="current-password" placeholder="Enter Password">
+          </label>
+          <button class="teal btn-block" style="margin-top:14px" id="btnSignIn">Sign In</button>
+          <div id="loginErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
+        </div>
+      </div>`;
+    const doLogin = () => {
+      const uidRaw = document.getElementById("loginUid").value.trim().toLowerCase();
+      const pin = document.getElementById("loginPin").value.trim();
+      const errEl = document.getElementById("loginErr");
+      if(!uidRaw || !pin){
+        errEl.textContent = "Enter User ID and Password.";
+        return;
+      }
+      const u = state.users.find(x => String(x.loginId || "").toLowerCase() === uidRaw);
+      if(!u || String(u.pin) !== pin){
+        errEl.textContent = "Invalid User ID or Password.";
+        return;
+      }
+      if(u.blocked){
+        errEl.textContent = "Account disabled.";
+        return;
+      }
+      state.user = u;
+      state.tab = "home";
+      state.menuOpen = false;
+      state.toast = null;
+      render();
+    };
+    document.getElementById("btnSignIn").onclick = doLogin;
+    document.getElementById("loginUid").onkeydown = e => { if(e.key === "Enter") document.getElementById("loginPin").focus(); };
+    document.getElementById("loginPin").onkeydown = e => { if(e.key === "Enter") doLogin(); };
+    return;
+  }
+
+  const totalLotsCount = state.lots.filter(l => !l.archived).length;
+  const openProdLotsCount = plantProductionLots().length;
+  const pendingCount = state.submissions.filter(s => !s.reverted && !s.verified).length;
+  const navItems = [
+    ["home",    "Home (Process Flow)", ""],
+    ["mc",      "1. Machine Shop",     ""],
+    ["fab",     "2. Fabrication",      ""],
+    ["nc",      "3. Powder Coating",   ""],
+    ["fit",     "4. Fitting Shop",     ""],
+    ["lots",    "Lot Register",        `${openProdLotsCount}/${totalLotsCount}`],
+    ["stock",   "5. Shop Stock",       ""],
+    ["targets", "6. Targets",          String(state.targets.length)],
+    ["members", "7. Members",          String(state.users.length)],
+    ["reports", "Reports",             pendingCount ? String(pendingCount) : ""],
+    ...(isAdmin() ? [["admin", "Admin Control", "⚙"]] : [])
+  ];
+  if(!navItems.some(x => x[0] === state.tab)) state.tab = "home";
+  const activeTitle = (navItems.find(x => x[0] === state.tab) || ["","Home"])[1];
+
+  shell.innerHTML = `
+    <header class="app-bar no-print">
+      <div class="bar-left">
+        ${logoSvg(28)}
+        <div class="bar-titles">
+          <div class="bar-screen">${esc(activeTitle)}</div>
+          <div class="bar-sub">${esc(state.user.name)} · ${esc(state.user.role.toUpperCase())}</div>
+        </div>
+      </div>
+      <div class="bar-right">
+        <span class="sync-dot ${state.online?"":"off"}" title="${state.online?"Synced":"Local"}"></span>
+        ${state.tab !== "home" ? `<button class="home-btn" id="btnGoHome">⌂ Home</button>` : ""}
+        <button class="menu-trigger" id="btnMenu">
+          <span>☰ Menu</span>
+          ${(canVerifyReports() && pendingCount) ? `<span class="badge-dot">${pendingCount}</span>` : ""}
+        </button>
+      </div>
+    </header>
+
+    ${state.menuOpen ? `
+      <div class="drawer-bg no-print" id="drawerBg">
+        <nav class="drawer" id="drawerBox">
+          <div class="drawer-hd">
+            <div>
+              <div class="drawer-user">${esc(state.user.name)}</div>
+              <div class="drawer-role">${esc(state.user.role)}</div>
+            </div>
+            <button class="drawer-close" id="btnCloseMenu">✕</button>
+          </div>
+          <div class="drawer-body">
+            <div class="menu-sec">Menu</div>
+            ${navItems.map(([k, lbl, bdg]) => `
+              <button class="menu-item ${state.tab===k?"active":""}" data-nav="${k}">
+                <span>${esc(lbl)}</span>
+                ${bdg ? `<span class="pill ${k==="reports"?"warn":""}">${esc(bdg)}</span>` : ""}
+              </button>
+            `).join("")}
+
+            <div class="menu-sec" style="margin-top:8px">Quick Export</div>
+            <button class="menu-item" id="mnuPdfLots"><span>📄 Lot Register PDF</span><span class="muted">PDF</span></button>
+            <button class="menu-item" id="mnuDlLots"><span>⬇ Lot Register CSV</span><span class="muted">CSV</span></button>
+            <button class="menu-item" id="mnuPrintWeekly"><span>🖨 Weekly Report</span><span class="muted">PDF</span></button>
+            <button class="menu-item" id="mnuPrintMonthly"><span>🖨 Monthly Report</span><span class="muted">PDF</span></button>
+
+            <div class="menu-sec" style="margin-top:8px">Account</div>
+            <button class="menu-item" id="mnuChangePwd"><span>🔑 Change Password</span></button>
+            <button class="menu-item danger" id="mnuLogout"><span>Sign Out</span></button>
+          </div>
+        </nav>
+      </div>
+    ` : ""}
+
+    <main class="wrap">
+      ${state.toast ? `
+        <div class="toast ${state.toast.kind} no-print">
+          <span>${esc(state.toast.text)}</span>
+          <button id="btnToastX">✕</button>
+        </div>
+      ` : ""}
+      <div id="pageBody"></div>
+    </main>`;
+
+  document.getElementById("btnMenu").onclick = () => { state.menuOpen = true; render(); };
+  if(document.getElementById("btnGoHome")){
+    document.getElementById("btnGoHome").onclick = () => { state.tab = "home"; state.toast = null; render(); };
+  }
+  if(document.getElementById("btnToastX")){
+    document.getElementById("btnToastX").onclick = () => { state.toast = null; render(); };
+  }
+  if(state.menuOpen){
+    document.getElementById("btnCloseMenu").onclick = () => { state.menuOpen = false; render(); };
+    document.getElementById("drawerBg").onclick = e => {
+      if(e.target.id === "drawerBg"){ state.menuOpen = false; render(); }
+    };
+    shell.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => {
+      state.tab = b.dataset.nav;
+      state.menuOpen = false;
+      state.showExtraForm = false;
+      state.toast = null;
+      render();
+    });
+    document.getElementById("mnuPdfLots").onclick = () => { state.menuOpen = false; render(); openLotRegisterPdf(); };
+    document.getElementById("mnuDlLots").onclick = () => { state.menuOpen = false; downloadLotRegisterCsv(); };
+    document.getElementById("mnuPrintWeekly").onclick = () => { state.menuOpen = false; render(); openPeriodPrint("weekly"); };
+    document.getElementById("mnuPrintMonthly").onclick = () => { state.menuOpen = false; render(); openPeriodPrint("monthly"); };
+    document.getElementById("mnuChangePwd").onclick = () => { state.menuOpen = false; render(); openChangePasswordModal(); };
+    document.getElementById("mnuLogout").onclick = () => { state.user = null; state.menuOpen = false; state.toast = null; render(); };
+  }
+
+  const body = document.getElementById("pageBody");
+  if(state.tab === "home") renderHomeTab(body);
+  else if(state.tab === "mc") renderMachineShopTab(body);
+  else if(state.tab === "fab") renderFabricationTab(body);
+  else if(state.tab === "nc" || state.tab === "fit") renderDownstreamShopTab(body, state.tab);
+  else if(state.tab === "lots") renderLotRegisterTab(body);
+  else if(state.tab === "stock") renderStockTab(body);
+  else if(state.tab === "targets") renderTargetsTab(body);
+  else if(state.tab === "members") renderMembersTab(body);
+  else if(state.tab === "reports") renderReportsTab(body);
+  else if(state.tab === "admin") renderAdminTab(body);
+}
+
+/* HOME TAB: LIVE PROCESS FLOW ACROSS ALL SHOPS */
+function renderHomeTab(el){
+  const prodLots = plantProductionLots();
+  let totLotB = 0, totLotD = 0, mcDoneActiveB = 0, mcDoneActiveD = 0, mcRemB = 0, mcRemD = 0;
+  prodLots.forEach(l => {
+    const st = mcLotStats(l, null);
+    totLotB += whole(l.bodyQty);
+    totLotD += whole(l.doorQty);
+    mcDoneActiveB += st.madeBody;
+    mcDoneActiveD += st.madeDoor;
+    mcRemB += st.remBody;
+    mcRemD += st.remDoor;
+  });
+  const mcMade = {body: mcDoneActiveB, door: mcDoneActiveD};
+
+  const fabAv = downstreamAvailable("fab", null, null);
+  const ncAv  = downstreamAvailable("nc", null, null);
+  const fitAv = downstreamAvailable("fit", null, null);
+  const pendingVer = state.submissions.filter(s => !s.reverted && !s.verified).length;
+
+  const stages = [
+    {
+      key:"mc", num:1, name:"Machine Shop",
+      inLabel:"Lot Planned", inB:totLotB, inD:totLotD,
+      doneLabel:"Produced", doneB:mcMade.body, doneD:mcMade.door,
+      availLabel:"Lot Remaining", avB:mcRemB, avD:mcRemD,
+      hasStock: (mcRemB > 0 || mcRemD > 0),
+      pct: totLotB > 0 ? Math.min(100, Math.round((mcMade.body / totLotB) * 100)) : 0,
+      handoff: `Handoff to Fabrication: B ${mcMade.body} · D ${mcMade.door}`
+    },
+    {
+      key:"fab", num:2, name:"Fabrication",
+      inLabel:"From MC + Buf", inB:fabAv.openBody, inD:fabAv.openDoor,
+      doneLabel:"Fabricated", doneB:fabAv.madeBody, doneD:fabAv.madeDoor,
+      availLabel:"Available Stock", avB:fabAv.remBody, avD:fabAv.remDoor,
+      hasStock: (fabAv.remBody > 0 || fabAv.remDoor > 0),
+      pct: fabAv.openBody > 0 ? Math.min(100, Math.round((fabAv.madeBody / fabAv.openBody) * 100)) : 0,
+      handoff: `Handoff to Powder Coating: B ${fabAv.madeBody} · D ${fabAv.madeDoor}`
+    },
+    {
+      key:"nc", num:3, name:"Powder Coating",
+      inLabel:"From Fab + Buf", inB:ncAv.openBody, inD:ncAv.openDoor,
+      doneLabel:"Painted", doneB:ncAv.madeBody, doneD:ncAv.madeDoor,
+      availLabel:"Available Stock", avB:ncAv.remBody, avD:ncAv.remDoor,
+      hasStock: (ncAv.remBody > 0 || ncAv.remDoor > 0),
+      pct: ncAv.openBody > 0 ? Math.min(100, Math.round((ncAv.madeBody / ncAv.openBody) * 100)) : 0,
+      handoff: `Handoff to Fitting Shop: B ${ncAv.madeBody} · D ${ncAv.madeDoor}`
+    },
+    {
+      key:"fit", num:4, name:"Fitting Shop",
+      inLabel:"From Coat + Buf", inB:fitAv.openBody, inD:fitAv.openDoor,
+      doneLabel:"Fitted Ready", doneB:fitAv.madeBody, doneD:fitAv.madeDoor,
+      availLabel:"Available Stock", avB:fitAv.remBody, avD:fitAv.remDoor,
+      hasStock: (fitAv.remBody > 0 || fitAv.remDoor > 0),
+      pct: fitAv.openBody > 0 ? Math.min(100, Math.round((fitAv.madeBody / fitAv.openBody) * 100)) : 0,
+      handoff: ""
+    }
+  ];
+
+  el.innerHTML = `
+    <div class="kpis">
+      <div class="kpi" style="cursor:pointer" data-go="lots"><small>In Production Lots</small><b>${prodLots.length}</b></div>
+      <div class="kpi" style="cursor:pointer" data-go="fit"><small>Fitted Ready</small><b style="color:var(--ok)">B ${fitAv.madeBody} · D ${fitAv.madeDoor}</b></div>
+      <div class="kpi" style="cursor:pointer" data-go="reports"><small>Unverified</small><b style="color:${pendingVer?"var(--warn)":"var(--teal-dark)"}">${pendingVer}</b></div>
+    </div>
+
+    <div class="card-hd" style="margin:2px 2px 8px">
+      <h2>Plant Process Flow</h2>
+      <div style="display:flex;gap:6px">
+        <button class="sm teal" data-go="lots">+ Lot Register</button>
+        <button class="sm" data-go="reports">Reports</button>
+      </div>
+    </div>
+
+    <div class="flow-wrap">
+      ${stages.map((s, idx) => `
+        <div class="flow-step ${s.hasStock ? "ready" : "empty"}" data-go="${s.key}">
+          <div class="flow-top">
+            <div class="flow-name"><span class="flow-num">${s.num}</span><span>${esc(s.name)}</span></div>
+            <span class="pill ${s.hasStock ? "ok" : ""}">${s.hasStock ? "Stock Ready" : "No Stock"}</span>
+          </div>
+          <div class="flow-metrics">
+            <div class="flow-box"><small>${esc(s.inLabel)}</small><b>B ${s.inB} · D ${s.inD}</b></div>
+            <div class="flow-box"><small>${esc(s.doneLabel)}</small><b>B ${s.doneB} · D ${s.doneD}</b></div>
+            <div class="flow-box"><small>${esc(s.availLabel)}</small><b style="color:${s.hasStock?"var(--teal-dark)":"var(--muted)"}">B ${s.avB} · D ${s.avD}</b></div>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${s.pct}%"></div></div>
+        </div>
+        ${idx < stages.length - 1 ? `<div class="flow-arrow">↓ ${esc(s.handoff)}</div>` : ""}
+      `).join("")}
+    </div>
+  `;
+
+  el.querySelectorAll("[data-go]").forEach(node => {
+    node.onclick = () => { state.tab = node.dataset.go; render(); };
+  });
+}
+
+/* Custom Fields Helper */
+function renderCustomFieldInputs(shopKey){
+  const fields = (state.customFields || []).filter(f => f.shop === "all" || f.shop === shopKey);
+  if(!fields.length) return "";
+  return fields.map(f =>
+    `<label>${esc(f.label)}<input data-cf="${esc(f.label)}" placeholder="${esc(f.placeholder || "")}"></label>`
+  ).join("");
+}
+function readCustomFieldValues(root){
+  const out = {};
+  root.querySelectorAll("[data-cf]").forEach(i => { if(i.value.trim()) out[i.dataset.cf] = i.value.trim(); });
+  return out;
+}
+
+/* TAB 1: MACHINE SHOP (Registered Lot Mandatory; Allowed Only When Selected Lot Has Remaining Stock) */
+function renderMachineShopTab(el){
+  const activeLots = machineShopOpenLots();
+  const selLot = activeLots.find(l => l.id === state.selectedMcLotId) || activeLots[0] || null;
+  state.selectedMcLotId = selLot ? selLot.id : "";
+  const st = mcLotStats(selLot, null);
+  const hasLotStock = selLot && (st.remBody > 0 || st.remDoor > 0);
+  const openLotIds = new Set(activeLots.map(l => l.id));
+  const subs = state.submissions.filter(s => !s.reverted && s.shop === "mc" && openLotIds.has(s.lotId));
+  const extras = state.extraProductions.filter(x => x.shop === "mc" && (!x.lotId || openLotIds.has(x.lotId)));
+
+  el.innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><small>Lot Qty</small><b>${selLot ? `B ${selLot.bodyQty} · D ${selLot.doorQty}` : "—"}</b></div>
+      <div class="kpi"><small>MC Done</small><b>B ${st.madeBody} · D ${st.madeDoor}</b></div>
+      <div class="kpi"><small>MC Remaining</small><b style="color:var(--teal-dark)">B ${st.remBody} · D ${st.remDoor}</b></div>
+    </div>
+
+    ${canSubmitShopReport() ? `
+      <div class="card" id="mcCard">
+        <div class="card-hd">
+          <h2>Machine Shop Entry</h2>
+          ${state.features.enableExtraProductionSection ? `<button class="ghost sm" id="btnToggleExtra">${state.showExtraForm ? "Hide Extra" : "+ Extra Production"}</button>` : ""}
+        </div>
+        ${!activeLots.length ? `
+          <div class="muted">No open lots in Machine Shop (achieved lots move to Lot Register Reports). <button class="sm teal" id="goRegLot">Lot Register</button></div>
+        ` : `
+          <div class="form-grid">
+            <label class="span2">Registered Lot No. *
+              <select id="mcLotSel">
+                ${activeLots.map(l => {
+                  const r = mcLotStats(l, null);
+                  return `<option value="${esc(l.id)}"${selLot && l.id===selLot.id?" selected":""}>${esc(l.lotRangeLabel)} · ${esc(l.model)} (Rem B:${r.remBody}/D:${r.remDoor})</option>`;
+                }).join("")}
+              </select>
+            </label>
+            <label>Date *<input type="date" id="mcDate" value="${esc(state.workDate)}"></label>
+            <label>Shift *
+              <select id="mcShift">
+                <option value="">Select Shift</option>
+                <option value="A">Shift A</option>
+                <option value="B">Shift B</option>
+              </select>
+            </label>
+            <label>Model *<input id="mcModel" list="modelList" value="${selLot ? esc(selLot.model) : ""}" readonly></label>
+            <label>Remaining Qty<input id="mcRemLive" readonly value="B ${st.remBody} / D ${st.remDoor}"></label>
+            <label>Body Produced *<input type="number" inputmode="numeric" id="mcBody" min="0" max="${st.remBody}" value="0" ${hasLotStock?"":"disabled"}></label>
+            <label>Door Produced *<input type="number" inputmode="numeric" id="mcDoor" min="0" max="${st.remDoor}" value="0" ${hasLotStock?"":"disabled"}></label>
+            ${state.features.enableCustomShopNotes ? `<label class="span2">Remark<input id="mcNote" placeholder="Optional"></label>` : ""}
+            ${renderCustomFieldInputs("mc")}
+          </div>
+          <button class="teal btn-block" style="margin-top:12px" id="btnSaveMc" ${hasLotStock?"":"disabled"}>${hasLotStock ? "Submit Report" : "Lot Completed (0 Remaining)"}</button>
+        `}
+      </div>
+    ` : ""}
+
+    ${(state.showExtraForm && state.features.enableExtraProductionSection) ? renderExtraCardHtml("mc", "Machine Shop") : ""}
+
+    <div class="card">
+      <div class="card-hd"><h2>Entries (${subs.length})</h2></div>
+      ${renderSubmissionsListHtml(subs, true, false)}
+    </div>
+
+    ${extras.length ? renderExtraListHtml(extras) : ""}
+  `;
+
+  if(document.getElementById("goRegLot")){
+    document.getElementById("goRegLot").onclick = () => { state.tab = "lots"; render(); };
+  }
+  if(document.getElementById("btnToggleExtra")){
+    document.getElementById("btnToggleExtra").onclick = () => { state.showExtraForm = !state.showExtraForm; render(); };
+  }
+  if(document.getElementById("mcLotSel")){
+    document.getElementById("mcLotSel").onchange = e => { state.selectedMcLotId = e.target.value; render(); };
+    const upd = () => {
+      if(!selLot) return;
+      const b = whole(document.getElementById("mcBody").value);
+      const d = whole(document.getElementById("mcDoor").value);
+      const rb = st.remBody - b, rd = st.remDoor - d;
+      const box = document.getElementById("mcRemLive");
+      box.value = `B ${rb} / D ${rd}`;
+      box.style.color = (rb < 0 || rd < 0) ? "var(--bad)" : "";
+    };
+    document.getElementById("mcBody").oninput = upd;
+    document.getElementById("mcDoor").oninput = upd;
+
+    document.getElementById("btnSaveMc").onclick = () => {
+      if(!selLot || !hasLotStock){ notify("err", "No remaining stock in this lot."); render(); return; }
+      const date = document.getElementById("mcDate").value;
+      const shift = document.getElementById("mcShift").value;
+      const model = document.getElementById("mcModel").value.trim();
+      const bodyQty = whole(document.getElementById("mcBody").value);
+      const doorQty = whole(document.getElementById("mcDoor").value);
+      const noteEl = document.getElementById("mcNote");
+
+      if(!date || (shift !== "A" && shift !== "B") || !model){
+        notify("err", "Select Date and Shift (A/B)."); render(); return;
+      }
+      if(bodyQty <= 0 && doorQty <= 0){
+        notify("err", "Enter Body or Door quantity > 0."); render(); return;
+      }
+      if(bodyQty > st.remBody || doorQty > st.remDoor){
+        notify("err", `Exceeds remaining lot qty (Max B ${st.remBody} / D ${st.remDoor}).`); render(); return;
+      }
+      state.workDate = date;
+      state.submissions.unshift({
+        id: uid(), shop:"mc", shopName:"Machine Shop", date, shift,
+        lotId: selLot.id, lotNo: selLot.lotRangeLabel, group: selLot.group,
+        model: normModel(model), bodyQty, doorQty,
+        bodyColor:"Raw Metal", doorColor:"Raw Metal",
+        note: noteEl ? noteEl.value.trim() : "",
+        custom: readCustomFieldValues(document.getElementById("mcCard")),
+        submittedBy: state.user.name, submittedAt: new Date().toLocaleString("en-IN"),
+        verified: false, verifiedBy:"", verifiedAt:"", reverted:false
+      });
+      logAudit("Submitted", "Machine Shop", selLot.lotRangeLabel, `Shift ${shift} · B:${bodyQty}/D:${doorQty}`);
+      notify("ok", "Machine Shop report submitted.");
+      saveState(); render();
+    };
+  }
+  wireExtraCard("mc", "Machine Shop");
+  wireSubmissionActions(el);
+}
+
+/* TAB 2: FABRICATION SHOP (Mandatory Lot No.; Allowed ONLY If Machine Shop Has Stock on Selected Lot) */
+function renderFabricationTab(el){
+  const activeLots = fabricationOpenLots();
+  /* Prefer an open lot that currently has Machine Shop stock waiting */
+  let selLot = activeLots.find(l => l.id === state.selectedFabLotId);
+  if(!selLot){
+    selLot = activeLots.find(l => { const s = fabLotStats(l, null); return s.remBody > 0 || s.remDoor > 0; }) || activeLots[0] || null;
+  }
+  state.selectedFabLotId = selLot ? selLot.id : "";
+  const fb = fabLotStats(selLot, null);
+  const hasPrevStock = selLot && (fb.remBody > 0 || fb.remDoor > 0);
+  const openLotIds = new Set(activeLots.map(l => l.id));
+  const subs = state.submissions.filter(s => !s.reverted && s.shop === "fab" && openLotIds.has(s.lotId));
+  const extras = state.extraProductions.filter(x => x.shop === "fab" && (!x.lotId || openLotIds.has(x.lotId)));
+
+  el.innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><small>MC Stock In</small><b>${selLot ? `B ${fb.openBody} · D ${fb.openDoor}` : "—"}</b></div>
+      <div class="kpi"><small>Fab Done</small><b>B ${fb.madeBody} · D ${fb.madeDoor}</b></div>
+      <div class="kpi"><small>Avail to Fab</small><b style="color:${hasPrevStock?"var(--teal-dark)":"var(--bad)"}">B ${fb.remBody} · D ${fb.remDoor}</b></div>
+    </div>
+
+    ${canSubmitShopReport() ? `
+      <div class="card" id="fabCard">
+        <div class="card-hd">
+          <h2>Fabrication Entry</h2>
+          ${state.features.enableExtraProductionSection ? `<button class="ghost sm" id="btnToggleExtra">${state.showExtraForm ? "Hide Extra" : "+ Extra Production"}</button>` : ""}
+        </div>
+        ${!activeLots.length ? `
+          <div class="muted">No open lots in Fabrication (achieved lots move to Lot Register Reports). <button class="sm teal" id="goRegLotFab">Lot Register</button></div>
+        ` : `
+          <div class="form-grid">
+            <label class="span2">Lot No. *
+              <select id="fabLotSel">
+                ${activeLots.map(l => {
+                  const s = fabLotStats(l, null);
+                  return `<option value="${esc(l.id)}"${selLot && l.id===selLot.id?" selected":""}>${esc(l.lotRangeLabel)} · ${esc(l.model)} (MC Stock B:${s.remBody}/D:${s.remDoor})</option>`;
+                }).join("")}
+              </select>
+            </label>
+            <label>Date *<input type="date" id="fabDate" value="${esc(state.workDate)}"></label>
+            <label>Shift *
+              <select id="fabShift" ${hasPrevStock?"":"disabled"}>
+                <option value="">Select Shift</option>
+                <option value="A">Shift A</option>
+                <option value="B">Shift B</option>
+              </select>
+            </label>
+            <label>Model *<input id="fabModel" value="${selLot ? esc(selLot.model) : ""}" readonly></label>
+            <label>Stock Left After Entry<input id="fabRemLive" readonly value="B ${fb.remBody} / D ${fb.remDoor}"></label>
+            <label>Body Fabricated *<input type="number" inputmode="numeric" id="fabBody" min="0" max="${fb.remBody}" value="0" ${hasPrevStock?"":"disabled"}></label>
+            <label>Door Fabricated *<input type="number" inputmode="numeric" id="fabDoor" min="0" max="${fb.remDoor}" value="0" ${hasPrevStock?"":"disabled"}></label>
+            ${state.features.enableCustomShopNotes ? `<label class="span2">Remark<input id="fabNote" placeholder="Optional" ${hasPrevStock?"":"disabled"}></label>` : ""}
+            ${renderCustomFieldInputs("fab")}
+          </div>
+          <button class="teal btn-block" style="margin-top:12px" id="btnSaveFab" ${hasPrevStock?"":"disabled"}>
+            ${hasPrevStock ? "Submit Report" : "Waiting for Machine Shop Stock"}
+          </button>
+        `}
+      </div>
+    ` : ""}
+
+    ${(state.showExtraForm && state.features.enableExtraProductionSection) ? renderExtraCardHtml("fab", "Fabrication") : ""}
+
+    <div class="card">
+      <div class="card-hd"><h2>Entries (${subs.length})</h2></div>
+      ${renderSubmissionsListHtml(subs, true, false)}
+    </div>
+
+    ${extras.length ? renderExtraListHtml(extras) : ""}
+  `;
+
+  if(document.getElementById("goRegLotFab")){
+    document.getElementById("goRegLotFab").onclick = () => { state.tab = "lots"; render(); };
+  }
+  if(document.getElementById("btnToggleExtra")){
+    document.getElementById("btnToggleExtra").onclick = () => { state.showExtraForm = !state.showExtraForm; render(); };
+  }
+  if(document.getElementById("fabLotSel")){
+    document.getElementById("fabLotSel").onchange = e => { state.selectedFabLotId = e.target.value; render(); };
+    const upd = () => {
+      if(!selLot) return;
+      const b = whole(document.getElementById("fabBody").value);
+      const d = whole(document.getElementById("fabDoor").value);
+      const rb = fb.remBody - b, rd = fb.remDoor - d;
+      const box = document.getElementById("fabRemLive");
+      box.value = `B ${rb} / D ${rd}`;
+      box.style.color = (rb < 0 || rd < 0) ? "var(--bad)" : "";
+    };
+    document.getElementById("fabBody").oninput = upd;
+    document.getElementById("fabDoor").oninput = upd;
+
+    document.getElementById("btnSaveFab").onclick = () => {
+      if(!selLot || !hasPrevStock){
+        notify("err", "Machine Shop has no available stock for this lot."); render(); return;
+      }
+      const date = document.getElementById("fabDate").value;
+      const shift = document.getElementById("fabShift").value;
+      const model = document.getElementById("fabModel").value.trim();
+      const bodyQty = whole(document.getElementById("fabBody").value);
+      const doorQty = whole(document.getElementById("fabDoor").value);
+      const noteEl = document.getElementById("fabNote");
+
+      if(!date || (shift !== "A" && shift !== "B") || !model){
+        notify("err", "Select Date and Shift (A/B)."); render(); return;
+      }
+      if(bodyQty <= 0 && doorQty <= 0){
+        notify("err", "Enter Body or Door quantity > 0."); render(); return;
+      }
+      if(bodyQty > fb.remBody || doorQty > fb.remDoor){
+        notify("err", `Exceeds Machine Shop stock (Available B ${fb.remBody} / D ${fb.remDoor}).`);
+        render(); return;
+      }
+      state.workDate = date;
+      state.submissions.unshift({
+        id: uid(), shop:"fab", shopName:"Fabrication", date, shift,
+        lotId: selLot.id, lotNo: selLot.lotRangeLabel, group: selLot.group,
+        model: normModel(model), bodyQty, doorQty,
+        bodyColor:"Raw Metal", doorColor:"Raw Metal",
+        note: noteEl ? noteEl.value.trim() : "",
+        custom: readCustomFieldValues(document.getElementById("fabCard")),
+        submittedBy: state.user.name, submittedAt: new Date().toLocaleString("en-IN"),
+        verified: false, verifiedBy:"", verifiedAt:"", reverted:false
+      });
+      logAudit("Submitted", "Fabrication", selLot.lotRangeLabel, `Shift ${shift} · B:${bodyQty}/D:${doorQty}`);
+      notify("ok", "Fabrication report submitted.");
+      saveState(); render();
+    };
+  }
+  wireExtraCard("fab", "Fabrication");
+  wireSubmissionActions(el);
+}
+
+/* TABS 3 & 4: POWDER COATING & FITTING SHOP (Allowed ONLY If Previous Shop Has Stock) */
+function renderDownstreamShopTab(el, shopKey){
+  const meta = SHOPS.find(s => s.key === shopKey);
+  const readyModels = modelsWithUpstreamStock(shopKey);
+  const allModels = allKnownModels();
+  const defModel = readyModels[0] || allModels[0] || "";
+  const avAll = downstreamAvailable(shopKey, null, null);
+  const shopHasAnyStock = avAll.remBody > 0 || avAll.remDoor > 0;
+  const subs = state.submissions.filter(s => !s.reverted && s.shop === shopKey);
+  const extras = state.extraProductions.filter(x => x.shop === shopKey);
+
+  el.innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><small>From ${esc(meta.prevName)}</small><b>B ${avAll.openBody} · D ${avAll.openDoor}</b></div>
+      <div class="kpi"><small>${esc(meta.verb)}</small><b>B ${avAll.madeBody} · D ${avAll.madeDoor}</b></div>
+      <div class="kpi"><small>Available Stock</small><b style="color:${shopHasAnyStock?"var(--teal-dark)":"var(--bad)"}">B ${avAll.remBody} · D ${avAll.remDoor}</b></div>
+    </div>
+
+    ${canSubmitShopReport() ? `
+      <div class="card" id="dsCard_${shopKey}">
+        <div class="card-hd">
+          <h2>${esc(meta.name)} Entry</h2>
+          ${state.features.enableExtraProductionSection ? `<button class="ghost sm" id="btnToggleExtra">${state.showExtraForm ? "Hide Extra" : "+ Extra Production"}</button>` : ""}
+        </div>
+        <div class="form-grid">
+          <label>Model (With ${esc(meta.prevName)} Stock) *
+            ${readyModels.length ? `
+              <select id="dsModel">
+                ${readyModels.map(m => {
+                  const av = downstreamAvailable(shopKey, m, null);
+                  return `<option value="${esc(m)}"${m===defModel?" selected":""}>${esc(m)} (Stock B:${av.remBody}/D:${av.remDoor})</option>`;
+                }).join("")}
+              </select>
+            ` : `
+              <input id="dsModel" value="" readonly placeholder="No stock in ${esc(meta.prevName)}">
+            `}
+          </label>
+          <label>Stock Left After Entry<input id="dsAvail" readonly value="B 0 / D 0"></label>
+          <label>Date *<input type="date" id="dsDate" value="${esc(state.workDate)}" ${readyModels.length?"":"disabled"}></label>
+          <label>Shift *
+            <select id="dsShift" ${readyModels.length?"":"disabled"}>
+              <option value="">Select Shift</option>
+              <option value="A">Shift A</option>
+              <option value="B">Shift B</option>
+            </select>
+          </label>
+          <label>Body ${esc(meta.verb)} *<input type="number" inputmode="numeric" id="dsBody" min="0" value="0" ${readyModels.length?"":"disabled"}></label>
+          <label>Door ${esc(meta.verb)} *<input type="number" inputmode="numeric" id="dsDoor" min="0" value="0" ${readyModels.length?"":"disabled"}></label>
+          ${shopKey === "nc" && state.features.enablePowderColorShades ? `
+            <label>Body Shade<select id="dsBodyColor" ${readyModels.length?"":"disabled"}>${BODY_COLORS.map(c=>`<option>${esc(c)}</option>`).join("")}</select></label>
+            <label>Door Shade<select id="dsDoorColor" ${readyModels.length?"":"disabled"}>${DOOR_COLORS.map(c=>`<option>${esc(c)}</option>`).join("")}</select></label>
+          ` : (shopKey === "fit" && state.features.enablePowderColorShades ? `
+            <label class="span2">Shade<select id="dsDoorColor" ${readyModels.length?"":"disabled"}>${DOOR_COLORS.map(c=>`<option>${esc(c)}</option>`).join("")}</select></label>
+          ` : "")}
+          ${state.features.enableCustomShopNotes ? `<label class="span2">Remark<input id="dsNote" placeholder="Optional" ${readyModels.length?"":"disabled"}></label>` : ""}
+          ${renderCustomFieldInputs(shopKey)}
+        </div>
+        <button class="teal btn-block" style="margin-top:12px" id="btnSaveDs" ${readyModels.length?"":"disabled"}>
+          ${readyModels.length ? "Submit Report" : `Waiting for ${esc(meta.prevName)} Stock`}
+        </button>
+      </div>
+    ` : ""}
+
+    ${(state.showExtraForm && state.features.enableExtraProductionSection) ? renderExtraCardHtml(shopKey, meta.name) : ""}
+
+    <div class="card">
+      <div class="card-hd"><h2>Entries (${subs.length})</h2></div>
+      ${renderSubmissionsListHtml(subs, false, false)}
+    </div>
+
+    ${extras.length ? renderExtraListHtml(extras) : ""}
+  `;
+
+  if(document.getElementById("btnToggleExtra")){
+    document.getElementById("btnToggleExtra").onclick = () => { state.showExtraForm = !state.showExtraForm; render(); };
+  }
+  if(document.getElementById("btnSaveDs") && readyModels.length){
+    const upd = () => {
+      const m = document.getElementById("dsModel").value.trim();
+      const av = downstreamAvailable(shopKey, m, null);
+      const b = whole(document.getElementById("dsBody").value);
+      const d = whole(document.getElementById("dsDoor").value);
+      const rb = av.remBody - b, rd = av.remDoor - d;
+      const box = document.getElementById("dsAvail");
+      box.value = `B ${rb} / D ${rd}`;
+      box.style.color = (rb < 0 || rd < 0) ? "var(--bad)" : "";
+    };
+    document.getElementById("dsModel").onchange = upd;
+    document.getElementById("dsBody").oninput = upd;
+    document.getElementById("dsDoor").oninput = upd;
+    upd();
+
+    document.getElementById("btnSaveDs").onclick = () => {
+      const date = document.getElementById("dsDate").value;
+      const shift = document.getElementById("dsShift").value;
+      const model = document.getElementById("dsModel").value.trim();
+      const bodyQty = whole(document.getElementById("dsBody").value);
+      const doorQty = whole(document.getElementById("dsDoor").value);
+      const bcEl = document.getElementById("dsBodyColor");
+      const dcEl = document.getElementById("dsDoorColor");
+      const noteEl = document.getElementById("dsNote");
+
+      if(!date || (shift !== "A" && shift !== "B") || !model){
+        notify("err", "Select Date, Shift (A/B), and Model."); render(); return;
+      }
+      const av = downstreamAvailable(shopKey, model, null);
+      if(av.remBody <= 0 && av.remDoor <= 0){
+        notify("err", `${meta.prevName} has no available stock for ${normModel(model)}.`); render(); return;
+      }
+      if(bodyQty <= 0 && doorQty <= 0){
+        notify("err", "Enter Body or Door quantity > 0."); render(); return;
+      }
+      if(bodyQty > av.remBody || doorQty > av.remDoor){
+        notify("err", `Exceeds ${meta.prevName} stock (Available B ${av.remBody} / D ${av.remDoor}).`);
+        render(); return;
+      }
+      state.workDate = date;
+      state.submissions.unshift({
+        id: uid(), shop:shopKey, shopName:meta.name, date, shift,
+        lotId:"", lotNo:"—", group:"—",
+        model: normModel(model), bodyQty, doorQty,
+        bodyColor: bcEl ? bcEl.value : (dcEl ? dcEl.value : "Raw Metal"),
+        doorColor: dcEl ? dcEl.value : "Raw Metal",
+        note: noteEl ? noteEl.value.trim() : "",
+        custom: readCustomFieldValues(document.getElementById("dsCard_" + shopKey)),
+        submittedBy: state.user.name, submittedAt: new Date().toLocaleString("en-IN"),
+        verified:false, verifiedBy:"", verifiedAt:"", reverted:false
+      });
+      logAudit("Submitted", meta.name, normModel(model), `Shift ${shift} · B:${bodyQty}/D:${doorQty}`);
+      notify("ok", `${meta.name} report submitted.`);
+      saveState(); render();
+    };
+  }
+  wireExtraCard(shopKey, meta.name);
+  wireSubmissionActions(el);
+}
+
+/* Collapsible Extra Production Card (Admin-only Delete) */
+function renderExtraCardHtml(shopKey, shopName){
+  if(!canSubmitShopReport()) return "";
+  return `
+    <div class="card extra">
+      <div class="card-hd"><h2>Extra Production — ${esc(shopName)}</h2><span class="pill warn">Extra</span></div>
+      <div class="form-grid">
+        <label>Date *<input type="date" id="exDate_${shopKey}" value="${esc(state.workDate)}"></label>
+        <label>Shift *
+          <select id="exShift_${shopKey}">
+            <option value="">Select Shift</option>
+            <option value="A">Shift A</option>
+            <option value="B">Shift B</option>
+          </select>
+        </label>
+        <label class="span2">Model *<input id="exModel_${shopKey}" list="modelList" placeholder="Model Name"></label>
+        <label>Extra Body Qty<input type="number" inputmode="numeric" id="exBody_${shopKey}" min="0" value="0"></label>
+        <label>Extra Door Qty<input type="number" inputmode="numeric" id="exDoor_${shopKey}" min="0" value="0"></label>
+        <label class="span2">Reason *<input id="exReason_${shopKey}" placeholder="Reason"></label>
+      </div>
+      <button class="ok btn-block" style="margin-top:10px" id="btnAddEx_${shopKey}">Save Extra Production</button>
+    </div>`;
+}
+function wireExtraCard(shopKey, shopName){
+  const btn = document.getElementById("btnAddEx_" + shopKey);
+  if(!btn) return;
+  btn.onclick = () => {
+    const date = document.getElementById("exDate_" + shopKey).value;
+    const shift = document.getElementById("exShift_" + shopKey).value;
+    const model = document.getElementById("exModel_" + shopKey).value.trim();
+    const bodyQty = whole(document.getElementById("exBody_" + shopKey).value);
+    const doorQty = whole(document.getElementById("exDoor_" + shopKey).value);
+    const reason = document.getElementById("exReason_" + shopKey).value.trim();
+    if(!date || (shift !== "A" && shift !== "B") || !model || (bodyQty <= 0 && doorQty <= 0) || !reason){
+      notify("err", "Fill Date, Shift, Model, Qty > 0, and Reason."); render(); return;
+    }
+    const linkedLotId = shopKey === "mc" ? state.selectedMcLotId : (shopKey === "fab" ? state.selectedFabLotId : "");
+    const linkedLot = linkedLotId ? state.lots.find(l => l.id === linkedLotId) : null;
+    const matchLot = (linkedLot && normModel(linkedLot.model) === normModel(model)) ? linkedLot : null;
+    state.extraProductions.unshift({
+      id: uid(), shop:shopKey, shopName, date, shift,
+      lotId: matchLot ? matchLot.id : "",
+      lotNo: matchLot ? matchLot.lotRangeLabel : "",
+      model: normModel(model), bodyQty, doorQty, reason,
+      by: state.user.name, at: new Date().toLocaleString("en-IN")
+    });
+    state.showExtraForm = false;
+    logAudit("Extra Production", shopName, normModel(model), `Shift ${shift} · B:${bodyQty}/D:${doorQty}`);
+    notify("ok", "Extra production logged.");
+    saveState(); render();
+  };
+}
+function renderExtraListHtml(list){
+  return `
+    <div class="card">
+      <div class="card-hd"><h2>Extra Production (${list.length})</h2></div>
+      <div class="item-list">
+        ${list.map(x => `
+          <div class="item-row">
+            <div class="item-main">
+              <div class="item-title">${esc(x.model)} <span class="pill warn">Extra · Shift ${esc(x.shift)}</span></div>
+              <div class="item-meta">${esc(x.date)} · ${esc(x.reason)} · ${esc(x.by)}</div>
+            </div>
+            <div class="item-right">
+              <span class="qty-chip">B ${x.bodyQty} · D ${x.doorQty}</span>
+              ${canModifyOrDelete() ? `<button class="bad sm" data-delex="${esc(x.id)}">Delete</button>` : ""}
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    </div>`;
+}
+
+/* Submissions List:
+   - Manager (or Admin): can VERIFY unverified reports (once verified, cannot undo)
+   - ONLY Admin: can Modify (Edit) or Delete data */
+function renderSubmissionsListHtml(list, showLot, showShopName){
+  if(!list.length) return `<div class="muted">No entries yet.</div>`;
+  return `
+    <div class="item-list">
+      ${list.map(s => {
+        const hasLot = s.lotNo && s.lotNo !== "—" && s.lotNo !== "— (No Lot)";
+        const shade = (s.shop === "nc") ? ` · B:${s.bodyColor}/D:${s.doorColor}` : (s.shop === "fit" ? ` · ${s.doorColor}` : "");
+        return `
+          <div class="item-row">
+            <div class="item-main">
+              <div class="item-title">
+                ${showShopName ? `<span class="pill teal">${esc(s.shopName)}</span>` : ""}
+                <span>${esc(s.model)}</span>
+                ${(showLot || hasLot) && hasLot ? `<span class="pill teal">${esc(s.lotNo)}</span>` : ""}
+                <span class="pill">Shift ${esc(s.shift)}</span>
+              </div>
+              <div class="item-meta">
+                ${esc(s.date)}${esc(shade)}${s.note ? " · " + esc(s.note) : ""} · ${esc(s.submittedBy)}
+              </div>
+            </div>
+            <div class="item-right">
+              <span class="qty-chip">B ${s.bodyQty} · D ${s.doorQty}</span>
+              ${s.verified
+                ? `<span class="pill ok">Verified</span>`
+                : (canVerifyReports()
+                    ? `<button class="ok sm" data-ver="${esc(s.id)}">Verify</button>`
+                    : `<span class="pill warn">Pending</span>`)}
+              ${canModifyOrDelete() ? `
+                <button class="sm" data-edit="${esc(s.id)}">Modify</button>
+                <button class="bad sm" data-del="${esc(s.id)}">Delete</button>
+              ` : ""}
+            </div>
+          </div>`;
+      }).join("")}
+    </div>`;
+}
+
+function wireSubmissionActions(root){
+  root.querySelectorAll("[data-ver]").forEach(btn => btn.onclick = () => {
+    if(!canVerifyReports()) return;
+    const s = state.submissions.find(x => x.id === btn.dataset.ver);
+    if(!s || s.verified) return;
+    if(!confirm(`Verify ${s.shopName} (${s.model} · B:${s.bodyQty}/D:${s.doorQty})?`)) return;
+    s.verified = true;
+    s.verifiedBy = state.user.name;
+    s.verifiedAt = new Date().toLocaleString("en-IN");
+    logAudit("Verified", s.shopName, s.lotNo && s.lotNo !== "—" ? s.lotNo : s.model, `B:${s.bodyQty}/D:${s.doorQty}`);
+    notify("ok", "Report verified.");
+    saveState(); render();
+  });
+
+  root.querySelectorAll("[data-del]").forEach(btn => btn.onclick = () => {
+    if(!canModifyOrDelete()){ notify("err", "Only Admin can delete data."); render(); return; }
+    const s = state.submissions.find(x => x.id === btn.dataset.del);
+    if(!s) return;
+    if(!confirm(`Delete ${s.shopName} entry (${s.model} · B:${s.bodyQty}/D:${s.doorQty})?`)) return;
+    state.submissions = state.submissions.filter(x => x.id !== s.id);
+    logAudit("Deleted", s.shopName, s.model, `B:${s.bodyQty}/D:${s.doorQty}`);
+    notify("warn", "Entry deleted by Admin.");
+    saveState(); render();
+  });
+
+  root.querySelectorAll("[data-edit]").forEach(btn => btn.onclick = () => {
+    if(!canModifyOrDelete()){ notify("err", "Only Admin can modify data."); render(); return; }
+    const s = state.submissions.find(x => x.id === btn.dataset.edit);
+    if(!s) return;
+    openAdminEditModal(s);
+  });
+
+  root.querySelectorAll("[data-delex]").forEach(btn => btn.onclick = () => {
+    if(!canModifyOrDelete()) return;
+    if(!confirm("Delete extra production record?")) return;
+    state.extraProductions = state.extraProductions.filter(x => x.id !== btn.dataset.delex);
+    notify("warn", "Extra record deleted.");
+    saveState(); render();
+  });
+}
+
+function openAdminEditModal(sub){
+  if(!canModifyOrDelete()) return;
+  const bg = document.createElement("div");
+  bg.className = "modal-bg no-print";
+  const lotLocked = sub.shop === "mc" || sub.shop === "fab";
+  bg.innerHTML = `
+    <div class="modal-box">
+      <div class="card-hd"><h2>Admin Modify — ${esc(sub.shopName)}</h2><button class="sm" id="edX">✕</button></div>
+      <div class="form-grid">
+        <label>Date<input type="date" id="edDate" value="${esc(sub.date)}"></label>
+        <label>Shift
+          <select id="edShift">
+            <option value="A"${sub.shift==="A"?" selected":""}>Shift A</option>
+            <option value="B"${sub.shift==="B"?" selected":""}>Shift B</option>
+          </select>
+        </label>
+        <label class="span2">Model<input id="edModel" list="modelList" value="${esc(sub.model)}" ${lotLocked?"readonly":""}></label>
+        <label>Body Qty<input type="number" inputmode="numeric" id="edBody" min="0" value="${sub.bodyQty}"></label>
+        <label>Door Qty<input type="number" inputmode="numeric" id="edDoor" min="0" value="${sub.doorQty}"></label>
+        <label class="span2">Remark<input id="edNote" value="${esc(sub.note||"")}"></label>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+        <button id="edCancel">Cancel</button>
+        <button class="teal" id="edSave">Save Changes</button>
+      </div>
+    </div>`;
+  document.body.appendChild(bg);
+  const close = () => bg.remove();
+  bg.querySelector("#edX").onclick = close;
+  bg.querySelector("#edCancel").onclick = close;
+  bg.querySelector("#edSave").onclick = () => {
+    const newB = whole(bg.querySelector("#edBody").value);
+    const newD = whole(bg.querySelector("#edDoor").value);
+    const newM = normModel(bg.querySelector("#edModel").value);
+    if(!newM || (newB <= 0 && newD <= 0)){ alert("Enter Model and Qty > 0."); return; }
+
+    if(state.features.strictOverProductionBlock){
+      if(sub.shop === "mc"){
+        const lot = state.lots.find(l => l.id === sub.lotId);
+        const st = mcLotStats(lot, sub.id);
+        if(newB > st.remBody || newD > st.remDoor){ alert(`Max remaining on lot: B ${st.remBody} / D ${st.remDoor}`); return; }
+      }else if(sub.shop === "fab"){
+        const lot = state.lots.find(l => l.id === sub.lotId);
+        const fb = fabLotStats(lot, sub.id);
+        if(newB > fb.remBody || newD > fb.remDoor){ alert(`Max available in Fab: B ${fb.remBody} / D ${fb.remDoor}`); return; }
+      }else{
+        const av = downstreamAvailable(sub.shop, newM, sub.id);
+        if(newB > av.remBody || newD > av.remDoor){ alert(`Max available: B ${av.remBody} / D ${av.remDoor}`); return; }
+      }
+    }
+    sub.date = bg.querySelector("#edDate").value || sub.date;
+    sub.shift = bg.querySelector("#edShift").value;
+    sub.model = newM;
+    sub.bodyQty = newB;
+    sub.doorQty = newD;
+    sub.note = bg.querySelector("#edNote").value.trim();
+    logAudit("Admin Modified", sub.shopName, sub.lotNo && sub.lotNo !== "—" ? sub.lotNo : newM, `B:${newB}/D:${newD}`);
+    close();
+    notify("ok", "Record modified by Admin.");
+    saveState(); render();
+  };
+}
+
+/* LOT REGISTER TAB:
+   - Auto-calculates 10-char Start & End Lot No. directly from Group + Quantity + MMYY!
+   - Downloadable as PDF & CSV
+   - Modify / Delete Lot restricted to Admin ONLY */
+function cascadeDeleteLot(lot){
+  const m = normModel(lot.model);
+  const label = lot.lotRangeLabel;
+  let removedSubs = 0, trimmedSubs = 0, removedExtras = 0;
+
+  /* 1. Remove the lot from Lot Register and clear selected pointers */
+  state.lots = state.lots.filter(x => x.id !== lot.id);
+  if(state.selectedMcLotId === lot.id) state.selectedMcLotId = "";
+  if(state.selectedFabLotId === lot.id) state.selectedFabLotId = "";
+
+  /* 2. Remove lot-specific Fabrication buffer */
+  if(state.bufferStock && state.bufferStock[`fab_lot__${lot.id}`]){
+    delete state.bufferStock[`fab_lot__${lot.id}`];
+  }
+
+  /* 3. Remove all direct lot-linked submissions (Machine Shop & Fabrication) */
+  const beforeSubs = state.submissions.length;
+  state.submissions = state.submissions.filter(s => s.lotId !== lot.id && s.lotNo !== label);
+  removedSubs += (beforeSubs - state.submissions.length);
+
+  /* 4. Check if any other active lots remain for this model */
+  const otherLotsForModel = state.lots.some(l => !l.archived && normModel(l.model) === m);
+
+  /* 5. Remove Extra Production tied to this lot (or all Extra Production of this model if no lots of this model remain) */
+  const beforeEx = state.extraProductions.length;
+  state.extraProductions = state.extraProductions.filter(x => {
+    if(x.lotId === lot.id || (x.lotNo && x.lotNo === label)) return false;
+    if(!otherLotsForModel && normModel(x.model) === m && (x.shop === "mc" || x.shop === "fab" || x.shop === "nc" || x.shop === "fit")) return false;
+    return true;
+  });
+  removedExtras += (beforeEx - state.extraProductions.length);
+
+  /* 6. Reconcile downstream Powder Coating ('nc') and Fitting ('fit') production for this model */
+  const reconcileDownstreamShop = (shopKey) => {
+    const prevKey = shopKey === "nc" ? "fab" : "nc";
+    const mustVer = !!state.features.requireVerifiedForDownstream;
+    const upstream = shopModelTotals(prevKey, m, mustVer, null);
+    let bufB = 0, bufD = 0;
+    if(state.features.enableBufferOpeningStock && otherLotsForModel){
+      const bf = state.bufferStock && state.bufferStock[`${shopKey}__${m}`];
+      if(bf){ bufB = whole(bf.bodyQty); bufD = whole(bf.doorQty); }
+    }else if(!otherLotsForModel && state.bufferStock){
+      delete state.bufferStock[`${shopKey}__${m}`];
+    }
+    const maxAllowedB = upstream.body + bufB;
+    const maxAllowedD = upstream.door + bufD;
+
+    /* Walk oldest -> newest (bottom of state.submissions to top) so earliest valid entries are kept and excess from deleted lot is removed */
+    let usedB = 0, usedD = 0;
+    const keepIds = new Set();
+    for(let i = state.submissions.length - 1; i >= 0; i--){
+      const s = state.submissions[i];
+      if(s.reverted || s.shop !== shopKey || normModel(s.model) !== m){
+        keepIds.add(s.id);
+        continue;
+      }
+      const allowB = Math.max(0, maxAllowedB - usedB);
+      const allowD = Math.max(0, maxAllowedD - usedD);
+      const newB = Math.min(whole(s.bodyQty), allowB);
+      const newD = Math.min(whole(s.doorQty), allowD);
+      if(newB <= 0 && newD <= 0){
+        removedSubs++;
+      }else{
+        if(newB !== whole(s.bodyQty) || newD !== whole(s.doorQty)){
+          s.bodyQty = newB;
+          s.doorQty = newD;
+          trimmedSubs++;
+        }
+        usedB += newB;
+        usedD += newD;
+        keepIds.add(s.id);
+      }
+    }
+    state.submissions = state.submissions.filter(s => keepIds.has(s.id));
+  };
+
+  reconcileDownstreamShop("nc");
+  reconcileDownstreamShop("fit");
+
+  return {removedSubs, trimmedSubs, removedExtras};
+}
+
+function renderLotRegisterTab(el){
+  const defMMYY = currentMMYY();
+  const defGrp = "7K";
+  const defStartSeq = nextStartSeqForGroup(defGrp, defMMYY);
+  const allRegLots = state.lots.filter(l => !l.archived);
+  const inProdLots = allRegLots.filter(l => !isLotFullyAchieved(l));
+  const achievedLots = allRegLots.filter(l => isLotFullyAchieved(l));
+
+  /* Open targets that still have remaining unallocated quantity (or all targets if none have remaining) */
+  const openTargets = state.targets.filter(t => targetRemainingStats(t, null).remQty > 0);
+  const firstTarget = openTargets[0] || null;
+  const firstRem = firstTarget ? targetRemainingStats(firstTarget, null).remQty : 0;
+
+  el.innerHTML = `
+    <div class="card">
+      <div class="card-hd">
+        <h2>Lot Register (${inProdLots.length} Active · ${achievedLots.length} Achieved)</h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="teal sm" id="btnPdfLots">📄 Lot Register PDF</button>
+          <button class="sm" id="btnDlLots">⬇ CSV</button>
+        </div>
+      </div>
+
+      ${canRegisterLots() ? (
+        !openTargets.length ? `
+          <div class="muted" style="padding-top:8px;border-top:1px solid var(--line)">
+            No open Target available to create a lot. Assign a Target first so Model can be fetched from Target.
+            ${canAssignTargets() ? `<button class="sm teal" style="margin-left:6px" id="btnGoTargets">Open 6. Targets</button>` : ""}
+          </div>
+        ` : `
+          <div class="form-grid" style="margin-top:8px;padding-top:10px;border-top:1px solid var(--line)">
+            <label class="span2">Select Assigned Target * (Fetches Model)
+              <select id="lrTargetSel">
+                ${openTargets.map(t => {
+                  const tr = targetRemainingStats(t, null);
+                  return `<option value="${esc(t.id)}">${esc(t.model)} — Rem Target: ${tr.remQty} pcs (${esc(t.member)})</option>`;
+                }).join("")}
+              </select>
+            </label>
+            <label>Model Name (From Target)
+              <input id="lrModel" value="${firstTarget ? esc(firstTarget.model) : ""}" readonly>
+            </label>
+            <label>Target Remaining Qty
+              <input id="lrTargetRem" value="${firstRem} pcs" readonly>
+            </label>
+          </div>
+          <div class="form-grid3" style="margin-top:10px">
+            <label>Group *
+              <select id="lrGroup">
+                ${LOT_GROUPS.map(g => `<option value="${g}">${g}</option>`).join("")}
+              </select>
+            </label>
+            <label>Lot Quantity *
+              <input type="number" inputmode="numeric" id="lrQty" min="1" max="${Math.max(1, firstRem)}" value="${Math.min(300, Math.max(1, firstRem))}">
+            </label>
+            <label>MMYY *
+              <input id="lrMMYY" maxlength="4" value="${esc(defMMYY)}" placeholder="1226">
+            </label>
+          </div>
+          <div class="form-grid" style="margin-top:10px">
+            <label>Start Serial (Auto)
+              <input type="number" inputmode="numeric" id="lrStartSeq" min="1" max="9999" value="${defStartSeq}" ${canModifyOrDelete()?"":"readonly"}>
+            </label>
+            <label>Auto Lot No. Preview
+              <input id="lrAutoPreview" readonly>
+            </label>
+          </div>
+          <div id="lrHint" class="muted" style="margin-top:6px;font-weight:600"></div>
+          <button class="teal btn-block" style="margin-top:10px" id="btnAddLot">+ Register Auto Lot</button>
+        `
+      ) : ""}
+    </div>
+
+    <div class="card">
+      <div class="card-hd">
+        <h2>In-Production Lots (${inProdLots.length})</h2>
+        <span class="pill teal">Active in Plant</span>
+      </div>
+      ${inProdLots.length ? `
+        <div class="item-list">
+          ${inProdLots.map(l => {
+            const mc = mcLotStats(l, null);
+            const fb = fabLotStats(l, null);
+            const mcDone = isMcLotAchieved(l);
+            return `
+              <div class="item-row">
+                <div class="item-main">
+                  <div class="item-title">
+                    <span class="pill teal">${esc(l.group)}</span>
+                    <span>${esc(l.lotRangeLabel)}</span>
+                    <span class="pill">${esc(l.model)}</span>
+                    ${mcDone ? `<span class="pill warn">MC Achieved · In Fab</span>` : ""}
+                  </div>
+                  <div class="item-meta">
+                    Lot Target: B ${l.bodyQty}/D ${l.doorQty} · MC Rem: <b>B ${mc.remBody}/D ${mc.remDoor}</b> · Fab Rem: <b>B ${fb.remBody}/D ${fb.remDoor}</b>
+                  </div>
+                </div>
+                ${canModifyOrDelete() ? `
+                  <div class="item-right">
+                    <button class="sm" data-edlot="${esc(l.id)}">Modify</button>
+                    <button class="bad sm" data-dellot="${esc(l.id)}">Delete</button>
+                  </div>
+                ` : ""}
+              </div>`;
+          }).join("")}
+        </div>
+      ` : `<div class="muted">No active lots in plant production.</div>`}
+    </div>
+
+    <div class="card">
+      <div class="card-hd">
+        <h2>Achieved Lot Register Reports (${achievedLots.length})</h2>
+        <span class="pill ok">Target Achieved · Report Only</span>
+      </div>
+      ${achievedLots.length ? `
+        <div class="item-list">
+          ${achievedLots.map(l => {
+            const mc = mcLotStats(l, null);
+            const fb = fabLotStats(l, null);
+            return `
+              <div class="item-row">
+                <div class="item-main">
+                  <div class="item-title">
+                    <span class="pill ok">Achieved</span>
+                    <span>${esc(l.lotRangeLabel)}</span>
+                    <span class="pill">${esc(l.model)}</span>
+                  </div>
+                  <div class="item-meta">
+                    Completed: MC B ${mc.madeBody}/D ${mc.madeDoor} · Fab B ${fb.madeBody}/D ${fb.madeDoor} (Hidden from Plant Production)
+                  </div>
+                </div>
+                ${canModifyOrDelete() ? `
+                  <div class="item-right">
+                    <button class="bad sm" data-dellot="${esc(l.id)}">Delete</button>
+                  </div>
+                ` : ""}
+              </div>`;
+          }).join("")}
+        </div>
+      ` : `<div class="muted">Completed lots appear here automatically once lot target is achieved.</div>`}
+    </div>`;
+
+  document.getElementById("btnPdfLots").onclick = openLotRegisterPdf;
+  document.getElementById("btnDlLots").onclick = downloadLotRegisterCsv;
+  if(document.getElementById("btnGoTargets")){
+    document.getElementById("btnGoTargets").onclick = () => { state.tab = "targets"; render(); };
+  }
+
+  if(document.getElementById("btnAddLot")){
+    const tgEl  = document.getElementById("lrTargetSel");
+    const modEl = document.getElementById("lrModel");
+    const remEl = document.getElementById("lrTargetRem");
+    const grpEl = document.getElementById("lrGroup");
+    const qtyEl = document.getElementById("lrQty");
+    const myEl  = document.getElementById("lrMMYY");
+    const seqEl = document.getElementById("lrStartSeq");
+    const pvOut = document.getElementById("lrAutoPreview");
+    const hint  = document.getElementById("lrHint");
+
+    const currentTarget = () => openTargets.find(t => t.id === tgEl.value) || null;
+
+    const syncFromTarget = () => {
+      const t = currentTarget();
+      if(!t) return;
+      const tr = targetRemainingStats(t, null);
+      modEl.value = t.model;
+      remEl.value = `${tr.remQty} pcs (B:${tr.remBody} / D:${tr.remDoor})`;
+      qtyEl.max = String(Math.max(1, tr.remQty));
+      if(whole(qtyEl.value) > tr.remQty || whole(qtyEl.value) <= 0){
+        qtyEl.value = Math.min(300, Math.max(1, tr.remQty));
+      }
+      recalcSeqAndRange(false);
+    };
+
+    const recalcSeqAndRange = (resetSeq) => {
+      if(resetSeq){
+        seqEl.value = nextStartSeqForGroup(grpEl.value, myEl.value.trim());
+      }
+      const calc = buildAutoLotRange(grpEl.value, seqEl.value, qtyEl.value, myEl.value.trim());
+      const t = currentTarget();
+      const tr = targetRemainingStats(t, null);
+      if(!calc.valid){
+        pvOut.value = "—";
+        hint.style.color = "var(--bad)";
+        hint.textContent = calc.err;
+        return null;
+      }
+      if(t && calc.qty > tr.remQty){
+        pvOut.value = calc.lotRangeLabel;
+        hint.style.color = "var(--bad)";
+        hint.textContent = `Lot Qty (${calc.qty}) exceeds remaining Target Qty (${tr.remQty}).`;
+        return null;
+      }
+      pvOut.value = calc.lotRangeLabel;
+      hint.style.color = "var(--teal-dark)";
+      hint.textContent = `Auto Lot: ${calc.lotRangeLabel} · Model: ${t ? t.model : ""} (${calc.qty} pcs)`;
+      return calc;
+    };
+
+    tgEl.onchange  = syncFromTarget;
+    grpEl.onchange = () => recalcSeqAndRange(true);
+    myEl.oninput   = () => recalcSeqAndRange(true);
+    qtyEl.oninput  = () => recalcSeqAndRange(false);
+    seqEl.oninput  = () => recalcSeqAndRange(false);
+    recalcSeqAndRange(true);
+
+    document.getElementById("btnAddLot").onclick = () => {
+      const t = currentTarget();
+      if(!t){ notify("err", "Select an assigned Target first."); render(); return; }
+      const tr = targetRemainingStats(t, null);
+      const calc = recalcSeqAndRange(false);
+      if(!calc || !calc.valid){ notify("err", "Check lot quantity against Target remaining quantity."); render(); return; }
+      if(calc.qty > tr.remQty){ notify("err", `Lot Qty cannot exceed Target remaining (${tr.remQty}).`); render(); return; }
+      const model = normModel(t.model);
+      if(allRegLots.some(l => l.lotRangeLabel === calc.lotRangeLabel)){
+        notify("err", `Lot ${calc.lotRangeLabel} already exists.`); render(); return;
+      }
+      const bQty = tr.remBody > 0 ? Math.min(calc.qty, tr.remBody) : calc.qty;
+      const dQty = tr.remDoor > 0 ? Math.min(calc.qty, tr.remDoor) : calc.qty;
+      const lotObj = {
+        id: uid(),
+        targetId: t.id,
+        lotStart: calc.lotStart,
+        lotEnd: calc.lotEnd,
+        lotRangeLabel: calc.lotRangeLabel,
+        group: calc.group,
+        seqLabel: calc.seqLabel,
+        mmyy: calc.mmyy,
+        model,
+        bodyQty: bQty,
+        doorQty: dQty,
+        createdBy: state.user.name,
+        createdAt: new Date().toLocaleString("en-IN"),
+        archived: false
+      };
+      state.lots.unshift(lotObj);
+      state.selectedMcLotId = lotObj.id;
+      state.selectedFabLotId = lotObj.id;
+      logAudit("Lot Registered", "Lot Register", calc.lotRangeLabel, `${model} (from Target) · Qty ${calc.qty}`);
+      notify("ok", `Lot ${calc.lotRangeLabel} (${model}) registered.`);
+      saveState(); render();
+    };
+  }
+
+  /* Admin-Only Modify / Delete Lot (Cascades to all related production across shops) */
+  el.querySelectorAll("[data-dellot]").forEach(btn => btn.onclick = () => {
+    if(!canModifyOrDelete()) return;
+    const lot = state.lots.find(x => x.id === btn.dataset.dellot);
+    if(!lot) return;
+    const linkedCount = state.submissions.filter(s => !s.reverted && (s.lotId === lot.id || s.lotNo === lot.lotRangeLabel)).length;
+    if(!confirm(`Delete Lot ${lot.lotRangeLabel} (${lot.model})?
+
+All related production across Machine Shop, Fabrication, Powder Coating, and Fitting (${linkedCount}+ linked entries) will also be deleted.`)) return;
+    const res = cascadeDeleteLot(lot);
+    const summary = `Deleted ${res.removedSubs} production entry(s)` + (res.trimmedSubs ? `, adjusted ${res.trimmedSubs} downstream entry(s)` : "") + (res.removedExtras ? `, ${res.removedExtras} extra entry(s)` : "");
+    logAudit("Admin Deleted Lot & Production", "Lot Register", lot.lotRangeLabel, `${lot.model} · ${summary}`);
+    notify("warn", `Lot ${lot.lotRangeLabel} and related production deleted (${summary}).`);
+    saveState(); render();
+  });
+
+  el.querySelectorAll("[data-edlot]").forEach(btn => btn.onclick = () => {
+    if(!canModifyOrDelete()) return;
+    const lot = state.lots.find(x => x.id === btn.dataset.edlot);
+    if(!lot) return;
+    const ps = parseLot10(lot.lotStart);
+    const curStartSeq = ps.valid ? ps.seq : 1;
+    const bg = document.createElement("div");
+    bg.className = "modal-bg no-print";
+    bg.innerHTML = `
+      <div class="modal-box">
+        <div class="card-hd"><h2>Admin Modify Lot</h2><button class="sm" id="mlX">✕</button></div>
+        <div class="form-grid">
+          <label>Group
+            <select id="mlGrp">${LOT_GROUPS.map(g=>`<option value="${g}"${g===lot.group?" selected":""}>${g}</option>`).join("")}</select>
+          </label>
+          <label>MMYY<input id="mlMy" maxlength="4" value="${esc(lot.mmyy)}"></label>
+          <label>Start Serial<input type="number" id="mlSeq" min="1" max="9999" value="${curStartSeq}"></label>
+          <label>Quantity<input type="number" id="mlQty" min="1" max="9999" value="${lot.bodyQty}"></label>
+          <label class="span2">Target / Model
+            <select id="mlTarget">
+              ${state.targets.length
+                ? state.targets.map(t => `<option value="${esc(t.id)}"${t.id===lot.targetId || normModel(t.model)===normModel(lot.model)?" selected":""}>${esc(t.model)} (${esc(t.member)})</option>`).join("")
+                : `<option value="">${esc(lot.model)}</option>`}
+            </select>
+          </label>
+          <label class="span2">Preview<input id="mlPrev" readonly></label>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+          <button id="mlCancel">Cancel</button>
+          <button class="teal" id="mlSave">Save Lot</button>
+        </div>
+      </div>`;
+    document.body.appendChild(bg);
+    const close = () => bg.remove();
+    bg.querySelector("#mlX").onclick = close;
+    bg.querySelector("#mlCancel").onclick = close;
+    const prev = () => {
+      const c = buildAutoLotRange(bg.querySelector("#mlGrp").value, bg.querySelector("#mlSeq").value, bg.querySelector("#mlQty").value, bg.querySelector("#mlMy").value);
+      bg.querySelector("#mlPrev").value = c.valid ? c.lotRangeLabel : c.err;
+      return c;
+    };
+    ["#mlGrp","#mlMy","#mlSeq","#mlQty"].forEach(sel => bg.querySelector(sel).oninput = prev);
+    prev();
+    bg.querySelector("#mlSave").onclick = () => {
+      const c = prev();
+      const pickedT = state.targets.find(t => t.id === bg.querySelector("#mlTarget").value);
+      const mod = pickedT ? normModel(pickedT.model) : normModel(lot.model);
+      if(!c.valid || !mod){ alert(c.err || "Select valid Target."); return; }
+      if(pickedT) lot.targetId = pickedT.id;
+      lot.group = c.group;
+      lot.mmyy = c.mmyy;
+      lot.lotStart = c.lotStart;
+      lot.lotEnd = c.lotEnd;
+      lot.lotRangeLabel = c.lotRangeLabel;
+      lot.seqLabel = c.seqLabel;
+      lot.bodyQty = c.qty;
+      lot.doorQty = c.qty;
+      lot.model = mod;
+      state.submissions.forEach(s => {
+        if(s.lotId === lot.id){ s.lotNo = c.lotRangeLabel; s.model = mod; s.group = c.group; }
+      });
+      logAudit("Admin Modified Lot", "Lot Register", c.lotRangeLabel, `${mod} · Qty ${c.qty}`);
+      close();
+      notify("ok", "Lot modified by Admin.");
+      saveState(); render();
+    };
+  });
+}
+
+/* TAB 5: SHOP STOCK */
+function renderStockTab(el){
+  const models = allKnownModels();
+  const activeLots = plantProductionLots();
+  let totLotB = 0, totLotD = 0, mcDoneB = 0, mcDoneD = 0;
+  activeLots.forEach(l => {
+    const st = mcLotStats(l, null);
+    totLotB += whole(l.bodyQty);
+    totLotD += whole(l.doorQty);
+    mcDoneB += st.madeBody;
+    mcDoneD += st.madeDoor;
+  });
+  const mcMade = {body: mcDoneB, door: mcDoneD};
+
+  const cardsHtml = SHOPS.map(sh => {
+    const ex = shopExtraTotals(sh.key, null);
+    if(sh.key === "mc"){
+      return `<div class="item-row">
+        <div class="item-main">
+          <div class="item-title">1. Machine Shop</div>
+          <div class="item-meta">Planned B ${totLotB}/D ${totLotD} · Done B ${mcMade.body}/D ${mcMade.door}${ex.body||ex.door ? ` · Extra B ${ex.body}/D ${ex.door}` : ""}</div>
+        </div>
+        <span class="qty-chip">Rem B ${Math.max(0,totLotB-mcMade.body)} · D ${Math.max(0,totLotD-mcMade.door)}</span>
+      </div>`;
+    }
+    const av = downstreamAvailable(sh.key, null, null);
+    return `<div class="item-row">
+      <div class="item-main">
+        <div class="item-title">${sh.num}. ${esc(sh.name)}</div>
+        <div class="item-meta">In B ${av.openBody}/D ${av.openDoor} · ${esc(sh.verb)} B ${av.madeBody}/D ${av.madeDoor}${ex.body||ex.door ? ` · Extra B ${ex.body}/D ${ex.door}` : ""}</div>
+      </div>
+      <span class="qty-chip">Stock B ${av.remBody} · D ${av.remDoor}</span>
+    </div>`;
+  }).join("");
+
+  el.innerHTML = `
+    <div class="card">
+      <div class="card-hd"><h2>Shop Stock</h2></div>
+      <div class="item-list">${cardsHtml}</div>
+    </div>
+
+    ${(state.features.enableBufferOpeningStock && isAdmin()) ? `
+      <div class="card">
+        <div class="card-hd"><h2>Admin — Carryover / Opening Buffer</h2></div>
+        <div class="form-grid">
+          <label>Shop
+            <select id="bfShop">
+              <option value="fab">Fabrication (By Lot)</option>
+              <option value="nc">Powder Coating (By Model)</option>
+              <option value="fit">Fitting Shop (By Model)</option>
+            </select>
+          </label>
+          <label id="bfRefWrap">Lot / Model
+            <input id="bfModel" list="modelList" placeholder="Model Name">
+          </label>
+          <label>Opening Body<input type="number" inputmode="numeric" id="bfBody" min="0" value="0"></label>
+          <label>Opening Door<input type="number" inputmode="numeric" id="bfDoor" min="0" value="0"></label>
+        </div>
+        <button class="sm teal" style="margin-top:10px" id="btnSaveBf">Save Buffer</button>
+      </div>
+    ` : ""}
+
+    <div class="card">
+      <div class="card-hd"><h2>Model-Wise Available Stock</h2></div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Model</th><th class="num">MC Done</th><th class="num">Fab Stock</th><th class="num">Coat Stock</th><th class="num">Fit Stock</th></tr></thead>
+          <tbody>
+            ${models.map(m => {
+              const mc = shopModelTotals("mc", m, false, null);
+              const fb = downstreamAvailable("fab", m, null);
+              const nc = downstreamAvailable("nc", m, null);
+              const ft = downstreamAvailable("fit", m, null);
+              return `<tr>
+                <td><b>${esc(m)}</b></td>
+                <td class="num">B ${mc.body}/D ${mc.door}</td>
+                <td class="num">B ${fb.remBody}/D ${fb.remDoor}</td>
+                <td class="num">B ${nc.remBody}/D ${nc.remDoor}</td>
+                <td class="num">B ${ft.remBody}/D ${ft.remDoor}</td>
+              </tr>`;
+            }).join("") || `<tr><td colspan="5" class="muted">No stock movements yet.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+
+  if(document.getElementById("btnSaveBf")){
+    const bfShop = document.getElementById("bfShop");
+    const bfWrap = document.getElementById("bfRefWrap");
+    const syncBfInput = () => {
+      if(bfShop.value === "fab"){
+        bfWrap.innerHTML = `Registered Lot<select id="bfLot">${activeLots.map(l=>`<option value="${esc(l.id)}">${esc(l.lotRangeLabel)} (${esc(l.model)})</option>`).join("") || `<option value="">Register lot first</option>`}</select>`;
+      }else{
+        bfWrap.innerHTML = `Model Name<input id="bfModel" list="modelList" placeholder="Model Name">`;
+      }
+    };
+    bfShop.onchange = syncBfInput;
+    syncBfInput();
+
+    document.getElementById("btnSaveBf").onclick = () => {
+      const sk = bfShop.value;
+      const b = whole(document.getElementById("bfBody").value);
+      const d = whole(document.getElementById("bfDoor").value);
+      if(sk === "fab"){
+        const lid = document.getElementById("bfLot") ? document.getElementById("bfLot").value : "";
+        if(!lid){ notify("err", "Register a lot first."); render(); return; }
+        state.bufferStock[`fab_lot__${lid}`] = {bodyQty:b, doorQty:d};
+      }else{
+        const m = normModel(document.getElementById("bfModel").value);
+        if(!m){ notify("err", "Enter Model Name."); render(); return; }
+        state.bufferStock[`${sk}__${m}`] = {bodyQty:b, doorQty:d};
+      }
+      notify("ok", "Opening buffer updated.");
+      saveState(); render();
+    };
+  }
+}
+
+/* TAB 6: TARGETS (Separated from Members; Feeds Model into Lot Register) */
+/* Check if a target's Body & Door quantities are achieved by registered lots and/or shop output */
+function isTargetCompleted(target){
+  if(!target) return false;
+  const tB = whole(target.bodyQty);
+  const tD = whole(target.doorQty);
+  if(tB <= 0 && tD <= 0) return false;
+  const tr = targetRemainingStats(target, null);
+  const allocDone = tr.remBody === 0 && tr.remDoor === 0;
+  if(!allocDone) return false;
+  const targetLots = state.lots.filter(l => !l.archived && l.targetId === target.id);
+  if(targetLots.length > 0){
+    return targetLots.every(l => isLotFullyAchieved(l));
+  }
+  const m = normModel(target.model);
+  const fitOut = shopModelTotals("fit", m, false, null);
+  return fitOut.body >= tB && fitOut.door >= tD;
+}
+
+function renderTargetsTab(el){
+  const activeTargets = state.targets.filter(t => !isTargetCompleted(t));
+  const completedTargets = state.targets.filter(t => isTargetCompleted(t));
+  el.innerHTML = `
+    ${canAssignTargets() ? `
+      <div class="card">
+        <div class="card-hd"><h2>Assign Target &amp; Work Responsibility</h2></div>
+        <div class="form-grid">
+          <label>Model Name *
+            <input id="tgModel" list="modelList" placeholder="Select or type Model Name">
+          </label>
+          <label>Responsible Member
+            <select id="tgMember">${state.users.filter(u => isAdmin() || u.role !== "admin").map(u=>`<option value="${esc(u.name)}">${esc(u.name)} (${esc(u.role)})</option>`).join("")}</select>
+          </label>
+          <label>Body Target Qty *<input type="number" inputmode="numeric" id="tgBody" min="1" value="300"></label>
+          <label>Door Target Qty *<input type="number" inputmode="numeric" id="tgDoor" min="1" value="300"></label>
+          <label>Shop
+            <select id="tgShop"><option value="all">All Shops</option>${SHOPS.map(s=>`<option value="${s.key}">${esc(s.name)}</option>`).join("")}</select>
+          </label>
+          <label>Due Date<input type="date" id="tgDue" value="${esc(state.workDate)}"></label>
+          <label class="span2">Work Responsibility<input id="tgResp" placeholder="Responsibility / instruction"></label>
+        </div>
+        <button class="teal btn-block" style="margin-top:10px" id="btnSaveTarget">+ Assign Target</button>
+      </div>
+    ` : ""}
+
+    <div class="card">
+      <div class="card-hd">
+        <h2>Active Targets (${activeTargets.length})</h2>
+        <span class="pill teal">In Progress</span>
+      </div>
+      ${activeTargets.length ? `
+        <div class="item-list">
+          ${activeTargets.map(t => {
+            const tr = targetRemainingStats(t, null);
+            const fullAlloc = tr.remQty === 0;
+            return `
+              <div class="item-row">
+                <div class="item-main">
+                  <div class="item-title">
+                    <span>${esc(t.model)}</span>
+                    <span class="pill teal">${esc(t.member)}</span>
+                    <span class="pill ${fullAlloc?"ok":"warn"}">${fullAlloc ? "Lots Assigned · In Shops" : `Unassigned: ${tr.remQty}`}</span>
+                  </div>
+                  <div class="item-meta">${esc(t.responsibility || "—")} · Due ${esc(t.dueDate)} · Lot Allocated B ${tr.allocBody}/D ${tr.allocDoor}</div>
+                </div>
+                <div class="item-right">
+                  <span class="qty-chip">B ${t.bodyQty} · D ${t.doorQty}</span>
+                  ${canModifyOrDelete() ? `<button class="bad sm" data-deltg="${esc(t.id)}">Delete</button>` : ""}
+                </div>
+              </div>`;
+          }).join("")}
+        </div>
+      ` : `<div class="muted">No active targets in progress.</div>`}
+    </div>
+
+    <div class="card">
+      <div class="card-hd">
+        <h2>Completed Targets Report (${completedTargets.length})</h2>
+        <span class="pill ok">Achieved</span>
+      </div>
+      ${completedTargets.length ? `
+        <div class="item-list">
+          ${completedTargets.map(t => {
+            const tr = targetRemainingStats(t, null);
+            return `
+              <div class="item-row">
+                <div class="item-main">
+                  <div class="item-title">
+                    <span>${esc(t.model)}</span>
+                    <span class="pill ok">Completed</span>
+                    <span class="pill">${esc(t.member)}</span>
+                  </div>
+                  <div class="item-meta">${esc(t.responsibility || "—")} · Due ${esc(t.dueDate)} · Achieved B ${tr.allocBody}/D ${tr.allocDoor}</div>
+                </div>
+                <div class="item-right">
+                  <span class="qty-chip">B ${t.bodyQty} · D ${t.doorQty}</span>
+                  ${canModifyOrDelete() ? `<button class="bad sm" data-deltg="${esc(t.id)}">Delete</button>` : ""}
+                </div>
+              </div>`;
+          }).join("")}
+        </div>
+      ` : `<div class="muted">Completed targets appear here automatically once all target quantities are achieved.</div>`}
+    </div>`;
+
+  if(document.getElementById("btnSaveTarget")){
+    document.getElementById("btnSaveTarget").onclick = () => {
+      const model = normModel(document.getElementById("tgModel").value);
+      const bodyQty = whole(document.getElementById("tgBody").value);
+      const doorQty = whole(document.getElementById("tgDoor").value);
+      if(!model || (bodyQty <= 0 && doorQty <= 0)){ notify("err", "Enter Model Name and Target Qty > 0."); render(); return; }
+      state.targets.unshift({
+        id: uid(), model, bodyQty, doorQty,
+        member: document.getElementById("tgMember").value,
+        shop: document.getElementById("tgShop").value,
+        dueDate: document.getElementById("tgDue").value || state.workDate,
+        responsibility: document.getElementById("tgResp").value.trim(),
+        by: state.user.name
+      });
+      logAudit("Target Assigned", "Targets", model, `B:${bodyQty}/D:${doorQty}`);
+      notify("ok", `Target assigned for ${model}.`);
+      saveState(); render();
+    };
+  }
+
+  el.querySelectorAll("[data-deltg]").forEach(b => b.onclick = () => {
+    if(!canModifyOrDelete()) return;
+    if(!confirm("Delete target?")) return;
+    state.targets = state.targets.filter(t => t.id !== b.dataset.deltg);
+    saveState(); render();
+  });
+}
+
+/* TAB 7: MEMBERS (Separated from Targets; Manages Login User IDs, Passwords & Roles) */
+function renderMembersTab(el){
+  const roles = isAdmin()
+    ? [["admin","Admin"],["manager","Manager"],["incharge","Plant Incharge"],["supervisor","Supervisor"]]
+    : [["incharge","Plant Incharge"],["supervisor","Supervisor"],["manager","Manager"]];
+
+  /* Hide Admin account row from non-admin users so Admin info stays private */
+  const visibleUsers = isAdmin() ? state.users : state.users.filter(u => u.role !== "admin");
+
+  el.innerHTML = `
+    ${canManageMembers() ? `
+      <div class="card">
+        <div class="card-hd"><h2>Add Member</h2></div>
+        <div class="form-grid">
+          <label>Full Name *<input id="mbName" placeholder="Full Name"></label>
+          <label>Login User ID *<input id="mbLoginId" autocapitalize="none" spellcheck="false" placeholder="e.g. rahul01"></label>
+          <label>Password * (4+ chars)<input id="mbPin" placeholder="Set password"></label>
+          <label>Role<select id="mbRole">${roles.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join("")}</select></label>
+          <label>Shop<select id="mbShop"><option value="all">All Shops</option>${SHOPS.map(s=>`<option value="${s.key}">${esc(s.name)}</option>`).join("")}</select></label>
+          <label>Responsibility<input id="mbResp" placeholder="Assigned duty"></label>
+        </div>
+        <button class="primary btn-block" style="margin-top:10px" id="btnAddMb">+ Add Member</button>
+      </div>
+    ` : ""}
+
+    <div class="card">
+      <div class="card-hd"><h2>Members (${visibleUsers.length})</h2></div>
+      <div class="item-list">
+        ${visibleUsers.map(u => {
+          const canSeeId = isAdmin() || isMgr() || u.id === state.user.id;
+          return `
+          <div class="item-row">
+            <div class="item-main">
+              <div class="item-title">${esc(u.name)} <span class="pill">${esc(u.role.toUpperCase())}</span> ${u.id===state.user.id?`<span class="pill teal">You</span>`:""} ${u.blocked?`<span class="pill bad">Blocked</span>`:""}</div>
+              <div class="item-meta">
+                ${canSeeId ? `ID: <b>${esc(u.loginId)}</b> · ` : ""}${esc(u.responsibility || "—")}${isAdmin() ? ` · Password: ${esc(u.pin)}` : ""}
+              </div>
+            </div>
+            <div class="item-right">
+              ${u.id === state.user.id ? `<button class="teal sm" data-pwdmb="${esc(u.id)}">Change Password</button>` : ""}
+              ${(canModifyOrDelete() && u.id !== state.user.id) ? `<button class="sm" data-pwdmb="${esc(u.id)}">Password</button>` : ""}
+              ${canModifyOrDelete() ? `<button class="sm" data-edmb="${esc(u.id)}">Modify</button>` : ""}
+              ${(canModifyOrDelete() && u.id !== state.user.id) ? `<button class="bad sm" data-delmb="${esc(u.id)}">Delete</button>` : ""}
+            </div>
+          </div>`;
+        }).join("")}
+      </div>
+    </div>`;
+
+  if(document.getElementById("btnAddMb")){
+    const nmEl = document.getElementById("mbName");
+    const idEl = document.getElementById("mbLoginId");
+    nmEl.oninput = () => {
+      if(!idEl.dataset.touched){
+        idEl.value = nmEl.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+      }
+    };
+    idEl.oninput = () => { idEl.dataset.touched = "1"; };
+
+    document.getElementById("btnAddMb").onclick = () => {
+      const name = nmEl.value.trim();
+      const loginId = idEl.value.trim().toLowerCase().replace(/\s+/g, "");
+      const pin = document.getElementById("mbPin").value.trim();
+      const role = document.getElementById("mbRole").value;
+      const shop = document.getElementById("mbShop").value;
+      const responsibility = document.getElementById("mbResp").value.trim();
+      if(!name || !loginId || pin.length < 4){
+        notify("err", "Enter Full Name, Login User ID, and 4+ char Password."); render(); return;
+      }
+      if(state.users.some(x => String(x.loginId || "").toLowerCase() === loginId)){
+        notify("err", `User ID '${loginId}' is already in use.`); render(); return;
+      }
+      state.users.push({id:uid(), loginId, name, pin, role, shop, shift:"AB", responsibility: responsibility || role, blocked:false});
+      logAudit("Member Added", "Members", loginId, `${name} (${role})`);
+      notify("ok", `Member added (Login ID: ${loginId}).`);
+      saveState(); render();
+    };
+  }
+
+  el.querySelectorAll("[data-delmb]").forEach(b => b.onclick = () => {
+    if(!canModifyOrDelete()) return;
+    const u = state.users.find(x => x.id === b.dataset.delmb);
+    if(!u || u.id === state.user.id) return;
+    if(!confirm(`Delete member ${u.name} (ID: ${u.loginId})?`)) return;
+    state.users = state.users.filter(x => x.id !== u.id);
+    saveState(); render();
+  });
+
+  el.querySelectorAll("[data-pwdmb]").forEach(b => b.onclick = () => {
+    openChangePasswordModal(b.dataset.pwdmb);
+  });
+
+  el.querySelectorAll("[data-edmb]").forEach(b => b.onclick = () => {
+    if(!canModifyOrDelete()) return;
+    const u = state.users.find(x => x.id === b.dataset.edmb);
+    if(!u) return;
+    const selfAdmin = u.id === state.user.id;
+    const bg = document.createElement("div");
+    bg.className = "modal-bg no-print";
+    bg.innerHTML = `
+      <div class="modal-box">
+        <div class="card-hd"><h2>Admin Modify Member</h2><button class="sm" id="umX">✕</button></div>
+        <div class="form-grid">
+          <label>Name<input id="umName" value="${esc(u.name)}"></label>
+          <label>Login User ID<input id="umLoginId" autocapitalize="none" spellcheck="false" value="${esc(u.loginId)}"></label>
+          <label>Password<input id="umPin" value="${esc(u.pin)}"></label>
+          <label>Role
+            <select id="umRole" ${selfAdmin?"disabled":""}>
+              <option value="admin"${u.role==="admin"?" selected":""}>Admin</option>
+              <option value="manager"${u.role==="manager"?" selected":""}>Manager</option>
+              <option value="incharge"${u.role==="incharge"?" selected":""}>Plant Incharge</option>
+              <option value="supervisor"${u.role==="supervisor"?" selected":""}>Supervisor</option>
+            </select>
+          </label>
+          <label>Status
+            <select id="umBlk" ${selfAdmin?"disabled":""}>
+              <option value="0"${!u.blocked?" selected":""}>Active</option>
+              <option value="1"${u.blocked?" selected":""}>Blocked</option>
+            </select>
+          </label>
+          <label>Responsibility<input id="umResp" value="${esc(u.responsibility||"")}"></label>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+          <button id="umCancel">Cancel</button>
+          <button class="teal" id="umSave">Save</button>
+        </div>
+      </div>`;
+    document.body.appendChild(bg);
+    const close = () => bg.remove();
+    bg.querySelector("#umX").onclick = close;
+    bg.querySelector("#umCancel").onclick = close;
+    bg.querySelector("#umSave").onclick = () => {
+      const nm = bg.querySelector("#umName").value.trim();
+      const lid = bg.querySelector("#umLoginId").value.trim().toLowerCase().replace(/\s+/g, "");
+      const pn = bg.querySelector("#umPin").value.trim();
+      if(!nm || !lid || pn.length < 4){ alert("Enter Name, User ID, and 4+ char Password."); return; }
+      if(state.users.some(x => x.id !== u.id && String(x.loginId || "").toLowerCase() === lid)){
+        alert(`User ID '${lid}' is already taken.`); return;
+      }
+      u.name = nm;
+      u.loginId = lid;
+      u.pin = pn;
+      u.role = bg.querySelector("#umRole").value;
+      u.blocked = bg.querySelector("#umBlk").value === "1";
+      u.responsibility = bg.querySelector("#umResp").value.trim();
+      close();
+      notify("ok", "Member updated by Admin.");
+      saveState(); render();
+    };
+  });
+}
+
+/* REPORTS TAB: SHOW ONLY REPORT DATA — NO RULES! */
+function shiftDateISO(iso, days){
+  const d = new Date(iso + "T00:00:00");
+  d.setDate(d.getDate() + days);
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+}
+
+function getReportWindow(mode){
+  if(mode === "weekly"){
+    const endISO = state.reportWeekEnd || todayISO();
+    const startISO = shiftDateISO(endISO, -6);
+    return {startISO, endISO, label:`${startISO} to ${endISO}`, title:`WEEKLY PRODUCTION REPORT (${startISO} to ${endISO})`};
+  }
+  const ym = state.reportMonth || todayISO().slice(0,7);
+  const [y, m] = ym.split("-").map(Number);
+  const lastDay = new Date(y, m, 0).getDate();
+  return {startISO: `${ym}-01`, endISO: `${ym}-${String(lastDay).padStart(2, "0")}`, label: ym, title:`MONTHLY PRODUCTION REPORT (${ym})`};
+}
+
+function renderReportsTab(el){
+  const win = getReportWindow(state.reportMode);
+  const inRange = d => d >= win.startISO && d <= win.endISO;
+  const subs = state.submissions.filter(s => !s.reverted && inRange(s.date));
+  const extras = state.extraProductions.filter(x => inRange(x.date));
+  const pending = state.submissions.filter(s => !s.reverted && !s.verified);
+
+  const sumB = arr => arr.reduce((a,r)=>a+whole(r.bodyQty),0);
+  const sumD = arr => arr.reduce((a,r)=>a+whole(r.doorQty),0);
+
+  el.innerHTML = `
+    <div class="card no-print">
+      <div class="form-grid">
+        <label>Period
+          <select id="rpMode">
+            <option value="weekly"${state.reportMode==="weekly"?" selected":""}>Weekly Report</option>
+            <option value="monthly"${state.reportMode==="monthly"?" selected":""}>Monthly Report</option>
+          </select>
+        </label>
+        ${state.reportMode === "weekly"
+          ? `<label>Week Ending<input type="date" id="rpDatePick" value="${esc(state.reportWeekEnd)}"></label>`
+          : `<label>Month<input type="month" id="rpDatePick" value="${esc(state.reportMonth)}"></label>`}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button class="teal" style="flex:1" id="btnOpenRepPdf">🖨 Print / Save Report PDF</button>
+        <button style="flex:1" id="btnOpenLotPdf">📄 Lot Register PDF</button>
+      </div>
+    </div>
+
+    ${(canVerifyReports() && pending.length) ? `
+      <div class="card no-print">
+        <div class="card-hd"><h2>Pending Verification (${pending.length})</h2></div>
+        ${renderSubmissionsListHtml(pending, true, true)}
+      </div>
+    ` : ""}
+
+    <div class="card">
+      <div class="card-hd">
+        <h2>${state.reportMode === "weekly" ? "Weekly Report" : "Monthly Report"}</h2>
+        <span class="pill teal">${esc(win.label)}</span>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>Shop</th>
+              <th class="num">Verified (B/D)</th>
+              <th class="num">Pending (B/D)</th>
+              <th class="num">Total (B/D)</th>
+              <th class="num">Extra (B/D)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${SHOPS.map(sh => {
+              const rows = subs.filter(s => s.shop === sh.key);
+              const ver = rows.filter(s => s.verified);
+              const pnd = rows.filter(s => !s.verified);
+              const ex = extras.filter(x => x.shop === sh.key);
+              return `<tr>
+                <td><b>${esc(sh.name)}</b></td>
+                <td class="num">B ${sumB(ver)} / D ${sumD(ver)}</td>
+                <td class="num">B ${sumB(pnd)} / D ${sumD(pnd)}</td>
+                <td class="num"><b>B ${sumB(rows)} / D ${sumD(rows)}</b></td>
+                <td class="num">B ${sumB(ex)} / D ${sumD(ex)}</td>
+              </tr>`;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="tbl-wrap" style="margin-top:12px">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>Date</th><th>Shift</th><th>Shop</th><th>Lot No.</th><th>Model</th>
+              <th class="num">Body</th><th class="num">Door</th><th>Status</th>
+              ${canModifyOrDelete() ? `<th class="no-print">Admin</th>` : ""}
+            </tr>
+          </thead>
+          <tbody>
+            ${subs.map(s => `<tr>
+              <td>${esc(s.date)}</td>
+              <td>${esc(s.shift)}</td>
+              <td><b>${esc(s.shopName)}</b></td>
+              <td>${esc(s.lotNo || "—")}</td>
+              <td><b>${esc(s.model)}</b></td>
+              <td class="num">${s.bodyQty}</td>
+              <td class="num">${s.doorQty}</td>
+              <td>${s.verified ? "Verified" : "Pending"}</td>
+              ${canModifyOrDelete() ? `<td class="no-print"><button class="sm" data-edit="${esc(s.id)}">Modify</button> <button class="bad sm" data-del="${esc(s.id)}">Delete</button></td>` : ""}
+            </tr>`).join("") || `<tr><td colspan="${canModifyOrDelete()?9:8}" class="muted">No entries in selected period.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+
+  document.getElementById("rpMode").onchange = e => { state.reportMode = e.target.value; render(); };
+  document.getElementById("rpDatePick").onchange = e => {
+    if(state.reportMode === "weekly") state.reportWeekEnd = e.target.value || todayISO();
+    else state.reportMonth = e.target.value || todayISO().slice(0,7);
+    render();
+  };
+  document.getElementById("btnOpenRepPdf").onclick = () => openPeriodPrint(state.reportMode);
+  document.getElementById("btnOpenLotPdf").onclick = openLotRegisterPdf;
+  wireSubmissionActions(el);
+}
+
+/* Clean Printable Report PDF — ONLY Report Tables, Zero Rules */
+function openPeriodPrint(mode){
+  const win = getReportWindow(mode);
+  const inRange = d => d >= win.startISO && d <= win.endISO;
+  const subs = state.submissions.filter(s => !s.reverted && inRange(s.date));
+  const extras = state.extraProductions.filter(x => inRange(x.date));
+
+  const sumB = arr => arr.reduce((a,r)=>a+whole(r.bodyQty),0);
+  const sumD = arr => arr.reduce((a,r)=>a+whole(r.doorQty),0);
+
+  const summaryRows = SHOPS.map(sh => {
+    const rows = subs.filter(s => s.shop === sh.key);
+    const ver = rows.filter(s => s.verified);
+    const pend = rows.filter(s => !s.verified);
+    const ex = extras.filter(x => x.shop === sh.key);
+    return `<tr>
+      <td><b>${esc(sh.name)}</b></td>
+      <td class="num">B ${sumB(ver)} / D ${sumD(ver)}</td>
+      <td class="num">B ${sumB(pend)} / D ${sumD(pend)}</td>
+      <td class="num"><b>B ${sumB(rows)} / D ${sumD(rows)}</b></td>
+      <td class="num">B ${sumB(ex)} / D ${sumD(ex)}</td>
+    </tr>`;
+  }).join("");
+
+  const detailRows = subs.map((s, i) => `<tr>
+    <td>${i+1}</td><td>${esc(s.date)}</td><td>${esc(s.shift)}</td>
+    <td><b>${esc(s.shopName)}</b></td><td>${esc(s.lotNo || "—")}</td><td><b>${esc(s.model)}</b></td>
+    <td class="num">${s.bodyQty}</td><td class="num">${s.doorQty}</td>
+    <td>${esc(s.submittedBy)}</td><td>${s.verified ? `Verified (${esc(s.verifiedBy)})` : "Pending"}</td>
+  </tr>`).join("");
+
+  const extraRows = extras.map((x, i) => `<tr>
+    <td>${i+1}</td><td>${esc(x.date)}</td><td>${esc(x.shift)}</td>
+    <td><b>${esc(x.shopName)}</b></td><td><b>${esc(x.model)}</b></td>
+    <td class="num">${x.bodyQty}</td><td class="num">${x.doorQty}</td>
+    <td>${esc(x.reason)}</td><td>${esc(x.by)}</td>
+  </tr>`).join("");
+
+  const w = window.open("", "_blank");
+  if(!w){ notify("warn", "Allow pop-ups to open the Report PDF."); render(); return; }
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(COMPANY)} — ${esc(win.title)}</title>
+  <style>
+    @page{size:A4 landscape;margin:9mm}
+    body{font:11px/1.38 "Segoe UI",Arial,sans-serif;color:#102438;margin:0}
+    .hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0c233c;padding-bottom:8px;margin-bottom:12px}
+    h1{margin:0;font-size:16px}h3{margin:13px 0 5px;font-size:12px;color:#006659;text-transform:uppercase}
+    table{width:100%;border-collapse:collapse;margin-bottom:10px}
+    th,td{border:1px solid #334e68;padding:5px 6px;text-align:left}
+    th{background:#e5f5f2;font-size:10px;text-transform:uppercase}
+    .num{text-align:right}
+    .sigs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px;margin-top:26px}
+    .sig{border-top:1px solid #334e68;padding-top:5px;text-align:center;font-weight:600}
+    .btn{background:#008272;color:#fff;border:0;padding:7px 14px;border-radius:6px;cursor:pointer;font-weight:600}
+    @media print{.no-print{display:none}}
+  </style></head><body>
+    <div class="hd">
+      <div><h1>${esc(COMPANY)}</h1><div><b>${esc(win.title)}</b></div></div>
+      <button class="btn no-print" onclick="window.print()">Save as PDF / Print</button>
+    </div>
+    <h3>Shop Summary</h3>
+    <table><thead><tr><th>Shop</th><th class="num">Verified</th><th class="num">Pending</th><th class="num">Total</th><th class="num">Extra</th></tr></thead><tbody>${summaryRows}</tbody></table>
+    <h3>Production Entries (${subs.length})</h3>
+    <table><thead><tr><th>#</th><th>Date</th><th>Shift</th><th>Shop</th><th>Lot No.</th><th>Model</th><th class="num">Body</th><th class="num">Door</th><th>Submitted By</th><th>Status</th></tr></thead><tbody>${detailRows || `<tr><td colspan="10">No entries in selected period.</td></tr>`}</tbody></table>
+    ${extras.length ? `<h3>Extra Production (${extras.length})</h3><table><thead><tr><th>#</th><th>Date</th><th>Shift</th><th>Shop</th><th>Model</th><th class="num">Body</th><th class="num">Door</th><th>Reason</th><th>By</th></tr></thead><tbody>${extraRows}</tbody></table>` : ""}
+    <div class="sigs"><div class="sig">Plant Incharge</div><div class="sig">Manager</div><div class="sig">Authorized Signatory</div></div>
+    <script>setTimeout(()=>window.print(),250);<\/script>
+  </body></html>`);
+  w.document.close();
+}
+
+/* ADMIN CONTROL TAB */
+function renderAdminTab(el){
+  if(!isAdmin()) return;
+  const switches = [
+    ["strictOverProductionBlock",    "Block Over-Production (All Shops)"],
+    ["enableExtraProductionSection", "Enable Extra Production Button"],
+    ["requireVerifiedForDownstream", "Require Manager Verification Before Next Shop Stock"],
+    ["strict10CharLotFormat",        "Strict 10-Char Lot Format (7K00011226)"],
+    ["enablePowderColorShades",      "Enable Paint Shade Selectors"],
+    ["enableBufferOpeningStock",     "Enable Carryover / Opening Buffer"],
+    ["enableCustomShopNotes",        "Show Remark Field on Forms"]
+  ];
+
+  el.innerHTML = `
+    <div class="card">
+      <div class="card-hd"><h2>Admin — System Features</h2></div>
+      ${switches.map(([k, lbl]) => `
+        <label class="switch-row">
+          <span style="color:var(--text);font-size:13.5px">${esc(lbl)}</span>
+          <input type="checkbox" data-ft="${k}" ${state.features[k]?"checked":""}>
+        </label>
+      `).join("")}
+      <button class="teal btn-block" style="margin-top:8px" id="btnSaveFt">Save Settings</button>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><h2>Custom Form Fields (${state.customFields.length})</h2></div>
+      <div class="form-grid">
+        <label>Field Label<input id="cfLbl" placeholder="e.g. Machine No."></label>
+        <label>Shop<select id="cfShop"><option value="all">All Shops</option>${SHOPS.map(s=>`<option value="${s.key}">${esc(s.name)}</option>`).join("")}</select></label>
+      </div>
+      <button class="primary btn-block" style="margin-top:10px" id="btnAddCf">+ Add Field</button>
+      ${state.customFields.length ? `<div class="item-list" style="margin-top:10px">${state.customFields.map(f=>`<div class="item-row"><b>${esc(f.label)} (${esc(f.shop)})</b><button class="bad sm" data-delcf="${esc(f.id)}">Delete</button></div>`).join("")}</div>` : ""}
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><h2>Backup &amp; Delete Data (Admin Only)</h2></div>
+      <div class="form-grid">
+        <button id="btnJsonOut">⬇ Backup JSON</button>
+        <label style="margin:0"><span style="display:flex;align-items:center;justify-content:center;height:40px;border:1px solid var(--line);border-radius:10px;cursor:pointer;color:var(--text);font-size:13.5px">⬆ Restore JSON<input type="file" id="inpJsonIn" accept="application/json" style="display:none"></span></label>
+      </div>
+      <button class="bad btn-block" style="margin-top:10px" id="btnWipe">Delete All Production Records</button>
+    </div>`;
+
+  document.getElementById("btnSaveFt").onclick = () => {
+    el.querySelectorAll("[data-ft]").forEach(c => { state.features[c.dataset.ft] = c.checked; });
+    notify("ok", "Settings saved.");
+    saveState(); render();
+  };
+  document.getElementById("btnAddCf").onclick = () => {
+    const label = document.getElementById("cfLbl").value.trim();
+    const shop = document.getElementById("cfShop").value;
+    if(!label) return;
+    state.customFields.push({id:uid(), label, shop, placeholder:""});
+    saveState(); render();
+  };
+  el.querySelectorAll("[data-delcf]").forEach(b => b.onclick = () => {
+    state.customFields = state.customFields.filter(x => x.id !== b.dataset.delcf);
+    saveState(); render();
+  });
+  document.getElementById("btnJsonOut").onclick = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(state,null,2)], {type:"application/json"}));
+    const a = document.createElement("a");
+    a.href = url; a.download = `triveni-ppc-${todayISO()}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+  document.getElementById("inpJsonIn").onchange = e => {
+    const f = e.target.files && e.target.files[0];
+    if(!f) return;
+    const fr = new FileReader();
+    fr.onload = () => {
+      try{ applyPayload(JSON.parse(fr.result)); saveState(); notify("ok", "Backup restored."); render(); }
+      catch(err){ notify("err", "Invalid file."); render(); }
+    };
+    fr.readAsText(f);
+  };
+  document.getElementById("btnWipe").onclick = () => {
+    if(!canModifyOrDelete()) return;
+    if(!confirm("Delete all lots, targets, submissions, and extra records?")) return;
+    state.targets = []; state.lots = []; state.submissions = []; state.extraProductions = []; state.bufferStock = {}; state.audit = [];
+    saveState(); notify("warn", "All production data deleted."); render();
+  };
+}
+
+loadState();
+render();
+</script>
+</body>
+</html>
