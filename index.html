@@ -60,7 +60,13 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
   display:inline-flex;align-items:center;gap:7px;
   font-size:13.5px;font-weight:600;cursor:pointer;position:relative;
 }
-.menu-trigger:active,.home-btn:active{transform:scale(.97)}
+.notif-btn{
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);
+  color:#fff;border-radius:10px;height:38px;min-width:38px;padding:0 9px;
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  font-size:15px;cursor:pointer;position:relative;
+}
+.menu-trigger:active,.home-btn:active,.notif-btn:active{transform:scale(.97)}
 .badge-dot{
   background:#ff4d4f;color:#fff;font-size:10.5px;font-weight:700;
   min-width:18px;height:18px;padding:0 5px;border-radius:999px;
@@ -471,7 +477,8 @@ let state = {
   submissions: [],
   extraProductions: [],
   bufferStock: {},
-  audit: []
+  audit: [],
+  notifications: []
 };
 
 let toastTimer = null;
@@ -536,6 +543,131 @@ function logAudit(action, shop, ref, detail){
   state.audit = state.audit.slice(0, 350);
 }
 
+const NOTIF_READ_KEY = "triveni.ppc.lastReadNotif";
+let _initialSyncDone = false;
+
+function getUnreadNotifCount(){
+  const list = state.notifications || [];
+  if(!list.length) return 0;
+  let lastRead = "";
+  try{ lastRead = localStorage.getItem(NOTIF_READ_KEY) || ""; }catch(e){}
+  if(!lastRead) return list.length;
+  const idx = list.findIndex(n => n.id === lastRead);
+  return idx === -1 ? list.length : idx;
+}
+
+function markAllNotifsRead(){
+  const list = state.notifications || [];
+  if(list.length){
+    try{ localStorage.setItem(NOTIF_READ_KEY, list[0].id); }catch(e){}
+  }
+}
+
+function playNotifChime(){
+  try{
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    const ctx = new AC();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.12);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.26);
+  }catch(e){}
+}
+
+function sendDeviceNotification(title, body){
+  if(!("Notification" in window)) return;
+  if(Notification.permission === "granted"){
+    try{
+      new Notification(title, { body, icon: LOGO_DATA_URI });
+    }catch(e){}
+  }
+}
+
+function pushNotification(type, title, detail){
+  const item = {
+    id: uid(),
+    type,
+    title,
+    detail,
+    by: state.user ? state.user.name : "System",
+    byId: state.user ? state.user.id : "",
+    at: new Date().toLocaleTimeString("en-IN", {hour:"2-digit", minute:"2-digit"}),
+    date: todayISO()
+  };
+  state.notifications.unshift(item);
+  state.notifications = state.notifications.slice(0, 40);
+  markAllNotifsRead();
+}
+
+function openNotificationsModal(){
+  const list = state.notifications || [];
+  const canSysNotif = ("Notification" in window);
+  const perm = canSysNotif ? Notification.permission : "unsupported";
+  const bg = document.createElement("div");
+  bg.className = "modal-bg no-print";
+  bg.innerHTML = `
+    <div class="modal-box" style="max-height:82vh;display:flex;flex-direction:column">
+      <div class="card-hd">
+        <h2>🔔 Notifications (${list.length})</h2>
+        <button class="sm" id="nfX">✕</button>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+        ${canSysNotif
+          ? (perm === "granted"
+              ? `<span class="pill ok">✓ Device Alerts ON</span>`
+              : `<button class="teal sm" id="btnEnableSysNotif">🔔 Enable Device Alerts</button>`)
+          : `<span class="muted">In-app alerts active</span>`}
+        ${list.length ? `<button class="sm" id="btnMarkRead">Mark All Read</button>` : ""}
+      </div>
+      <div style="overflow-y:auto;flex:1">
+        ${list.length ? `
+          <div class="item-list">
+            ${list.map(n => `
+              <div class="item-row">
+                <div class="item-main">
+                  <div class="item-title">
+                    <span class="pill ${n.type==="target"?"warn":"teal"}">${n.type==="target"?"Target":"Report"}</span>
+                    <span>${esc(n.title)}</span>
+                  </div>
+                  <div class="item-meta">${esc(n.detail)} · ${esc(n.by)} · ${esc(n.date)} ${esc(n.at)}</div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        ` : `<div class="muted" style="padding:12px 0">No notifications yet.</div>`}
+      </div>
+    </div>`;
+  document.body.appendChild(bg);
+  markAllNotifsRead();
+  const close = () => { bg.remove(); render(); };
+  bg.querySelector("#nfX").onclick = close;
+  bg.onclick = e => { if(e.target === bg) close(); };
+  if(bg.querySelector("#btnMarkRead")){
+    bg.querySelector("#btnMarkRead").onclick = () => { markAllNotifsRead(); close(); };
+  }
+  if(bg.querySelector("#btnEnableSysNotif")){
+    bg.querySelector("#btnEnableSysNotif").onclick = () => {
+      Notification.requestPermission().then(res => {
+        if(res === "granted"){
+          notify("ok", "Device notifications enabled!");
+          sendDeviceNotification("Triveni Almirah — PPC", "You will now receive alerts for new reports & targets.");
+        }else{
+          notify("warn", "Browser blocked notifications. Enable them in site settings.");
+        }
+        close();
+      });
+    };
+  }
+}
+
 function applyPayload(p){
   if(!p || typeof p !== "object") return;
   if(Array.isArray(p.users) && p.users.length) state.users = p.users;
@@ -547,6 +679,7 @@ function applyPayload(p){
   if(Array.isArray(p.extraProductions)) state.extraProductions = p.extraProductions;
   if(p.bufferStock && typeof p.bufferStock === "object") state.bufferStock = p.bufferStock;
   if(Array.isArray(p.audit)) state.audit = p.audit;
+  if(Array.isArray(p.notifications)) state.notifications = p.notifications;
   if(!state.users.some(u => u.role === "admin")){
     state.users.unshift(JSON.parse(JSON.stringify(DEFAULT_USERS[0])));
   }
@@ -563,7 +696,8 @@ function buildPayload(){
     submissions: state.submissions,
     extraProductions: state.extraProductions,
     bufferStock: state.bufferStock,
-    audit: state.audit
+    audit: state.audit,
+    notifications: state.notifications
   };
 }
 
@@ -597,6 +731,7 @@ function syncFromServer(forceFull){
       if(j.docs){
         const doc = j.docs["ppc/state"] || j.docs["ppc_v8/state"] || j.docs["ppc_v7/state"] || j.docs["ppc_v6/state"] || j.docs["allshops/state"];
         if(doc){
+          const prevNotifIds = new Set((state.notifications || []).map(n => n.id));
           state.serverVer = typeof j.v === "number" ? j.v : state.serverVer;
           applyPayload(doc);
           try{ localStorage.setItem(LS_KEY, JSON.stringify(buildPayload())); }catch(e){}
@@ -605,6 +740,16 @@ function syncFromServer(forceFull){
             const refreshedMe = state.users.find(u => u.id === state.user.id || u.name === state.user.name);
             if(refreshedMe) state.user = refreshedMe;
           }
+          if(_initialSyncDone && state.user){
+            const fresh = (state.notifications || []).filter(n => !prevNotifIds.has(n.id) && n.byId !== state.user.id);
+            if(fresh.length){
+              const latest = fresh[0];
+              playNotifChime();
+              sendDeviceNotification(latest.title, `${latest.detail} (by ${latest.by})`);
+              notify("ok", `🔔 ${latest.title}: ${latest.detail}`);
+            }
+          }
+          _initialSyncDone = true;
           if(!isUserTyping()) render();
         }else if(hasLocalRecords()){
           /* First time switching main PC to server.py: push existing local browser records up to SQLite DB so other devices see them! */
@@ -1369,6 +1514,10 @@ function render(){
       </div>
       <div class="bar-right">
         <span class="sync-dot ${state.online?"":"off"}" title="${state.online?"Synced":"Local"}"></span>
+        <button class="notif-btn" id="btnNotifs" title="Notifications">
+          <span>🔔</span>
+          ${getUnreadNotifCount() ? `<span class="badge-dot">${getUnreadNotifCount()}</span>` : ""}
+        </button>
         ${state.tab !== "home" ? `<button class="home-btn" id="btnGoHome">⌂ Home</button>` : ""}
         <button class="menu-trigger" id="btnMenu">
           <span>☰ Menu</span>
@@ -1421,6 +1570,9 @@ function render(){
     </main>`;
 
   document.getElementById("btnMenu").onclick = () => { state.menuOpen = true; render(); };
+  if(document.getElementById("btnNotifs")){
+    document.getElementById("btnNotifs").onclick = () => openNotificationsModal();
+  }
   if(document.getElementById("btnGoHome")){
     document.getElementById("btnGoHome").onclick = () => { state.tab = "home"; state.toast = null; render(); };
   }
@@ -1693,6 +1845,7 @@ function renderMachineShopTab(el){
         verified: false, verifiedBy:"", verifiedAt:"", reverted:false
       });
       logAudit("Submitted", "Machine Shop", selLot.lotRangeLabel, `Shift ${shift} · B:${bodyQty}/D:${doorQty}`);
+      pushNotification("report", "Machine Shop Report", `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
       saveState(); render();
       showSubmitPopup("Report Submitted!", `Machine Shop · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`);
     };
@@ -1826,6 +1979,7 @@ function renderFabricationTab(el){
         verified: false, verifiedBy:"", verifiedAt:"", reverted:false
       });
       logAudit("Submitted", "Fabrication", selLot.lotRangeLabel, `Shift ${shift} · B:${bodyQty}/D:${doorQty}`);
+      pushNotification("report", "Fabrication Report", `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
       saveState(); render();
       showSubmitPopup("Report Submitted!", `Fabrication · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`);
     };
@@ -1963,6 +2117,7 @@ function renderDownstreamShopTab(el, shopKey){
         verified:false, verifiedBy:"", verifiedAt:"", reverted:false
       });
       logAudit("Submitted", meta.name, normModel(model), `Shift ${shift} · B:${bodyQty}/D:${doorQty}`);
+      pushNotification("report", `${meta.name} Report`, `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
       saveState(); render();
       showSubmitPopup("Report Submitted!", `${meta.name} · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`);
     };
@@ -2019,6 +2174,7 @@ function wireExtraCard(shopKey, shopName){
     });
     state.showExtraForm = false;
     logAudit("Extra Production", shopName, normModel(model), `Shift ${shift} · B:${bodyQty}/D:${doorQty}`);
+    pushNotification("report", `${shopName} Extra Report`, `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
     saveState(); render();
     showSubmitPopup("Extra Production Saved!", `${shopName} · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`);
   };
@@ -2840,8 +2996,9 @@ function renderTargetsTab(el){
         by: state.user.name
       });
       logAudit("Target Assigned", "Targets", model, `B:${bodyQty}/D:${doorQty}`);
-      notify("ok", `Target assigned for ${model}.`);
+      pushNotification("target", "New Target Assigned", `${model} · B:${bodyQty}/D:${doorQty} (${document.getElementById("tgMember").value})`);
       saveState(); render();
+      showSubmitPopup("Target Assigned!", `${model} · ${document.getElementById("tgMember").value}`, `Body: ${bodyQty} · Door: ${doorQty}`);
     };
   }
 
