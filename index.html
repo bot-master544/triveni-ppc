@@ -1286,7 +1286,7 @@ function render(){
     ["lots",    "Lot Register",        `${openProdLotsCount}/${totalLotsCount}`],
     ["stock",   "5. Shop Stock",       ""],
     ["targets", "6. Targets",          String(state.targets.length)],
-    ["members", "7. Members",          String(state.users.length)],
+    ...(canManageMembers() ? [["members", "7. Members", String(state.users.length)]] : []),
     ["reports", "Reports",             pendingCount ? String(pendingCount) : ""],
     ...(isAdmin() ? [["admin", "Admin Control", "⚙"]] : [])
   ];
@@ -2785,6 +2785,10 @@ function renderTargetsTab(el){
 
 /* TAB 7: MEMBERS (Separated from Targets; Manages Login User IDs, Mobile No., Approvals, Passwords & Roles) */
 function renderMembersTab(el){
+  if(!canManageMembers()){
+    el.innerHTML = `<div class="card"><div class="muted">Access restricted to Manager and Admin only.</div></div>`;
+    return;
+  }
   const roles = isAdmin()
     ? [["admin","Admin"],["manager","Manager"],["incharge","Plant Incharge"],["supervisor","Supervisor"]]
     : [["incharge","Plant Incharge"],["supervisor","Supervisor"],["manager","Manager"]];
