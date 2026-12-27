@@ -541,6 +541,13 @@ function loadState(){
     const raw = localStorage.getItem(LS_KEY) || localStorage.getItem("triveni.ppc.v8") || localStorage.getItem("triveni.ppc.v7") || localStorage.getItem("triveni.ppc.v6");
     if(raw) applyPayload(JSON.parse(raw));
   }catch(e){}
+  try{
+    const savedUid = localStorage.getItem("triveni.ppc.session");
+    if(savedUid){
+      const found = state.users.find(u => u.id === savedUid && !u.blocked);
+      if(found) state.user = found;
+    }
+  }catch(e){}
   syncFromServer(true);
   /* Poll server every 3 seconds so phones & other PCs auto-update live */
   setInterval(() => syncFromServer(false), 3000);
@@ -996,6 +1003,7 @@ function render(){
         return;
       }
       state.user = u;
+      try{ localStorage.setItem("triveni.ppc.session", u.id); }catch(e){}
       state.tab = "home";
       state.menuOpen = false;
       state.toast = null;
@@ -1112,7 +1120,7 @@ function render(){
     document.getElementById("mnuPrintWeekly").onclick = () => { state.menuOpen = false; render(); openPeriodPrint("weekly"); };
     document.getElementById("mnuPrintMonthly").onclick = () => { state.menuOpen = false; render(); openPeriodPrint("monthly"); };
     document.getElementById("mnuChangePwd").onclick = () => { state.menuOpen = false; render(); openChangePasswordModal(); };
-    document.getElementById("mnuLogout").onclick = () => { state.user = null; state.menuOpen = false; state.toast = null; render(); };
+    document.getElementById("mnuLogout").onclick = () => { state.user = null; try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){} state.menuOpen = false; state.toast = null; render(); };
   }
 
   const body = document.getElementById("pageBody");
