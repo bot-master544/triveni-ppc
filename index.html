@@ -317,11 +317,6 @@ table.mx-tbl td.mx-mod{font-weight:700;color:#111}
 /* Progressive Step-by-Step Form Fields */
 .step-box{animation:pageFadeUp .22s ease}
 .step-hidden{display:none!important}
-.step-badge{
-  display:inline-flex;align-items:center;justify-content:center;
-  width:18px;height:18px;border-radius:50%;background:var(--teal);color:#fff;
-  font-size:10.5px;font-weight:800;margin-right:5px;vertical-align:middle;
-}
 .compact-stat{
   font-size:12px;font-weight:700;color:var(--teal-dark);
   background:var(--teal-soft);border:1px solid #9ed8cf;
@@ -1867,39 +1862,44 @@ function render(){
           ${toastHtml}
           <div class="card">
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-              ${logoSvg(36)}
-              <div>
-                <h2 style="font-size:16px">New Member Registration</h2>
-                <div class="muted">Requires Admin or Manager approval</div>
-              </div>
+              ${logoSvg(34)}
+              <h2 style="font-size:16px">New Registration</h2>
             </div>
             <div class="form-grid">
-              <label class="span2">Full Name *
-                <input type="text" id="regName" placeholder="e.g. Amit Verma">
+              <label class="span2 step-box">Full Name *
+                <input type="text" id="regName" placeholder="Full Name">
               </label>
-              <label>Mobile No. * (10 digits)
-                <input type="tel" inputmode="numeric" id="regMobile" maxlength="15" placeholder="e.g. 9876543210">
+
+              <label class="span2 step-box step-hidden" id="regStep2">Mobile No. *
+                <input type="tel" inputmode="numeric" id="regMobile" maxlength="10" placeholder="Mobile No.">
               </label>
-              <label>Login User ID *
-                <input type="text" id="regUid" autocapitalize="none" spellcheck="false" placeholder="e.g. amit01">
+
+              <label class="span2 step-box step-hidden" id="regStep3">User ID *
+                <input type="text" id="regUid" autocapitalize="none" spellcheck="false" placeholder="User ID">
               </label>
-              <label>Shop
-                <select id="regShop"><option value="all">All Shops</option>${SHOPS.map(s=>`<option value="${s.key}">${esc(s.name)}</option>`).join("")}</select>
-              </label>
-              <label>Role
-                <select id="regRole">
-                  <option value="supervisor">Supervisor</option>
-                  <option value="incharge">Plant Incharge</option>
-                </select>
-              </label>
-              <label>Password * (4+ chars)
-                <input type="password" id="regPin" placeholder="Create password">
-              </label>
-              <label>Confirm Password *
-                <input type="password" id="regPin2" placeholder="Re-enter password">
-              </label>
+
+              <div class="span2 form-grid step-box step-hidden" id="regStep4">
+                <label>Shop
+                  <select id="regShop"><option value="all">All Shops</option>${SHOPS.map(s=>`<option value="${s.key}">${esc(s.name)}</option>`).join("")}</select>
+                </label>
+                <label>Role
+                  <select id="regRole">
+                    <option value="supervisor">Supervisor</option>
+                    <option value="incharge">Plant Incharge</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="span2 form-grid step-box step-hidden" id="regStep5">
+                <label>Password *
+                  <input type="password" id="regPin" placeholder="Password">
+                </label>
+                <label>Confirm Password *
+                  <input type="password" id="regPin2" placeholder="Confirm Password">
+                </label>
+              </div>
             </div>
-            <button class="teal btn-block" style="margin-top:14px" id="btnDoReg">Submit Registration</button>
+            <button class="teal btn-block step-box step-hidden" style="margin-top:14px" id="btnDoReg">Submit Registration</button>
             <div id="regErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
             <div class="auth-links">
               <button type="button" class="link-btn" id="goBackLogin">← Back</button>
@@ -1907,28 +1907,58 @@ function render(){
           </div>
         </div>`;
 
-      const nmEl = document.getElementById("regName");
+      const nmEl  = document.getElementById("regName");
+      const mobEl = document.getElementById("regMobile");
       const uidEl = document.getElementById("regUid");
+      const pinEl = document.getElementById("regPin");
+      const pin2El = document.getElementById("regPin2");
+      const s2El  = document.getElementById("regStep2");
+      const s3El  = document.getElementById("regStep3");
+      const s4El  = document.getElementById("regStep4");
+      const s5El  = document.getElementById("regStep5");
+      const btnEl = document.getElementById("btnDoReg");
+
+      const syncRegSteps = () => {
+        const hasName = nmEl.value.trim().length >= 2;
+        s2El.classList.toggle("step-hidden", !hasName);
+
+        const hasMob = hasName && cleanPhone(mobEl.value).length >= 10;
+        s3El.classList.toggle("step-hidden", !hasMob);
+
+        const hasUid = hasMob && uidEl.value.trim().length >= 2;
+        s4El.classList.toggle("step-hidden", !hasUid);
+        s5El.classList.toggle("step-hidden", !hasUid);
+
+        const p1 = pinEl.value.trim();
+        const p2 = pin2El.value.trim();
+        const hasPin = hasUid && p1.length >= 4 && p1 === p2;
+        btnEl.classList.toggle("step-hidden", !hasPin);
+      };
+
       nmEl.oninput = () => {
         if(!uidEl.dataset.touched) uidEl.value = nmEl.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+        syncRegSteps();
       };
-      uidEl.oninput = () => { uidEl.dataset.touched = "1"; };
+      mobEl.oninput = syncRegSteps;
+      uidEl.oninput = () => { uidEl.dataset.touched = "1"; syncRegSteps(); };
+      pinEl.oninput = syncRegSteps;
+      pin2El.oninput = syncRegSteps;
 
       document.getElementById("goBackLogin").onclick = () => { state.authMode = "choice"; state.toast = null; render(); };
       if(document.getElementById("btnAuthToastX")) document.getElementById("btnAuthToastX").onclick = () => { state.toast = null; render(); };
 
-      document.getElementById("btnDoReg").onclick = () => {
+      btnEl.onclick = () => {
         const name = nmEl.value.trim();
-        const mobile = cleanPhone(document.getElementById("regMobile").value);
+        const mobile = cleanPhone(mobEl.value);
         const loginId = uidEl.value.trim().toLowerCase().replace(/\s+/g, "");
         const shop = document.getElementById("regShop").value;
         const role = document.getElementById("regRole").value;
-        const pin = document.getElementById("regPin").value.trim();
-        const pin2 = document.getElementById("regPin2").value.trim();
+        const pin = pinEl.value.trim();
+        const pin2 = pin2El.value.trim();
         const errEl = document.getElementById("regErr");
 
         if(!name || mobile.length < 10 || !loginId){
-          errEl.textContent = "Enter Full Name, valid 10-digit Mobile No., and User ID.";
+          errEl.textContent = "Enter Full Name, 10-digit Mobile No., and User ID.";
           return;
         }
         if(pin.length < 4){
@@ -1968,7 +1998,7 @@ function render(){
               ${logoSvg(36)}
               <div>
                 <h2 style="font-size:16px">WhatsApp OTP Password Reset</h2>
-                <div class="muted">${isStep2 ? "Step 2: Enter the 6-digit OTP received on WhatsApp" : "Step 1: Verify your details to request an OTP"}</div>
+                <div class="muted">${isStep2 ? "Enter the 6-digit OTP received on WhatsApp" : "Verify your details to request an OTP"}</div>
               </div>
             </div>
             ${!isStep2 ? `
@@ -2452,7 +2482,7 @@ function renderMachineShopTab(el){
           <div class="muted">No open lots. <button class="sm teal" id="goRegLot">Lot Register</button></div>
         ` : `
           <div class="form-grid">
-            <label class="span2 step-box"><span class="step-badge">1</span>Select Lot No. *
+            <label class="span2 step-box">Select Lot No. *
               <select id="mcLotSel">
                 <option value="">-- Select Lot --</option>
                 ${activeLots.map(l => {
@@ -2463,7 +2493,7 @@ function renderMachineShopTab(el){
             </label>
 
             <div class="span2 form-grid step-box ${selLot ? "" : "step-hidden"}" id="mcStep2">
-              <label><span class="step-badge">2</span>Date *<input type="date" id="mcDate" value="${esc(state.workDate)}"></label>
+              <label>Date *<input type="date" id="mcDate" value="${esc(state.workDate)}"></label>
               <label>Shift *
                 <select id="mcShift">
                   <option value="">-- Select Shift --</option>
@@ -2474,7 +2504,7 @@ function renderMachineShopTab(el){
             </div>
 
             <div class="span2 form-grid step-box step-hidden" id="mcStep3">
-              <label><span class="step-badge">3</span>Body Produced *<input type="number" inputmode="numeric" id="mcBody" min="0" max="${st.remBody}" value="0" ${hasLotStock?"":"disabled"}></label>
+              <label>Body Produced *<input type="number" inputmode="numeric" id="mcBody" min="0" max="${st.remBody}" value="0" ${hasLotStock?"":"disabled"}></label>
               <label>Door Produced *<input type="number" inputmode="numeric" id="mcDoor" min="0" max="${st.remDoor}" value="0" ${hasLotStock?"":"disabled"}></label>
               ${state.features.enableCustomShopNotes ? `<label class="span2">Remark<input id="mcNote" placeholder="Optional"></label>` : ""}
               ${renderCustomFieldInputs("mc")}
@@ -2589,7 +2619,7 @@ function renderFabricationTab(el){
           <div class="muted">No open lots. <button class="sm teal" id="goRegLotFab">Lot Register</button></div>
         ` : `
           <div class="form-grid">
-            <label class="span2 step-box"><span class="step-badge">1</span>Select Lot No. *
+            <label class="span2 step-box">Select Lot No. *
               <select id="fabLotSel">
                 <option value="">-- Select Lot --</option>
                 ${activeLots.map(l => {
@@ -2602,7 +2632,7 @@ function renderFabricationTab(el){
             ${(selLot && !hasPrevStock) ? `<div class="span2 muted" style="color:var(--bad);font-weight:600">Waiting for Machine Shop stock on this lot.</div>` : ""}
 
             <div class="span2 form-grid step-box ${hasPrevStock ? "" : "step-hidden"}" id="fabStep2">
-              <label><span class="step-badge">2</span>Date *<input type="date" id="fabDate" value="${esc(state.workDate)}"></label>
+              <label>Date *<input type="date" id="fabDate" value="${esc(state.workDate)}"></label>
               <label>Shift *
                 <select id="fabShift">
                   <option value="">-- Select Shift --</option>
@@ -2613,7 +2643,7 @@ function renderFabricationTab(el){
             </div>
 
             <div class="span2 form-grid step-box step-hidden" id="fabStep3">
-              <label><span class="step-badge">3</span>Body Fabricated *<input type="number" inputmode="numeric" id="fabBody" min="0" max="${fb.remBody}" value="0"></label>
+              <label>Body Fabricated *<input type="number" inputmode="numeric" id="fabBody" min="0" max="${fb.remBody}" value="0"></label>
               <label>Door Fabricated *<input type="number" inputmode="numeric" id="fabDoor" min="0" max="${fb.remDoor}" value="0"></label>
               ${state.features.enableCustomShopNotes ? `<label class="span2">Remark<input id="fabNote" placeholder="Optional"></label>` : ""}
               ${renderCustomFieldInputs("fab")}
@@ -2731,7 +2761,7 @@ function renderDownstreamShopTab(el, shopKey){
           <div class="muted" style="color:var(--bad);font-weight:600">Waiting for ${esc(meta.prevName)} stock.</div>
         ` : `
           <div class="form-grid">
-            <label class="span2 step-box"><span class="step-badge">1</span>Select Model *
+            <label class="span2 step-box">Select Model *
               <select id="dsModel">
                 <option value="">-- Select Model --</option>
                 ${readyModels.map(m => {
@@ -2742,7 +2772,7 @@ function renderDownstreamShopTab(el, shopKey){
             </label>
 
             <div class="span2 form-grid step-box step-hidden" id="dsStep2">
-              <label><span class="step-badge">2</span>Date *<input type="date" id="dsDate" value="${esc(state.workDate)}"></label>
+              <label>Date *<input type="date" id="dsDate" value="${esc(state.workDate)}"></label>
               <label>Shift *
                 <select id="dsShift">
                   <option value="">-- Select Shift --</option>
@@ -2753,7 +2783,7 @@ function renderDownstreamShopTab(el, shopKey){
             </div>
 
             <div class="span2 form-grid step-box step-hidden" id="dsStep3">
-              <label><span class="step-badge">3</span>Body ${esc(meta.verb)} *<input type="number" inputmode="numeric" id="dsBody" min="0" value="0"></label>
+              <label>Body ${esc(meta.verb)} *<input type="number" inputmode="numeric" id="dsBody" min="0" value="0"></label>
               <label>Door ${esc(meta.verb)} *<input type="number" inputmode="numeric" id="dsDoor" min="0" value="0"></label>
               ${shopKey === "nc" && state.features.enablePowderColorShades ? `
                 <label>Body Shade<select id="dsBodyColor">${BODY_COLORS.map(c=>`<option>${esc(c)}</option>`).join("")}</select></label>
