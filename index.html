@@ -303,6 +303,20 @@ table.mx-tbl td.mx-mod{font-weight:700;color:#111}
 /* Login */
 .login-wrap{max-width:390px;margin:9vh auto;padding:0 14px}
 
+/* Progressive Step-by-Step Form Fields */
+.step-box{animation:pageFadeUp .22s ease}
+.step-hidden{display:none!important}
+.step-badge{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:18px;height:18px;border-radius:50%;background:var(--teal);color:#fff;
+  font-size:10.5px;font-weight:800;margin-right:5px;vertical-align:middle;
+}
+.compact-stat{
+  font-size:12px;font-weight:700;color:var(--teal-dark);
+  background:var(--teal-soft);border:1px solid #9ed8cf;
+  padding:4px 10px;border-radius:999px;font-variant-numeric:tabular-nums;
+}
+
 /* Smooth UI Animations */
 @keyframes pageSlideInRight{from{opacity:0;transform:translateX(36px)}to{opacity:1;transform:translateX(0)}}
 @keyframes pageSlideInLeft{from{opacity:0;transform:translateX(-36px)}to{opacity:1;transform:translateX(0)}}
@@ -649,6 +663,7 @@ let state = {
   tabAnim: "slide-right",
   menuOpen: false,
   showExtraForm: false,
+  showEntries: false,
   workDate: todayISO(),
   reportMode: "weekly",
   reportWeekEnd: todayISO(),
@@ -683,7 +698,7 @@ function notify(kind, text){
 }
 
 let submitPopTimer = null;
-function showSubmitPopup(title, subtitle, badge, kind="ok"){
+function showSubmitPopup(title, subtitle, badge, kind="ok", nextTab=null, nextLabel=null){
   clearTimeout(submitPopTimer);
   const existing = document.querySelector(".submit-pop-bg");
   if(existing) existing.remove();
@@ -703,13 +718,25 @@ function showSubmitPopup(title, subtitle, badge, kind="ok"){
       <div class="submit-pop-title">${esc(title)}</div>
       <div class="submit-pop-sub">${esc(subtitle)}</div>
       ${badge ? `<div class="submit-pop-pill" style="${isWarn ? "background:var(--bad-bg);color:var(--bad)" : ""}">${esc(badge)}</div>` : ""}
-      <button class="${isWarn ? "bad" : "teal"} btn-block" id="btnCloseSubmitPop">Done</button>
+      <div style="display:flex;gap:8px">
+        <button class="${nextTab ? "" : (isWarn ? "bad" : "teal")} btn-block" id="btnCloseSubmitPop">Done</button>
+        ${nextTab ? `<button class="teal btn-block" id="btnNextShopPop">${esc(nextLabel || "Next Shop →")}</button>` : ""}
+      </div>
     </div>`;
   document.body.appendChild(bg);
   const close = () => { clearTimeout(submitPopTimer); bg.remove(); };
   bg.querySelector("#btnCloseSubmitPop").onclick = close;
+  if(nextTab && bg.querySelector("#btnNextShopPop")){
+    bg.querySelector("#btnNextShopPop").onclick = () => {
+      close();
+      state.tab = nextTab;
+      state.showEntries = false;
+      state.showExtraForm = false;
+      render();
+    };
+  }
   bg.onclick = e => { if(e.target === bg) close(); };
-  submitPopTimer = setTimeout(close, 2600);
+  if(!nextTab) submitPopTimer = setTimeout(close, 2600);
 }
 
 function speakWelcomeVoice(){
@@ -2063,7 +2090,7 @@ function render(){
         ${logoSvg(28)}
         <div class="bar-titles">
           <div class="bar-screen">${esc(activeTitle)}</div>
-          <div class="bar-sub">${esc(state.user.name)} · ${esc(state.user.role.toUpperCase())}</div>
+          
         </div>
       </div>
       <div class="bar-right">
@@ -2147,6 +2174,7 @@ function render(){
       state.tab = b.dataset.nav;
       state.menuOpen = false;
       state.showExtraForm = false;
+      state.showEntries = false;
       state.toast = null;
       render();
     });
@@ -2251,8 +2279,7 @@ function renderHomeTab(el){
       <div style="display:flex;align-items:center;gap:12px;cursor:pointer" id="btnWelcomeProfile" title="Tap to edit your profile">
         ${avatarHtml(state.user)}
         <div>
-          <div class="welcome-title">${greet}, ${esc(state.user.name)} 👋</div>
-          <div class="welcome-sub">${state.user.designation || state.user.plant ? `${esc(state.user.designation || state.user.role.toUpperCase())}${state.user.plant ? " · " + esc(state.user.plant) : ""}` : `Welcome to ${esc(COMPANY)} — Production Planning &amp; Control`}</div>
+          <div class="welcome-title">${greet}, ${esc(state.user.name)}</div>
         </div>
       </div>
       <div class="welcome-date">${esc(dateNice)}</div>
@@ -2284,16 +2311,14 @@ function renderHomeTab(el){
         <div class="flow-step ${s.hasStock ? "ready" : "empty"}" data-go="${s.key}">
           <div class="flow-top">
             <div class="flow-name"><span class="flow-num">${s.num}</span><span>${esc(s.name)}</span></div>
-            <span class="pill ${s.hasStock ? "ok" : ""}">${s.hasStock ? "Stock Ready" : "No Stock"}</span>
+            <span class="compact-stat">Avail B ${s.avB} · D ${s.avD}</span>
           </div>
-          <div class="flow-metrics">
-            <div class="flow-box"><small>${esc(s.inLabel)}</small><b>B ${s.inB} · D ${s.inD}</b></div>
+          <div class="flow-metrics" style="grid-template-columns:1fr 1fr">
             <div class="flow-box"><small>${esc(s.doneLabel)}</small><b>B ${s.doneB} · D ${s.doneD}</b></div>
             <div class="flow-box"><small>${esc(s.availLabel)}</small><b style="color:${s.hasStock?"var(--teal-dark)":"var(--muted)"}">B ${s.avB} · D ${s.avD}</b></div>
           </div>
-          <div class="progress-bar"><div class="progress-fill" style="width:${s.pct}%"></div></div>
         </div>
-        ${idx < stages.length - 1 ? `<div class="flow-arrow">↓ ${esc(s.handoff)}</div>` : ""}
+        ${idx < stages.length - 1 ? `<div class="flow-arrow">↓</div>` : ""}
       `).join("")}
     </div>
   `;
@@ -2321,11 +2346,10 @@ function readCustomFieldValues(root){
   return out;
 }
 
-/* TAB 1: MACHINE SHOP (Registered Lot Mandatory; Allowed Only When Selected Lot Has Remaining Stock) */
+/* TAB 1: MACHINE SHOP (Step-by-Step Progressive Form + Clean UI) */
 function renderMachineShopTab(el){
   const activeLots = machineShopOpenLots();
-  const selLot = activeLots.find(l => l.id === state.selectedMcLotId) || activeLots[0] || null;
-  state.selectedMcLotId = selLot ? selLot.id : "";
+  const selLot = activeLots.find(l => l.id === state.selectedMcLotId) || null;
   const st = mcLotStats(selLot, null);
   const hasLotStock = selLot && (st.remBody > 0 || st.remDoor > 0);
   const openLotIds = new Set(activeLots.map(l => l.id));
@@ -2333,46 +2357,48 @@ function renderMachineShopTab(el){
   const extras = state.extraProductions.filter(x => x.shop === "mc" && (!x.lotId || openLotIds.has(x.lotId)));
 
   el.innerHTML = `
-    <div class="kpis">
-      <div class="kpi"><small>Lot Qty</small><b>${selLot ? `B ${selLot.bodyQty} · D ${selLot.doorQty}` : "—"}</b></div>
-      <div class="kpi"><small>MC Done</small><b>B ${st.madeBody} · D ${st.madeDoor}</b></div>
-      <div class="kpi"><small>MC Remaining</small><b style="color:var(--teal-dark)">B ${st.remBody} · D ${st.remDoor}</b></div>
-    </div>
-
     ${canSubmitShopReport() ? `
       <div class="card" id="mcCard">
         <div class="card-hd">
-          <h2>Machine Shop Entry</h2>
-          ${state.features.enableExtraProductionSection ? `<button class="ghost sm" id="btnToggleExtra">${state.showExtraForm ? "Hide Extra" : "+ Extra Production"}</button>` : ""}
+          <h2>1. Machine Shop</h2>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            ${selLot ? `<span class="compact-stat">Rem B ${st.remBody} · D ${st.remDoor}</span>` : ""}
+            ${state.features.enableExtraProductionSection ? `<button class="ghost sm" id="btnToggleExtra">${state.showExtraForm ? "Hide Extra" : "+ Extra"}</button>` : ""}
+          </div>
         </div>
         ${!activeLots.length ? `
-          <div class="muted">No open lots in Machine Shop (achieved lots move to Lot Register Reports). <button class="sm teal" id="goRegLot">Lot Register</button></div>
+          <div class="muted">No open lots. <button class="sm teal" id="goRegLot">Lot Register</button></div>
         ` : `
           <div class="form-grid">
-            <label class="span2">Registered Lot No. *
+            <label class="span2 step-box"><span class="step-badge">1</span>Select Lot No. *
               <select id="mcLotSel">
+                <option value="">-- Select Lot --</option>
                 ${activeLots.map(l => {
                   const r = mcLotStats(l, null);
                   return `<option value="${esc(l.id)}"${selLot && l.id===selLot.id?" selected":""}>${esc(l.lotRangeLabel)} · ${esc(l.model)} (Rem B:${r.remBody}/D:${r.remDoor})</option>`;
                 }).join("")}
               </select>
             </label>
-            <label>Date *<input type="date" id="mcDate" value="${esc(state.workDate)}"></label>
-            <label>Shift *
-              <select id="mcShift">
-                <option value="">Select Shift</option>
-                <option value="A">Shift A</option>
-                <option value="B">Shift B</option>
-              </select>
-            </label>
-            <label>Model *<input id="mcModel" list="modelList" value="${selLot ? esc(selLot.model) : ""}" readonly></label>
-            <label>Remaining Qty<input id="mcRemLive" readonly value="B ${st.remBody} / D ${st.remDoor}"></label>
-            <label>Body Produced *<input type="number" inputmode="numeric" id="mcBody" min="0" max="${st.remBody}" value="0" ${hasLotStock?"":"disabled"}></label>
-            <label>Door Produced *<input type="number" inputmode="numeric" id="mcDoor" min="0" max="${st.remDoor}" value="0" ${hasLotStock?"":"disabled"}></label>
-            ${state.features.enableCustomShopNotes ? `<label class="span2">Remark<input id="mcNote" placeholder="Optional"></label>` : ""}
-            ${renderCustomFieldInputs("mc")}
+
+            <div class="span2 form-grid step-box ${selLot ? "" : "step-hidden"}" id="mcStep2">
+              <label><span class="step-badge">2</span>Date *<input type="date" id="mcDate" value="${esc(state.workDate)}"></label>
+              <label>Shift *
+                <select id="mcShift">
+                  <option value="">-- Select Shift --</option>
+                  <option value="A">Shift A</option>
+                  <option value="B">Shift B</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="span2 form-grid step-box step-hidden" id="mcStep3">
+              <label><span class="step-badge">3</span>Body Produced *<input type="number" inputmode="numeric" id="mcBody" min="0" max="${st.remBody}" value="0" ${hasLotStock?"":"disabled"}></label>
+              <label>Door Produced *<input type="number" inputmode="numeric" id="mcDoor" min="0" max="${st.remDoor}" value="0" ${hasLotStock?"":"disabled"}></label>
+              ${state.features.enableCustomShopNotes ? `<label class="span2">Remark<input id="mcNote" placeholder="Optional"></label>` : ""}
+              ${renderCustomFieldInputs("mc")}
+            </div>
           </div>
-          <button class="teal btn-block" style="margin-top:12px" id="btnSaveMc" ${hasLotStock?"":"disabled"}>${hasLotStock ? "Submit Report" : "Lot Completed (0 Remaining)"}</button>
+          <button class="teal btn-block step-box step-hidden" style="margin-top:12px" id="btnSaveMc" ${hasLotStock?"":"disabled"}>Submit &amp; Continue</button>
         `}
       </div>
     ` : ""}
@@ -2380,13 +2406,19 @@ function renderMachineShopTab(el){
     ${(state.showExtraForm && state.features.enableExtraProductionSection) ? renderExtraCardHtml("mc", "Machine Shop") : ""}
 
     <div class="card">
-      <div class="card-hd"><h2>Entries (${subs.length})</h2></div>
-      ${renderSubmissionsListHtml(subs, true, false)}
+      <div class="card-hd" style="margin-bottom:${state.showEntries ? "10px" : "0"}">
+        <h2>Entries (${subs.length})</h2>
+        <button class="sm" id="btnToggleEntries">${state.showEntries ? "Hide" : "Show"}</button>
+      </div>
+      ${state.showEntries ? renderSubmissionsListHtml(subs, true, false) : ""}
     </div>
 
-    ${extras.length ? renderExtraListHtml(extras) : ""}
+    ${(state.showEntries && extras.length) ? renderExtraListHtml(extras) : ""}
   `;
 
+  if(document.getElementById("btnToggleEntries")){
+    document.getElementById("btnToggleEntries").onclick = () => { state.showEntries = !state.showEntries; render(); };
+  }
   if(document.getElementById("goRegLot")){
     document.getElementById("goRegLot").onclick = () => { state.tab = "lots"; render(); };
   }
@@ -2395,25 +2427,29 @@ function renderMachineShopTab(el){
   }
   if(document.getElementById("mcLotSel")){
     document.getElementById("mcLotSel").onchange = e => { state.selectedMcLotId = e.target.value; render(); };
-    const upd = () => {
-      if(!selLot) return;
-      const b = whole(document.getElementById("mcBody").value);
-      const d = whole(document.getElementById("mcDoor").value);
-      const rb = st.remBody - b, rd = st.remDoor - d;
-      const box = document.getElementById("mcRemLive");
-      box.value = `B ${rb} / D ${rd}`;
-      box.style.color = (rb < 0 || rd < 0) ? "var(--bad)" : "";
-    };
-    document.getElementById("mcBody").oninput = upd;
-    document.getElementById("mcDoor").oninput = upd;
+    const shEl = document.getElementById("mcShift");
+    const s3El = document.getElementById("mcStep3");
+    const bEl  = document.getElementById("mcBody");
+    const dEl  = document.getElementById("mcDoor");
+    const btn  = document.getElementById("btnSaveMc");
 
-    document.getElementById("btnSaveMc").onclick = () => {
+    const syncSteps = () => {
+      const hasShift = shEl && (shEl.value === "A" || shEl.value === "B");
+      if(s3El) s3El.classList.toggle("step-hidden", !hasShift);
+      const qtyOk = hasShift && hasLotStock && (whole(bEl.value) > 0 || whole(dEl.value) > 0);
+      if(btn) btn.classList.toggle("step-hidden", !qtyOk);
+    };
+    if(shEl) shEl.onchange = syncSteps;
+    if(bEl) bEl.oninput = syncSteps;
+    if(dEl) dEl.oninput = syncSteps;
+
+    btn.onclick = () => {
       if(!selLot || !hasLotStock){ notify("err", "No remaining stock in this lot."); render(); return; }
       const date = document.getElementById("mcDate").value;
-      const shift = document.getElementById("mcShift").value;
-      const model = document.getElementById("mcModel").value.trim();
-      const bodyQty = whole(document.getElementById("mcBody").value);
-      const doorQty = whole(document.getElementById("mcDoor").value);
+      const shift = shEl.value;
+      const model = selLot.model;
+      const bodyQty = whole(bEl.value);
+      const doorQty = whole(dEl.value);
       const noteEl = document.getElementById("mcNote");
 
       if(!date || (shift !== "A" && shift !== "B") || !model){
@@ -2426,6 +2462,7 @@ function renderMachineShopTab(el){
         notify("err", `Exceeds remaining lot qty (Max B ${st.remBody} / D ${st.remDoor}).`); render(); return;
       }
       state.workDate = date;
+      state.selectedMcLotId = "";
       state.submissions.unshift({
         id: uid(), shop:"mc", shopName:"Machine Shop", date, shift,
         lotId: selLot.id, lotNo: selLot.lotRangeLabel, group: selLot.group,
@@ -2439,22 +2476,17 @@ function renderMachineShopTab(el){
       logAudit("Submitted", "Machine Shop", selLot.lotRangeLabel, `Shift ${shift} · B:${bodyQty}/D:${doorQty}`);
       pushNotification("report", "Machine Shop Report", `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
       saveState(); render();
-      showSubmitPopup("Report Submitted!", `Machine Shop · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`);
+      showSubmitPopup("Report Submitted!", `Machine Shop · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`, "ok", "fab", "2. Fabrication →");
     };
   }
   wireExtraCard("mc", "Machine Shop");
   wireSubmissionActions(el);
 }
 
-/* TAB 2: FABRICATION SHOP (Mandatory Lot No.; Allowed ONLY If Machine Shop Has Stock on Selected Lot) */
+/* TAB 2: FABRICATION SHOP (Step-by-Step Progressive Form + Clean UI) */
 function renderFabricationTab(el){
   const activeLots = fabricationOpenLots();
-  /* Prefer an open lot that currently has Machine Shop stock waiting */
-  let selLot = activeLots.find(l => l.id === state.selectedFabLotId);
-  if(!selLot){
-    selLot = activeLots.find(l => { const s = fabLotStats(l, null); return s.remBody > 0 || s.remDoor > 0; }) || activeLots[0] || null;
-  }
-  state.selectedFabLotId = selLot ? selLot.id : "";
+  const selLot = activeLots.find(l => l.id === state.selectedFabLotId) || null;
   const fb = fabLotStats(selLot, null);
   const hasPrevStock = selLot && (fb.remBody > 0 || fb.remDoor > 0);
   const openLotIds = new Set(activeLots.map(l => l.id));
@@ -2462,48 +2494,50 @@ function renderFabricationTab(el){
   const extras = state.extraProductions.filter(x => x.shop === "fab" && (!x.lotId || openLotIds.has(x.lotId)));
 
   el.innerHTML = `
-    <div class="kpis">
-      <div class="kpi"><small>MC Stock In</small><b>${selLot ? `B ${fb.openBody} · D ${fb.openDoor}` : "—"}</b></div>
-      <div class="kpi"><small>Fab Done</small><b>B ${fb.madeBody} · D ${fb.madeDoor}</b></div>
-      <div class="kpi"><small>Avail to Fab</small><b style="color:${hasPrevStock?"var(--teal-dark)":"var(--bad)"}">B ${fb.remBody} · D ${fb.remDoor}</b></div>
-    </div>
-
     ${canSubmitShopReport() ? `
       <div class="card" id="fabCard">
         <div class="card-hd">
-          <h2>Fabrication Entry</h2>
-          ${state.features.enableExtraProductionSection ? `<button class="ghost sm" id="btnToggleExtra">${state.showExtraForm ? "Hide Extra" : "+ Extra Production"}</button>` : ""}
+          <h2>2. Fabrication</h2>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            ${selLot ? `<span class="compact-stat">Avail B ${fb.remBody} · D ${fb.remDoor}</span>` : ""}
+            ${state.features.enableExtraProductionSection ? `<button class="ghost sm" id="btnToggleExtra">${state.showExtraForm ? "Hide Extra" : "+ Extra"}</button>` : ""}
+          </div>
         </div>
         ${!activeLots.length ? `
-          <div class="muted">No open lots in Fabrication (achieved lots move to Lot Register Reports). <button class="sm teal" id="goRegLotFab">Lot Register</button></div>
+          <div class="muted">No open lots. <button class="sm teal" id="goRegLotFab">Lot Register</button></div>
         ` : `
           <div class="form-grid">
-            <label class="span2">Lot No. *
+            <label class="span2 step-box"><span class="step-badge">1</span>Select Lot No. *
               <select id="fabLotSel">
+                <option value="">-- Select Lot --</option>
                 ${activeLots.map(l => {
                   const s = fabLotStats(l, null);
                   return `<option value="${esc(l.id)}"${selLot && l.id===selLot.id?" selected":""}>${esc(l.lotRangeLabel)} · ${esc(l.model)} (MC Stock B:${s.remBody}/D:${s.remDoor})</option>`;
                 }).join("")}
               </select>
             </label>
-            <label>Date *<input type="date" id="fabDate" value="${esc(state.workDate)}"></label>
-            <label>Shift *
-              <select id="fabShift" ${hasPrevStock?"":"disabled"}>
-                <option value="">Select Shift</option>
-                <option value="A">Shift A</option>
-                <option value="B">Shift B</option>
-              </select>
-            </label>
-            <label>Model *<input id="fabModel" value="${selLot ? esc(selLot.model) : ""}" readonly></label>
-            <label>Stock Left After Entry<input id="fabRemLive" readonly value="B ${fb.remBody} / D ${fb.remDoor}"></label>
-            <label>Body Fabricated *<input type="number" inputmode="numeric" id="fabBody" min="0" max="${fb.remBody}" value="0" ${hasPrevStock?"":"disabled"}></label>
-            <label>Door Fabricated *<input type="number" inputmode="numeric" id="fabDoor" min="0" max="${fb.remDoor}" value="0" ${hasPrevStock?"":"disabled"}></label>
-            ${state.features.enableCustomShopNotes ? `<label class="span2">Remark<input id="fabNote" placeholder="Optional" ${hasPrevStock?"":"disabled"}></label>` : ""}
-            ${renderCustomFieldInputs("fab")}
+
+            ${(selLot && !hasPrevStock) ? `<div class="span2 muted" style="color:var(--bad);font-weight:600">Waiting for Machine Shop stock on this lot.</div>` : ""}
+
+            <div class="span2 form-grid step-box ${hasPrevStock ? "" : "step-hidden"}" id="fabStep2">
+              <label><span class="step-badge">2</span>Date *<input type="date" id="fabDate" value="${esc(state.workDate)}"></label>
+              <label>Shift *
+                <select id="fabShift">
+                  <option value="">-- Select Shift --</option>
+                  <option value="A">Shift A</option>
+                  <option value="B">Shift B</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="span2 form-grid step-box step-hidden" id="fabStep3">
+              <label><span class="step-badge">3</span>Body Fabricated *<input type="number" inputmode="numeric" id="fabBody" min="0" max="${fb.remBody}" value="0"></label>
+              <label>Door Fabricated *<input type="number" inputmode="numeric" id="fabDoor" min="0" max="${fb.remDoor}" value="0"></label>
+              ${state.features.enableCustomShopNotes ? `<label class="span2">Remark<input id="fabNote" placeholder="Optional"></label>` : ""}
+              ${renderCustomFieldInputs("fab")}
+            </div>
           </div>
-          <button class="teal btn-block" style="margin-top:12px" id="btnSaveFab" ${hasPrevStock?"":"disabled"}>
-            ${hasPrevStock ? "Submit Report" : "Waiting for Machine Shop Stock"}
-          </button>
+          <button class="teal btn-block step-box step-hidden" style="margin-top:12px" id="btnSaveFab">Submit &amp; Continue</button>
         `}
       </div>
     ` : ""}
@@ -2511,13 +2545,19 @@ function renderFabricationTab(el){
     ${(state.showExtraForm && state.features.enableExtraProductionSection) ? renderExtraCardHtml("fab", "Fabrication") : ""}
 
     <div class="card">
-      <div class="card-hd"><h2>Entries (${subs.length})</h2></div>
-      ${renderSubmissionsListHtml(subs, true, false)}
+      <div class="card-hd" style="margin-bottom:${state.showEntries ? "10px" : "0"}">
+        <h2>Entries (${subs.length})</h2>
+        <button class="sm" id="btnToggleEntries">${state.showEntries ? "Hide" : "Show"}</button>
+      </div>
+      ${state.showEntries ? renderSubmissionsListHtml(subs, true, false) : ""}
     </div>
 
-    ${extras.length ? renderExtraListHtml(extras) : ""}
+    ${(state.showEntries && extras.length) ? renderExtraListHtml(extras) : ""}
   `;
 
+  if(document.getElementById("btnToggleEntries")){
+    document.getElementById("btnToggleEntries").onclick = () => { state.showEntries = !state.showEntries; render(); };
+  }
   if(document.getElementById("goRegLotFab")){
     document.getElementById("goRegLotFab").onclick = () => { state.tab = "lots"; render(); };
   }
@@ -2526,27 +2566,31 @@ function renderFabricationTab(el){
   }
   if(document.getElementById("fabLotSel")){
     document.getElementById("fabLotSel").onchange = e => { state.selectedFabLotId = e.target.value; render(); };
-    const upd = () => {
-      if(!selLot) return;
-      const b = whole(document.getElementById("fabBody").value);
-      const d = whole(document.getElementById("fabDoor").value);
-      const rb = fb.remBody - b, rd = fb.remDoor - d;
-      const box = document.getElementById("fabRemLive");
-      box.value = `B ${rb} / D ${rd}`;
-      box.style.color = (rb < 0 || rd < 0) ? "var(--bad)" : "";
-    };
-    document.getElementById("fabBody").oninput = upd;
-    document.getElementById("fabDoor").oninput = upd;
+    const shEl = document.getElementById("fabShift");
+    const s3El = document.getElementById("fabStep3");
+    const bEl  = document.getElementById("fabBody");
+    const dEl  = document.getElementById("fabDoor");
+    const btn  = document.getElementById("btnSaveFab");
 
-    document.getElementById("btnSaveFab").onclick = () => {
+    const syncSteps = () => {
+      const hasShift = hasPrevStock && shEl && (shEl.value === "A" || shEl.value === "B");
+      if(s3El) s3El.classList.toggle("step-hidden", !hasShift);
+      const qtyOk = hasShift && (whole(bEl.value) > 0 || whole(dEl.value) > 0);
+      if(btn) btn.classList.toggle("step-hidden", !qtyOk);
+    };
+    if(shEl) shEl.onchange = syncSteps;
+    if(bEl) bEl.oninput = syncSteps;
+    if(dEl) dEl.oninput = syncSteps;
+
+    btn.onclick = () => {
       if(!selLot || !hasPrevStock){
         notify("err", "Machine Shop has no available stock for this lot."); render(); return;
       }
       const date = document.getElementById("fabDate").value;
-      const shift = document.getElementById("fabShift").value;
-      const model = document.getElementById("fabModel").value.trim();
-      const bodyQty = whole(document.getElementById("fabBody").value);
-      const doorQty = whole(document.getElementById("fabDoor").value);
+      const shift = shEl.value;
+      const model = selLot.model;
+      const bodyQty = whole(bEl.value);
+      const doorQty = whole(dEl.value);
       const noteEl = document.getElementById("fabNote");
 
       if(!date || (shift !== "A" && shift !== "B") || !model){
@@ -2560,6 +2604,7 @@ function renderFabricationTab(el){
         render(); return;
       }
       state.workDate = date;
+      state.selectedFabLotId = "";
       state.submissions.unshift({
         id: uid(), shop:"fab", shopName:"Fabrication", date, shift,
         lotId: selLot.id, lotNo: selLot.lotRangeLabel, group: selLot.group,
@@ -2573,117 +2618,129 @@ function renderFabricationTab(el){
       logAudit("Submitted", "Fabrication", selLot.lotRangeLabel, `Shift ${shift} · B:${bodyQty}/D:${doorQty}`);
       pushNotification("report", "Fabrication Report", `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
       saveState(); render();
-      showSubmitPopup("Report Submitted!", `Fabrication · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`);
+      showSubmitPopup("Report Submitted!", `Fabrication · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`, "ok", "nc", "3. Powder Coating →");
     };
   }
   wireExtraCard("fab", "Fabrication");
   wireSubmissionActions(el);
 }
 
-/* TABS 3 & 4: POWDER COATING & FITTING SHOP (Allowed ONLY If Previous Shop Has Stock) */
+/* TABS 3 & 4: POWDER COATING & FITTING SHOP (Step-by-Step Progressive Form + Clean UI) */
 function renderDownstreamShopTab(el, shopKey){
   const meta = SHOPS.find(s => s.key === shopKey);
   const readyModels = modelsWithUpstreamStock(shopKey);
-  const allModels = allKnownModels();
-  const defModel = readyModels[0] || allModels[0] || "";
   const avAll = downstreamAvailable(shopKey, null, null);
-  const shopHasAnyStock = avAll.remBody > 0 || avAll.remDoor > 0;
   const subs = state.submissions.filter(s => !s.reverted && s.shop === shopKey);
   const extras = state.extraProductions.filter(x => x.shop === shopKey);
+  const nextTabKey = shopKey === "nc" ? "fit" : "reports";
+  const nextTabLbl = shopKey === "nc" ? "4. Fitting Shop →" : "View Reports →";
 
   el.innerHTML = `
-    <div class="kpis">
-      <div class="kpi"><small>From ${esc(meta.prevName)}</small><b>B ${avAll.openBody} · D ${avAll.openDoor}</b></div>
-      <div class="kpi"><small>${esc(meta.verb)}</small><b>B ${avAll.madeBody} · D ${avAll.madeDoor}</b></div>
-      <div class="kpi"><small>Available Stock</small><b style="color:${shopHasAnyStock?"var(--teal-dark)":"var(--bad)"}">B ${avAll.remBody} · D ${avAll.remDoor}</b></div>
-    </div>
-
     ${canSubmitShopReport() ? `
       <div class="card" id="dsCard_${shopKey}">
         <div class="card-hd">
-          <h2>${esc(meta.name)} Entry</h2>
-          ${state.features.enableExtraProductionSection ? `<button class="ghost sm" id="btnToggleExtra">${state.showExtraForm ? "Hide Extra" : "+ Extra Production"}</button>` : ""}
+          <h2>${meta.num}. ${esc(meta.name)}</h2>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <span class="compact-stat">Avail B ${avAll.remBody} · D ${avAll.remDoor}</span>
+            ${state.features.enableExtraProductionSection ? `<button class="ghost sm" id="btnToggleExtra">${state.showExtraForm ? "Hide Extra" : "+ Extra"}</button>` : ""}
+          </div>
         </div>
-        <div class="form-grid">
-          <label>Model (With ${esc(meta.prevName)} Stock) *
-            ${readyModels.length ? `
+        ${!readyModels.length ? `
+          <div class="muted" style="color:var(--bad);font-weight:600">Waiting for ${esc(meta.prevName)} stock.</div>
+        ` : `
+          <div class="form-grid">
+            <label class="span2 step-box"><span class="step-badge">1</span>Select Model *
               <select id="dsModel">
+                <option value="">-- Select Model --</option>
                 ${readyModels.map(m => {
                   const av = downstreamAvailable(shopKey, m, null);
-                  return `<option value="${esc(m)}"${m===defModel?" selected":""}>${esc(m)} (Stock B:${av.remBody}/D:${av.remDoor})</option>`;
+                  return `<option value="${esc(m)}">${esc(m)} (Stock B:${av.remBody}/D:${av.remDoor})</option>`;
                 }).join("")}
               </select>
-            ` : `
-              <input id="dsModel" value="" readonly placeholder="No stock in ${esc(meta.prevName)}">
-            `}
-          </label>
-          <label>Stock Left After Entry<input id="dsAvail" readonly value="B 0 / D 0"></label>
-          <label>Date *<input type="date" id="dsDate" value="${esc(state.workDate)}" ${readyModels.length?"":"disabled"}></label>
-          <label>Shift *
-            <select id="dsShift" ${readyModels.length?"":"disabled"}>
-              <option value="">Select Shift</option>
-              <option value="A">Shift A</option>
-              <option value="B">Shift B</option>
-            </select>
-          </label>
-          <label>Body ${esc(meta.verb)} *<input type="number" inputmode="numeric" id="dsBody" min="0" value="0" ${readyModels.length?"":"disabled"}></label>
-          <label>Door ${esc(meta.verb)} *<input type="number" inputmode="numeric" id="dsDoor" min="0" value="0" ${readyModels.length?"":"disabled"}></label>
-          ${shopKey === "nc" && state.features.enablePowderColorShades ? `
-            <label>Body Shade<select id="dsBodyColor" ${readyModels.length?"":"disabled"}>${BODY_COLORS.map(c=>`<option>${esc(c)}</option>`).join("")}</select></label>
-            <label>Door Shade<select id="dsDoorColor" ${readyModels.length?"":"disabled"}>${DOOR_COLORS.map(c=>`<option>${esc(c)}</option>`).join("")}</select></label>
-          ` : (shopKey === "fit" && state.features.enablePowderColorShades ? `
-            <label class="span2">Shade<select id="dsDoorColor" ${readyModels.length?"":"disabled"}>${DOOR_COLORS.map(c=>`<option>${esc(c)}</option>`).join("")}</select></label>
-          ` : "")}
-          ${state.features.enableCustomShopNotes ? `<label class="span2">Remark<input id="dsNote" placeholder="Optional" ${readyModels.length?"":"disabled"}></label>` : ""}
-          ${renderCustomFieldInputs(shopKey)}
-        </div>
-        <button class="teal btn-block" style="margin-top:12px" id="btnSaveDs" ${readyModels.length?"":"disabled"}>
-          ${readyModels.length ? "Submit Report" : `Waiting for ${esc(meta.prevName)} Stock`}
-        </button>
+            </label>
+
+            <div class="span2 form-grid step-box step-hidden" id="dsStep2">
+              <label><span class="step-badge">2</span>Date *<input type="date" id="dsDate" value="${esc(state.workDate)}"></label>
+              <label>Shift *
+                <select id="dsShift">
+                  <option value="">-- Select Shift --</option>
+                  <option value="A">Shift A</option>
+                  <option value="B">Shift B</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="span2 form-grid step-box step-hidden" id="dsStep3">
+              <label><span class="step-badge">3</span>Body ${esc(meta.verb)} *<input type="number" inputmode="numeric" id="dsBody" min="0" value="0"></label>
+              <label>Door ${esc(meta.verb)} *<input type="number" inputmode="numeric" id="dsDoor" min="0" value="0"></label>
+              ${shopKey === "nc" && state.features.enablePowderColorShades ? `
+                <label>Body Shade<select id="dsBodyColor">${BODY_COLORS.map(c=>`<option>${esc(c)}</option>`).join("")}</select></label>
+                <label>Door Shade<select id="dsDoorColor">${DOOR_COLORS.map(c=>`<option>${esc(c)}</option>`).join("")}</select></label>
+              ` : (shopKey === "fit" && state.features.enablePowderColorShades ? `
+                <label class="span2">Shade<select id="dsDoorColor">${DOOR_COLORS.map(c=>`<option>${esc(c)}</option>`).join("")}</select></label>
+              ` : "")}
+              ${state.features.enableCustomShopNotes ? `<label class="span2">Remark<input id="dsNote" placeholder="Optional"></label>` : ""}
+              ${renderCustomFieldInputs(shopKey)}
+            </div>
+          </div>
+          <button class="teal btn-block step-box step-hidden" style="margin-top:12px" id="btnSaveDs">Submit &amp; Continue</button>
+        `}
       </div>
     ` : ""}
 
     ${(state.showExtraForm && state.features.enableExtraProductionSection) ? renderExtraCardHtml(shopKey, meta.name) : ""}
 
     <div class="card">
-      <div class="card-hd"><h2>Entries (${subs.length})</h2></div>
-      ${renderSubmissionsListHtml(subs, false, false)}
+      <div class="card-hd" style="margin-bottom:${state.showEntries ? "10px" : "0"}">
+        <h2>Entries (${subs.length})</h2>
+        <button class="sm" id="btnToggleEntries">${state.showEntries ? "Hide" : "Show"}</button>
+      </div>
+      ${state.showEntries ? renderSubmissionsListHtml(subs, false, false) : ""}
     </div>
 
-    ${extras.length ? renderExtraListHtml(extras) : ""}
+    ${(state.showEntries && extras.length) ? renderExtraListHtml(extras) : ""}
   `;
 
+  if(document.getElementById("btnToggleEntries")){
+    document.getElementById("btnToggleEntries").onclick = () => { state.showEntries = !state.showEntries; render(); };
+  }
   if(document.getElementById("btnToggleExtra")){
     document.getElementById("btnToggleExtra").onclick = () => { state.showExtraForm = !state.showExtraForm; render(); };
   }
   if(document.getElementById("btnSaveDs") && readyModels.length){
-    const upd = () => {
-      const m = document.getElementById("dsModel").value.trim();
-      const av = downstreamAvailable(shopKey, m, null);
-      const b = whole(document.getElementById("dsBody").value);
-      const d = whole(document.getElementById("dsDoor").value);
-      const rb = av.remBody - b, rd = av.remDoor - d;
-      const box = document.getElementById("dsAvail");
-      box.value = `B ${rb} / D ${rd}`;
-      box.style.color = (rb < 0 || rd < 0) ? "var(--bad)" : "";
-    };
-    document.getElementById("dsModel").onchange = upd;
-    document.getElementById("dsBody").oninput = upd;
-    document.getElementById("dsDoor").oninput = upd;
-    upd();
+    const mEl  = document.getElementById("dsModel");
+    const s2El = document.getElementById("dsStep2");
+    const shEl = document.getElementById("dsShift");
+    const s3El = document.getElementById("dsStep3");
+    const bEl  = document.getElementById("dsBody");
+    const dEl  = document.getElementById("dsDoor");
+    const btn  = document.getElementById("btnSaveDs");
 
-    document.getElementById("btnSaveDs").onclick = () => {
+    const syncSteps = () => {
+      const hasModel = !!mEl.value.trim();
+      s2El.classList.toggle("step-hidden", !hasModel);
+      const hasShift = hasModel && (shEl.value === "A" || shEl.value === "B");
+      s3El.classList.toggle("step-hidden", !hasShift);
+      const qtyOk = hasShift && (whole(bEl.value) > 0 || whole(dEl.value) > 0);
+      btn.classList.toggle("step-hidden", !qtyOk);
+    };
+    mEl.onchange = syncSteps;
+    shEl.onchange = syncSteps;
+    bEl.oninput = syncSteps;
+    dEl.oninput = syncSteps;
+
+    btn.onclick = () => {
       const date = document.getElementById("dsDate").value;
-      const shift = document.getElementById("dsShift").value;
-      const model = document.getElementById("dsModel").value.trim();
-      const bodyQty = whole(document.getElementById("dsBody").value);
-      const doorQty = whole(document.getElementById("dsDoor").value);
+      const shift = shEl.value;
+      const model = mEl.value.trim();
+      const bodyQty = whole(bEl.value);
+      const doorQty = whole(dEl.value);
       const bcEl = document.getElementById("dsBodyColor");
       const dcEl = document.getElementById("dsDoorColor");
       const noteEl = document.getElementById("dsNote");
 
       if(!date || (shift !== "A" && shift !== "B") || !model){
-        notify("err", "Select Date, Shift (A/B), and Model."); render(); return;
+        notify("err", "Select Model, Date, and Shift (A/B)."); render(); return;
       }
       const av = downstreamAvailable(shopKey, model, null);
       if(av.remBody <= 0 && av.remDoor <= 0){
@@ -2711,7 +2768,7 @@ function renderDownstreamShopTab(el, shopKey){
       logAudit("Submitted", meta.name, normModel(model), `Shift ${shift} · B:${bodyQty}/D:${doorQty}`);
       pushNotification("report", `${meta.name} Report`, `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
       saveState(); render();
-      showSubmitPopup("Report Submitted!", `${meta.name} · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`);
+      showSubmitPopup("Report Submitted!", `${meta.name} · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`, "ok", nextTabKey, nextTabLbl);
     };
   }
   wireExtraCard(shopKey, meta.name);
