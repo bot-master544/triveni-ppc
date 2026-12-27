@@ -13,17 +13,18 @@ BACKUP_DIR = os.path.join(BASE_DIR, "backups")
 ALLOWED_PATHS = {"ppc/state", "ppc_v8/state", "ppc_v7/state", "ppc_v6/state", "allshops/state"}
 MAX_BACKUPS = 14
 
+_last_backup_date = None
+
 
 def get_conn():
-    conn = sqlite3.connect(DB_PATH, timeout=15)
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA synchronous=NORMAL;")
-    return conn
+    return sqlite3.connect(DB_PATH, timeout=15)
 
 
 def init_db():
     os.makedirs(BACKUP_DIR, exist_ok=True)
     with get_conn() as conn:
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA synchronous=NORMAL;")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS docs (
                 path TEXT PRIMARY KEY,
@@ -36,14 +37,19 @@ def init_db():
 
 
 def create_daily_backup():
+    global _last_backup_date
+    today = datetime.now().strftime("%Y-%m-%d")
+    if _last_backup_date == today:
+        return
     if not os.path.exists(DB_PATH):
         return
-    today = datetime.now().strftime("%Y-%m-%d")
     backup_file = os.path.join(BACKUP_DIR, f"triveni_ppc_{today}.db")
     if os.path.exists(backup_file):
+        _last_backup_date = today
         return
     try:
         shutil.copy2(DB_PATH, backup_file)
+        _last_backup_date = today
         files = sorted(
             [f for f in os.listdir(BACKUP_DIR) if f.startswith("triveni_ppc_") and f.endswith(".db")]
         )
@@ -63,15 +69,22 @@ def get_doc(path="ppc/state"):
     return None, 0, None
 
 
+def get_version(path="ppc/state"):
+    with get_conn() as conn:
+        row = conn.execute("SELECT version FROM docs WHERE path = ?", (path,)).fetchone()
+        return row[0] if row else 0
+
+
 def save_doc(path, payload):
     now_str = datetime.now().isoformat(timespec="seconds")
+    raw_json = json.dumps(payload, separators=(",", ":"))
     with get_conn() as conn:
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT version FROM docs WHERE path = ?", (path,)).fetchone()
         new_ver = (row[0] + 1) if row else 1
         conn.execute(
             "INSERT OR REPLACE INTO docs (path, data, version, updated_at) VALUES (?, ?, ?, ?)",
-            (path, json.dumps(payload), new_ver, now_str),
+            (path, raw_json, new_ver, now_str),
         )
         conn.commit()
     create_daily_backup()
@@ -105,11 +118,12 @@ def api_health():
 @app.route("/api/data", methods=["GET"])
 def api_data():
     client_v = request.args.get("v", -1, type=int)
-    data, current_v, _ = get_doc("ppc/state")
-    if data is None:
+    current_v = get_version("ppc/state")
+    if current_v == 0:
         return jsonify({"v": 0, "docs": {}})
     if client_v == current_v:
         return jsonify({"v": current_v})
+    data, current_v, _ = get_doc("ppc/state")
     return jsonify({"v": current_v, "docs": {"ppc/state": data}})
 
 
