@@ -568,6 +568,48 @@ const DEFAULT_FEATURES = {
   enableCustomShopNotes: true
 };
 
+const ROLE_PERMS = [
+  ["submitReports", "Submit Daily Shop Reports"],
+  ["registerLots",  "Register New Lots (Lot Register)"],
+  ["verifyReports", "Verify Pending Reports"],
+  ["assignTargets", "Assign Production Targets"],
+  ["manageMembers", "Manage Members & Approvals"],
+  ["modifyDelete",  "Modify & Delete Records"],
+  ["viewReports",   "View & Export Reports (PDF/CSV)"]
+];
+
+const DEFAULT_ROLES = [
+  {key:"admin",      name:"Admin",          level:1, system:true, perms:{submitReports:true,  registerLots:true,  verifyReports:true,  assignTargets:true,  manageMembers:true,  modifyDelete:true,  viewReports:true}},
+  {key:"manager",    name:"Manager",        level:2, system:true, perms:{submitReports:false, registerLots:true,  verifyReports:true,  assignTargets:true,  manageMembers:true,  modifyDelete:false, viewReports:true}},
+  {key:"incharge",   name:"Plant Incharge", level:3, system:true, perms:{submitReports:true,  registerLots:true,  verifyReports:false, assignTargets:false, manageMembers:false, modifyDelete:false, viewReports:true}},
+  {key:"supervisor", name:"Supervisor",     level:4, system:true, perms:{submitReports:false, registerLots:false, verifyReports:false, assignTargets:false, manageMembers:false, modifyDelete:false, viewReports:true}}
+];
+
+function ensureRoles(roles){
+  const list = Array.isArray(roles) ? roles.filter(r => r && r.key) : [];
+  DEFAULT_ROLES.forEach(dr => {
+    const found = list.find(r => r.key === dr.key);
+    if(!found){
+      list.push(JSON.parse(JSON.stringify(dr)));
+    }else{
+      found.system = true;
+      if(!found.name) found.name = dr.name;
+      if(typeof found.level !== "number") found.level = dr.level;
+      found.perms = Object.assign({}, dr.perms, found.perms || {});
+      if(dr.key === "admin"){
+        ROLE_PERMS.forEach(([pk]) => { found.perms[pk] = true; });
+        found.level = 1;
+      }
+    }
+  });
+  list.forEach(r => {
+    r.level = Math.max(1, Math.min(20, Math.round(Number(r.level) || 5)));
+    r.perms = Object.assign({submitReports:false, registerLots:false, verifyReports:false, assignTargets:false, manageMembers:false, modifyDelete:false, viewReports:true}, r.perms || {});
+  });
+  list.sort((a, b) => (a.level - b.level) || a.name.localeCompare(b.name));
+  return list;
+}
+
 const LS_KEY = "triveni.ppc.data"; // Permanent storage key across all future updates
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
@@ -669,6 +711,7 @@ let state = {
   serverVer: -1,
 
   users: JSON.parse(JSON.stringify(DEFAULT_USERS)),
+  roles: JSON.parse(JSON.stringify(DEFAULT_ROLES)),
   features: Object.assign({}, DEFAULT_FEATURES),
   customFields: [],
   targets: [],
@@ -843,22 +886,34 @@ function playAlmirahOpenAnimation(userName){
   bg.onclick = openDoorAndEnter;
 }
 
-/* Strict Role Permissions:
-   - Modify & Delete ANY data: Admin ONLY
-   - Verify reports, add members, assign targets: Manager & Admin
-   - Submit shop reports (when previous shop has stock) & register lots: Plant Incharge & Admin
-   - View process flow & production: Supervisor (Read-Only) */
+/* Dynamic Role & Hierarchy Permissions (Controlled by Admin in Settings) */
 const isAdmin = () => !!(state.user && state.user.role === "admin");
 const isMgr   = () => !!(state.user && state.user.role === "manager");
 const isInch  = () => !!(state.user && state.user.role === "incharge");
 const isSup   = () => !!(state.user && state.user.role === "supervisor");
 
-const canModifyOrDelete   = () => isAdmin();
-const canSubmitShopReport = () => isInch() || isAdmin();
-const canRegisterLots     = () => isInch() || isMgr() || isAdmin();
-const canVerifyReports    = () => isMgr() || isAdmin();
-const canManageMembers    = () => isMgr() || isAdmin();
-const canAssignTargets    = () => isMgr() || isAdmin();
+function getRoleObj(roleKey){
+  const list = state.roles || DEFAULT_ROLES;
+  return list.find(r => r.key === roleKey) || DEFAULT_ROLES.find(r => r.key === roleKey) || null;
+}
+function roleLabel(roleKey){
+  const r = getRoleObj(roleKey);
+  return r ? r.name : String(roleKey || "User");
+}
+function hasPerm(permKey){
+  if(!state.user) return false;
+  if(isAdmin()) return true;
+  const r = getRoleObj(state.user.role);
+  return !!(r && r.perms && r.perms[permKey]);
+}
+
+const canModifyOrDelete   = () => hasPerm("modifyDelete");
+const canSubmitShopReport = () => hasPerm("submitReports");
+const canRegisterLots     = () => hasPerm("registerLots");
+const canVerifyReports    = () => hasPerm("verifyReports");
+const canManageMembers    = () => hasPerm("manageMembers");
+const canAssignTargets    = () => hasPerm("assignTargets");
+const canViewReports      = () => hasPerm("viewReports");
 
 function logAudit(action, shop, ref, detail){
   state.audit.unshift({
@@ -1125,6 +1180,7 @@ function openNotificationsModal(){
 function applyPayload(p){
   if(!p || typeof p !== "object") return;
   if(Array.isArray(p.users) && p.users.length) state.users = p.users;
+  state.roles = ensureRoles(p.roles);
   if(p.features && typeof p.features === "object") state.features = Object.assign({}, DEFAULT_FEATURES, p.features);
   if(Array.isArray(p.customFields)) state.customFields = p.customFields;
   if(Array.isArray(p.targets)) state.targets = p.targets;
@@ -1143,6 +1199,7 @@ function applyPayload(p){
 function buildPayload(){
   return {
     users: state.users,
+    roles: state.roles,
     features: state.features,
     customFields: state.customFields,
     targets: state.targets,
@@ -1884,8 +1941,7 @@ function render(){
                 </label>
                 <label>Role
                   <select id="regRole">
-                    <option value="supervisor">Supervisor</option>
-                    <option value="incharge">Plant Incharge</option>
+                    ${(state.roles || DEFAULT_ROLES).filter(r => r.key !== "admin").map(r => `<option value="${esc(r.key)}"${r.key==="supervisor"?" selected":""}>${esc(r.name)}</option>`).join("")}
                   </select>
                 </label>
               </div>
@@ -2190,7 +2246,7 @@ function render(){
     ["stock",   "5. Shop Stock",       ""],
     ["targets", "6. Targets",          String(state.targets.length)],
     ...(canManageMembers() ? [["members", "7. Members", String(state.users.length)]] : []),
-    ["reports", "Reports",             pendingCount ? String(pendingCount) : ""],
+    ...(canViewReports() ? [["reports", "Reports", pendingCount ? String(pendingCount) : ""]] : []),
     ...(isAdmin() ? [["admin", "Admin Control", "⚙"]] : [])
   ];
   if(!navItems.some(x => x[0] === state.tab)) state.tab = "home";
@@ -3779,9 +3835,8 @@ function renderMembersTab(el){
     el.innerHTML = `<div class="card"><div class="muted">Access restricted to Manager and Admin only.</div></div>`;
     return;
   }
-  const roles = isAdmin()
-    ? [["admin","Admin"],["manager","Manager"],["incharge","Plant Incharge"],["supervisor","Supervisor"]]
-    : [["incharge","Plant Incharge"],["supervisor","Supervisor"],["manager","Manager"]];
+  const allRolesSorted = ensureRoles(state.roles);
+  const roles = (isAdmin() ? allRolesSorted : allRolesSorted.filter(r => r.key !== "admin")).map(r => [r.key, `${r.name} (L${r.level})`]);
 
   const pendingUsers = state.users.filter(u => u.pending);
   /* Hide Admin account row from non-admin users so Admin info stays private */
@@ -3985,10 +4040,7 @@ function renderMembersTab(el){
           <label>Password<input id="umPin" value="${esc(u.pin)}"></label>
           <label>Role
             <select id="umRole" ${selfAdmin?"disabled":""}>
-              <option value="admin"${u.role==="admin"?" selected":""}>Admin</option>
-              <option value="manager"${u.role==="manager"?" selected":""}>Manager</option>
-              <option value="incharge"${u.role==="incharge"?" selected":""}>Plant Incharge</option>
-              <option value="supervisor"${u.role==="supervisor"?" selected":""}>Supervisor</option>
+              ${ensureRoles(state.roles).map(r => `<option value="${esc(r.key)}"${u.role===r.key?" selected":""}>${esc(r.name)} (L${r.level})</option>`).join("")}
             </select>
           </label>
           <label>Status
@@ -4359,6 +4411,7 @@ function openPeriodPrint(mode){
 /* ADMIN CONTROL TAB */
 function renderAdminTab(el){
   if(!isAdmin()) return;
+  const rolesList = ensureRoles(state.roles);
   const switches = [
     ["strictOverProductionBlock",    "Block Over-Production (All Shops)"],
     ["enableExtraProductionSection", "Enable Extra Production Button"],
@@ -4370,6 +4423,62 @@ function renderAdminTab(el){
   ];
 
   el.innerHTML = `
+    <div class="card">
+      <div class="card-hd">
+        <h2>Roles &amp; Hierarchy Permissions</h2>
+        <span class="pill teal">${rolesList.length} Posts</span>
+      </div>
+      <div class="item-list">
+        ${rolesList.map(r => {
+          const isAdmRole = r.key === "admin";
+          const countUsers = state.users.filter(u => u.role === r.key).length;
+          return `
+            <div style="border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#fafcfe">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                <div class="item-title">
+                  <span class="pill teal">Level ${r.level}</span>
+                  <span>${esc(r.name)}</span>
+                  <span class="muted">(${countUsers} member${countUsers===1?"":"s"})</span>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center">
+                  ${isAdmRole ? `<span class="pill ok">Full Control</span>` : `
+                    <button class="teal sm" data-saverole="${esc(r.key)}">Save</button>
+                    ${!r.system ? `<button class="bad sm" data-delrole="${esc(r.key)}">Delete</button>` : ""}
+                  `}
+                </div>
+              </div>
+              ${isAdmRole ? `<div class="muted">Admin always has all permissions enabled.</div>` : `
+                <div class="form-grid" style="gap:6px">
+                  ${ROLE_PERMS.map(([pk, plbl]) => `
+                    <label style="display:flex;align-items:center;gap:8px;margin:0;padding:6px 8px;background:#fff;border:1px solid var(--line);border-radius:8px;cursor:pointer;color:var(--text);font-size:12.5px">
+                      <input type="checkbox" data-rp-role="${esc(r.key)}" data-rp-key="${pk}" ${r.perms && r.perms[pk] ? "checked" : ""} style="width:18px;height:18px;margin:0;accent-color:var(--teal);flex:0 0 auto">
+                      <span>${esc(plbl)}</span>
+                    </label>
+                  `).join("")}
+                </div>
+              `}
+            </div>`;
+        }).join("")}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><h2>+ Create New Role / Post</h2></div>
+      <div class="form-grid">
+        <label>Role / Post Name *<input id="nrName" placeholder="e.g. Shift Lead, QC Inspector"></label>
+        <label>Hierarchy Level (2–10) *<input type="number" inputmode="numeric" id="nrLevel" min="2" max="10" value="5"></label>
+      </div>
+      <div class="form-grid" style="gap:6px;margin-top:10px">
+        ${ROLE_PERMS.map(([pk, plbl]) => `
+          <label style="display:flex;align-items:center;gap:8px;margin:0;padding:7px 9px;background:#fafcfe;border:1px solid var(--line);border-radius:8px;cursor:pointer;color:var(--text);font-size:12.5px">
+            <input type="checkbox" data-nr-perm="${pk}" ${pk==="viewReports"?"checked":""} style="width:18px;height:18px;margin:0;accent-color:var(--teal);flex:0 0 auto">
+            <span>${esc(plbl)}</span>
+          </label>
+        `).join("")}
+      </div>
+      <button class="primary btn-block" style="margin-top:10px" id="btnCreateRole">+ Create Role</button>
+    </div>
+
     <div class="card">
       <div class="card-hd"><h2>Admin — System Features</h2></div>
       ${switches.map(([k, lbl]) => `
@@ -4399,6 +4508,53 @@ function renderAdminTab(el){
       </div>
       <button class="bad btn-block" style="margin-top:10px" id="btnWipe">Delete All Production Records</button>
     </div>`;
+
+  el.querySelectorAll("[data-saverole]").forEach(btn => btn.onclick = () => {
+    const rKey = btn.dataset.saverole;
+    const roleObj = state.roles.find(r => r.key === rKey);
+    if(!roleObj || roleObj.key === "admin") return;
+    const newPerms = {};
+    el.querySelectorAll(`[data-rp-role="${rKey}"]`).forEach(cb => {
+      newPerms[cb.dataset.rpKey] = cb.checked;
+    });
+    roleObj.perms = newPerms;
+    logAudit("Role Permissions Updated", "Admin Control", roleObj.name, Object.keys(newPerms).filter(k => newPerms[k]).join(", ") || "View Only");
+    saveState(); render();
+    showSubmitPopup("Permissions Saved!", `${roleObj.name} (Level ${roleObj.level})`, "Updated live");
+  });
+
+  el.querySelectorAll("[data-delrole]").forEach(btn => btn.onclick = () => {
+    const rKey = btn.dataset.delrole;
+    const roleObj = state.roles.find(r => r.key === rKey);
+    if(!roleObj || roleObj.system) return;
+    const inUse = state.users.filter(u => u.role === rKey).length;
+    if(inUse > 0){
+      notify("err", `Cannot delete "${roleObj.name}" — ${inUse} member(s) currently have this role.`);
+      render(); return;
+    }
+    if(!confirm(`Delete custom role "${roleObj.name}"?`)) return;
+    state.roles = state.roles.filter(r => r.key !== rKey);
+    logAudit("Role Deleted", "Admin Control", roleObj.name, "Custom role removed");
+    saveState(); render();
+    showSubmitPopup("Role Deleted!", roleObj.name, "Removed from hierarchy", "warn");
+  });
+
+  document.getElementById("btnCreateRole").onclick = () => {
+    const name = document.getElementById("nrName").value.trim();
+    const level = Math.max(2, Math.min(10, whole(document.getElementById("nrLevel").value) || 5));
+    if(!name){ notify("err", "Enter Role / Post Name."); render(); return; }
+    const key = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+    if(!key || state.roles.some(r => r.key === key || r.name.toLowerCase() === name.toLowerCase())){
+      notify("err", `Role "${name}" already exists.`); render(); return;
+    }
+    const perms = {};
+    el.querySelectorAll("[data-nr-perm]").forEach(cb => { perms[cb.dataset.nrPerm] = cb.checked; });
+    state.roles.push({key, name, level, system:false, perms});
+    state.roles = ensureRoles(state.roles);
+    logAudit("Role Created", "Admin Control", name, `Level ${level}`);
+    saveState(); render();
+    showSubmitPopup("New Role Created!", `${name} (Level ${level})`, "Ready to assign to members");
+  };
 
   document.getElementById("btnSaveFt").onclick = () => {
     el.querySelectorAll("[data-ft]").forEach(c => { state.features[c.dataset.ft] = c.checked; });
