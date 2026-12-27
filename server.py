@@ -1,5 +1,8 @@
 import os
+import re
+import time
 import json
+import secrets
 import sqlite3
 import shutil
 from datetime import datetime
@@ -12,6 +15,7 @@ DB_PATH = os.environ.get("DB_PATH", os.path.join(BASE_DIR, "triveni_ppc.db"))
 BACKUP_DIR = os.path.join(BASE_DIR, "backups")
 ALLOWED_PATHS = {"ppc/state", "ppc_v8/state", "ppc_v7/state", "ppc_v6/state", "allshops/state"}
 MAX_BACKUPS = 14
+OTP_TTL_SECONDS = 600  # 10 minutes
 
 _last_backup_date = None
 
@@ -31,6 +35,16 @@ def init_db():
                 data TEXT NOT NULL,
                 version INTEGER NOT NULL,
                 updated_at TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS otps (
+                login_id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                mobile TEXT NOT NULL,
+                code TEXT NOT NULL,
+                expires_at INTEGER NOT NULL,
+                created_at TEXT NOT NULL
             )
         """)
         conn.commit()
@@ -91,6 +105,10 @@ def save_doc(path, payload):
     return new_ver, now_str
 
 
+def clean_phone(val):
+    return re.sub(r"[^0-9]", "", str(val or ""))
+
+
 @app.after_request
 def add_headers(response):
     if request.path.startswith("/api/"):
@@ -137,6 +155,121 @@ def api_doc():
         return jsonify({"error": "Invalid JSON payload"}), 400
     new_ver, updated_at = save_doc("ppc/state", payload)
     return jsonify({"v": new_ver, "updated_at": updated_at, "ok": True})
+
+
+@app.route("/api/otp/request", methods=["POST"])
+def api_otp_request():
+    body = request.get_json(silent=True) or {}
+    login_id = str(body.get("loginId", "")).strip().lower()
+    name = str(body.get("name", "")).strip().lower()
+    mobile = clean_phone(body.get("mobile", ""))
+
+    if not login_id or not name or len(mobile) < 10:
+        return jsonify({"error": "Enter User ID, Full Name, and 10-digit Mobile No."}), 400
+
+    data, _, _ = get_doc("ppc/state")
+    users = (data or {}).get("users", [])
+    user = next((u for u in users if str(u.get("loginId", "")).strip().lower() == login_id), None)
+    if not user:
+        return jsonify({"error": "No member found with that User ID."}), 404
+
+    saved_mobile = clean_phone(user.get("mobile", ""))
+    if not saved_mobile:
+        return jsonify({"error": "No mobile number saved on this account. Ask Admin to add it."}), 400
+
+    if str(user.get("name", "")).strip().lower() != name or saved_mobile[-10:] != mobile[-10:]:
+        return jsonify({"error": "Name or Mobile Number does not match our records."}), 400
+
+    otp_code = str(secrets.randbelow(900000) + 100000)
+    expires_at = int(time.time()) + OTP_TTL_SECONDS
+    now_str = datetime.now().strftime("%H:%M:%S")
+
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO otps (login_id, name, mobile, code, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (login_id, user.get("name", ""), saved_mobile[-10:], otp_code, expires_at, now_str),
+        )
+        conn.commit()
+
+    return jsonify({"ok": True, "expiresInSec": OTP_TTL_SECONDS})
+
+
+@app.route("/api/otp/pending", methods=["GET"])
+def api_otp_pending():
+    now_ts = int(time.time())
+    with get_conn() as conn:
+        conn.execute("DELETE FROM otps WHERE expires_at <= ?", (now_ts,))
+        rows = conn.execute(
+            "SELECT login_id, name, mobile, code, expires_at, created_at FROM otps ORDER BY expires_at DESC"
+        ).fetchall()
+        conn.commit()
+    items = [
+        {
+            "loginId": r[0],
+            "name": r[1],
+            "mobile": r[2],
+            "code": r[3],
+            "expiresInSec": max(0, r[4] - now_ts),
+            "createdAt": r[5],
+        }
+        for r in rows
+    ]
+    return jsonify({"otps": items})
+
+
+@app.route("/api/otp/verify", methods=["POST"])
+def api_otp_verify():
+    body = request.get_json(silent=True) or {}
+    login_id = str(body.get("loginId", "")).strip().lower()
+    otp = str(body.get("otp", "")).strip()
+    new_pin = str(body.get("newPin", "")).strip()
+
+    if not login_id or len(otp) != 6 or len(new_pin) < 4:
+        return jsonify({"error": "Enter User ID, 6-digit OTP, and 4+ char new password."}), 400
+
+    now_ts = int(time.time())
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT code, expires_at FROM otps WHERE login_id = ?", (login_id,)
+        ).fetchone()
+        if not row:
+            return jsonify({"error": "No active OTP found. Request a new OTP."}), 400
+        if now_ts > row[1]:
+            conn.execute("DELETE FROM otps WHERE login_id = ?", (login_id,))
+            conn.commit()
+            return jsonify({"error": "OTP expired. Please request a new OTP."}), 400
+        if row[0] != otp:
+            return jsonify({"error": "Incorrect OTP. Please check WhatsApp and try again."}), 400
+        conn.execute("DELETE FROM otps WHERE login_id = ?", (login_id,))
+        conn.commit()
+
+    data, _, _ = get_doc("ppc/state")
+    if not data or not isinstance(data.get("users"), list):
+        return jsonify({"error": "Database not initialized."}), 500
+
+    updated = False
+    for u in data["users"]:
+        if str(u.get("loginId", "")).strip().lower() == login_id:
+            u["pin"] = new_pin
+            updated = True
+            break
+
+    if not updated:
+        return jsonify({"error": "User not found."}), 404
+
+    audit = data.get("audit", [])
+    audit.insert(0, {
+        "id": f"otp_{now_ts}",
+        "at": datetime.now().strftime("%d/%m/%Y, %H:%M:%S"),
+        "by": f"{login_id} (WhatsApp OTP)",
+        "action": "Password Reset (OTP)",
+        "shop": "Account",
+        "ref": login_id,
+        "detail": "Password reset via 6-digit WhatsApp OTP"
+    })
+    data["audit"] = audit[:350]
+    save_doc("ppc/state", data)
+    return jsonify({"ok": True})
 
 
 @app.route("/api/backup", methods=["GET"])
