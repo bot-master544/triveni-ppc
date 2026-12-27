@@ -316,17 +316,17 @@ table.mx-tbl td.mx-mod{font-weight:700;color:#111}
 #pageBody.slide-left{animation:pageSlideInLeft .28s cubic-bezier(.22,1,.36,1)}
 .login-wrap .card{animation:pageFadeUp .24s ease}
 
-/* 3D Almirah Open Login Animation */
+/* 3D Almirah Open Login Animation (Closed Door -> Voice -> Tap to Open) */
 .almirah-intro-bg{
   position:fixed;inset:0;z-index:150;
   background:radial-gradient(circle at center,#163659 0%,#0c233c 72%,#071525 100%);
   display:flex;flex-direction:column;align-items:center;justify-content:center;
-  padding:20px;perspective:1200px;
-  transition:opacity .4s ease,transform .4s ease;
+  padding:20px;perspective:1200px;cursor:pointer;user-select:none;
+  transition:opacity .45s ease,transform .45s ease;
 }
-.almirah-intro-bg.fade-out{opacity:0;transform:scale(1.06);pointer-events:none}
+.almirah-intro-bg.fade-out{opacity:0;transform:scale(1.12);pointer-events:none}
 .almirah-stage{
-  position:relative;width:230px;height:310px;
+  position:relative;width:250px;height:340px;
   border-radius:10px 10px 6px 6px;
   background:linear-gradient(180deg,#1e3a56 0%,#0f253b 100%);
   border:5px solid #2b4c6e;
@@ -334,7 +334,7 @@ table.mx-tbl td.mx-mod{font-weight:700;color:#111}
   transform-style:preserve-3d;
 }
 .almirah-stage::after{
-  content:"";position:absolute;left:14px;right:14px;bottom:-12px;height:10px;
+  content:"";position:absolute;left:16px;right:16px;bottom:-12px;height:10px;
   background:linear-gradient(90deg,#1f364d 0%,#1f364d 18%,transparent 18%,transparent 82%,#1f364d 82%,#1f364d 100%);
   border-radius:0 0 4px 4px;
 }
@@ -352,15 +352,15 @@ table.mx-tbl td.mx-mod{font-weight:700;color:#111}
 }
 .almirah-inside-content{
   position:relative;z-index:2;
-  opacity:0;transform:scale(.88);
-  transition:opacity .45s ease .35s,transform .45s cubic-bezier(.22,1,.36,1) .35s;
+  opacity:0;transform:scale(.86);
+  transition:opacity .45s ease .28s,transform .45s cubic-bezier(.22,1,.36,1) .28s;
 }
 .almirah-stage.open .almirah-inside-content{opacity:1;transform:scale(1)}
 .almirah-welcome-txt{
-  margin-top:10px;font-size:14.5px;font-weight:800;color:var(--brand);line-height:1.25;
+  margin-top:10px;font-size:15px;font-weight:800;color:var(--brand);line-height:1.25;
 }
 .almirah-welcome-sub{
-  margin-top:3px;font-size:11px;font-weight:700;color:var(--teal-dark);
+  margin-top:4px;font-size:11px;font-weight:700;color:var(--teal-dark);
   text-transform:uppercase;letter-spacing:.05em;
 }
 .almirah-door{
@@ -381,33 +381,57 @@ table.mx-tbl td.mx-mod{font-weight:700;color:#111}
 }
 .almirah-door::before{
   content:"";position:absolute;inset:12px 10px;
-  border:1.5px solid rgba(255,255,255,.2);border-radius:4px;
+  border:1.5px solid rgba(255,255,255,.22);border-radius:4px;
 }
 .almirah-handle{
-  position:absolute;top:50%;transform:translateY(-50%);
-  width:7px;height:42px;border-radius:4px;
+  position:absolute;top:56%;transform:translateY(-50%);
+  width:7px;height:44px;border-radius:4px;
   background:linear-gradient(180deg,#f8fafc 0%,#cbd5e1 55%,#94a3b8 100%);
   box-shadow:0 2px 5px rgba(0,0,0,.35);
 }
 .almirah-door.left .almirah-handle{right:11px}
 .almirah-door.right .almirah-handle{left:11px}
 .almirah-lock{
-  position:absolute;top:calc(50% + 32px);left:10px;
+  position:absolute;top:calc(56% + 34px);left:10px;
   width:11px;height:11px;border-radius:50%;
   background:radial-gradient(circle,#e2e8f0 35%,#64748b 100%);
   box-shadow:0 1px 3px rgba(0,0,0,.35);
 }
+.almirah-front-plate{
+  position:absolute;top:24%;left:50%;transform:translateX(-50%);
+  width:84%;padding:10px 10px 9px;border-radius:10px;z-index:6;
+  background:rgba(12,35,60,.88);border:1.5px solid rgba(255,255,255,.35);
+  box-shadow:0 8px 20px rgba(0,0,0,.35);text-align:center;
+  transition:opacity .25s ease,transform .25s ease;
+}
+.almirah-front-plate .fp-sm{
+  font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#9edbd2;
+}
+.almirah-front-plate .fp-main{
+  margin-top:3px;font-size:16px;font-weight:800;color:#ffffff;line-height:1.2;
+}
+.almirah-stage.open .almirah-front-plate{
+  opacity:0;transform:translateX(-50%) scale(.88);pointer-events:none;
+}
 .almirah-stage.open .almirah-door.left{
-  transform:rotateY(-118deg);
+  transform:rotateY(-122deg);
   box-shadow:14px 0 28px rgba(0,0,0,.45);
 }
 .almirah-stage.open .almirah-door.right{
-  transform:rotateY(118deg);
+  transform:rotateY(122deg);
   box-shadow:-14px 0 28px rgba(0,0,0,.45);
 }
-.almirah-caption{
-  margin-top:26px;color:#c7e5e0;font-size:12.5px;font-weight:700;
-  letter-spacing:.08em;text-transform:uppercase;opacity:.9;
+.almirah-tap-hint{
+  margin-top:28px;padding:9px 18px;border-radius:999px;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);
+  color:#ffffff;font-size:13px;font-weight:700;letter-spacing:.04em;
+  animation:tapPulse 1.5s ease-in-out infinite;
+  transition:opacity .25s ease;
+}
+.almirah-tap-hint.hide{opacity:0}
+@keyframes tapPulse{
+  0%,100%{transform:scale(1);opacity:.88}
+  50%{transform:scale(1.05);opacity:1}
 }
 
 /* Interactive Report Submitted Overlay */
@@ -688,9 +712,26 @@ function showSubmitPopup(title, subtitle, badge, kind="ok"){
   submitPopTimer = setTimeout(close, 2600);
 }
 
+function speakWelcomeVoice(){
+  try{
+    if(!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance("Welcome to Triveni Almirah");
+    u.lang = "en-IN";
+    u.rate = 0.95;
+    u.pitch = 1.0;
+    u.volume = 1.0;
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+
 function playAlmirahOpenAnimation(userName){
   const existing = document.querySelector(".almirah-intro-bg");
   if(existing) existing.remove();
+
+  // Speak welcome greeting immediately on login button tap
+  speakWelcomeVoice();
+
   const bg = document.createElement("div");
   bg.className = "almirah-intro-bg no-print";
   bg.innerHTML = `
@@ -701,30 +742,35 @@ function playAlmirahOpenAnimation(userName){
         <div class="almirah-inside-content">
           ${logoSvg(42)}
           <div class="almirah-welcome-txt">Welcome,<br>${esc(userName || "Member")}</div>
-          <div class="almirah-welcome-sub">PPC Ready</div>
+          <div class="almirah-welcome-sub">Entering Home</div>
         </div>
       </div>
       <div class="almirah-door left"><div class="almirah-handle"></div></div>
       <div class="almirah-door right"><div class="almirah-handle"></div><div class="almirah-lock"></div></div>
+      <div class="almirah-front-plate">
+        <div class="fp-sm">Welcome to</div>
+        <div class="fp-main">Triveni Almirah</div>
+      </div>
     </div>
-    <div class="almirah-caption">${esc(COMPANY)}</div>`;
+    <div class="almirah-tap-hint" id="almirahTapHint">👆 Tap anywhere on screen to open</div>`;
   document.body.appendChild(bg);
 
-  let done = false;
-  const finish = () => {
-    if(done) return;
-    done = true;
-    bg.classList.add("fade-out");
-    setTimeout(() => bg.remove(), 420);
+  let opened = false;
+  const openDoorAndEnter = () => {
+    if(opened) return;
+    opened = true;
+    const st = document.getElementById("almirahStage");
+    const hint = document.getElementById("almirahTapHint");
+    if(st) st.classList.add("open");
+    if(hint) hint.classList.add("hide");
+    playNotifChime();
+    setTimeout(() => {
+      bg.classList.add("fade-out");
+      setTimeout(() => bg.remove(), 460);
+    }, 1050);
   };
-  bg.onclick = finish;
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      const st = document.getElementById("almirahStage");
-      if(st) st.classList.add("open");
-    });
-  });
-  setTimeout(finish, 1650);
+
+  bg.onclick = openDoorAndEnter;
 }
 
 /* Strict Role Permissions:
