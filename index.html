@@ -141,6 +141,21 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
 .install-banner-sub{font-size:11.5px;color:var(--muted);margin-top:2px}
 .install-banner-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
 
+/* Profile Avatars */
+.avatar{
+  width:40px;height:40px;border-radius:50%;object-fit:cover;
+  border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.15);
+  display:inline-flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:15px;color:#fff;flex:0 0 auto;overflow:hidden;
+}
+.avatar.lg{width:76px;height:76px;font-size:26px;border:3px solid var(--teal);background:var(--brand)}
+.avatar.sm{width:34px;height:34px;font-size:13px;border:1.5px solid var(--line);background:var(--brand)}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.profile-photo-row{
+  display:flex;align-items:center;gap:14px;padding:10px 12px;
+  background:var(--input);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;
+}
+
 /* Home Welcome Banner */
 .welcome-banner{
   background:linear-gradient(135deg,var(--brand) 0%,#133b5c 58%,var(--teal-dark) 100%);
@@ -390,6 +405,9 @@ function ensureUserLoginIds(users){
     u.loginId = finalLid;
     if(typeof u.mobile !== "string") u.mobile = String(u.mobile || "").trim();
     if(typeof u.pending !== "boolean") u.pending = false;
+    if(typeof u.designation !== "string") u.designation = String(u.designation || "").trim();
+    if(typeof u.plant !== "string") u.plant = String(u.plant || "").trim();
+    if(typeof u.avatar !== "string") u.avatar = String(u.avatar || "");
   });
 }
 const cleanPhone = s => String(s || "").replace(/[^0-9]/g, "");
@@ -1260,6 +1278,172 @@ function downloadLotRegisterCsv(){
 }
 
 /* Main Shell */
+function avatarHtml(u, cls=""){
+  const init = (String((u && u.name) || "?").trim()[0] || "?").toUpperCase();
+  if(u && u.avatar && String(u.avatar).startsWith("data:image/")){
+    return `<span class="avatar ${cls}"><img src="${u.avatar}" alt="${esc(u.name || "")}"></span>`;
+  }
+  return `<span class="avatar ${cls}">${esc(init)}</span>`;
+}
+
+function compressProfileImage(file, cb){
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const size = 180;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      const minSide = Math.min(img.width, img.height);
+      const sx = Math.floor((img.width - minSide) / 2);
+      const sy = Math.floor((img.height - minSide) / 2);
+      ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+      try{
+        cb(null, canvas.toDataURL("image/jpeg", 0.78));
+      }catch(err){
+        cb("Could not process image.");
+      }
+    };
+    img.onerror = () => cb("Invalid image file.");
+    img.src = reader.result;
+  };
+  reader.onerror = () => cb("Could not read image.");
+  reader.readAsDataURL(file);
+}
+
+function openMyProfileModal(){
+  if(!state.user) return;
+  const me = state.users.find(u => u.id === state.user.id);
+  if(!me) return;
+  let draftAvatar = me.avatar || "";
+
+  const bg = document.createElement("div");
+  bg.className = "modal-bg no-print";
+  bg.innerHTML = `
+    <div class="modal-box" style="max-height:90vh;overflow-y:auto">
+      <div class="card-hd">
+        <h2>👤 My Profile</h2>
+        <button class="sm" id="mpX">✕</button>
+      </div>
+
+      <div class="profile-photo-row">
+        <div id="mpAvatarPreview">${avatarHtml({name: me.name, avatar: draftAvatar}, "lg")}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:700;font-size:13.5px;color:var(--brand)">Profile Photo</div>
+          <div class="muted" style="margin-bottom:7px">Upload your own photo (auto-cropped)</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <label style="margin:0;cursor:pointer">
+              <span class="pill teal" style="height:30px;padding:0 11px;font-size:12px">📷 Choose Photo</span>
+              <input type="file" id="mpPhotoIn" accept="image/*" style="display:none">
+            </label>
+            <button type="button" class="bad sm" id="mpPhotoDel" style="${draftAvatar ? "" : "display:none"}">Remove</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <label>Login User ID
+          <input value="${esc(me.loginId)}" readonly>
+        </label>
+        <label>Role
+          <input value="${esc(me.role.toUpperCase())}" readonly>
+        </label>
+        <label class="span2">Full Name *
+          <input id="mpName" value="${esc(me.name)}" placeholder="Enter your full name">
+        </label>
+        <label>Designation *
+          <input id="mpDesig" value="${esc(me.designation || me.responsibility || "")}" placeholder="e.g. Shift Incharge, Supervisor">
+        </label>
+        <label>Plant *
+          <input id="mpPlant" value="${esc(me.plant || "")}" placeholder="e.g. Plant 1, Lucknow Unit">
+        </label>
+        <label>Mobile No. (10 digits)
+          <input type="tel" inputmode="numeric" id="mpMobile" maxlength="15" value="${esc(me.mobile || "")}" placeholder="For WhatsApp OTP">
+        </label>
+        <label>Shift
+          <select id="mpShift">
+            <option value="A"${me.shift==="A"?" selected":""}>Shift A</option>
+            <option value="B"${me.shift==="B"?" selected":""}>Shift B</option>
+            <option value="AB"${(!me.shift || me.shift==="AB")?" selected":""}>Shift AB</option>
+          </select>
+        </label>
+      </div>
+      <div id="mpErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
+      <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:14px;flex-wrap:wrap">
+        <button type="button" class="ghost sm" id="mpGoPwd">🔑 Change Password</button>
+        <div style="display:flex;gap:8px">
+          <button id="mpCancel">Cancel</button>
+          <button class="teal" id="mpSave">Save Profile</button>
+        </div>
+      </div>
+    </div>`;
+  document.body.appendChild(bg);
+
+  const close = () => bg.remove();
+  bg.querySelector("#mpX").onclick = close;
+  bg.querySelector("#mpCancel").onclick = close;
+  bg.onclick = e => { if(e.target === bg) close(); };
+  bg.querySelector("#mpGoPwd").onclick = () => { close(); openChangePasswordModal(); };
+
+  const refreshAvatarPreview = () => {
+    const nmNow = bg.querySelector("#mpName").value.trim() || me.name;
+    bg.querySelector("#mpAvatarPreview").innerHTML = avatarHtml({name: nmNow, avatar: draftAvatar}, "lg");
+    bg.querySelector("#mpPhotoDel").style.display = draftAvatar ? "" : "none";
+  };
+
+  bg.querySelector("#mpPhotoIn").onchange = e => {
+    const file = e.target.files && e.target.files[0];
+    if(!file) return;
+    compressProfileImage(file, (err, dataUrl) => {
+      if(err){
+        bg.querySelector("#mpErr").textContent = err;
+        return;
+      }
+      bg.querySelector("#mpErr").textContent = "";
+      draftAvatar = dataUrl;
+      refreshAvatarPreview();
+    });
+  };
+  bg.querySelector("#mpPhotoDel").onclick = () => {
+    draftAvatar = "";
+    bg.querySelector("#mpPhotoIn").value = "";
+    refreshAvatarPreview();
+  };
+
+  bg.querySelector("#mpSave").onclick = () => {
+    const nm = bg.querySelector("#mpName").value.trim();
+    const desig = bg.querySelector("#mpDesig").value.trim();
+    const plant = bg.querySelector("#mpPlant").value.trim();
+    const mob = cleanPhone(bg.querySelector("#mpMobile").value);
+    const shf = bg.querySelector("#mpShift").value;
+    const errEl = bg.querySelector("#mpErr");
+
+    if(!nm){
+      errEl.textContent = "Full Name cannot be empty.";
+      return;
+    }
+    if(mob && mob.length < 10){
+      errEl.textContent = "Enter a valid 10-digit Mobile No. (or leave blank).";
+      return;
+    }
+    me.name = nm;
+    me.designation = desig;
+    me.plant = plant;
+    me.responsibility = desig || me.responsibility || me.role;
+    me.mobile = mob;
+    me.shift = shf;
+    me.avatar = draftAvatar;
+    state.user = me;
+    logAudit("Profile Updated", "Account", me.loginId, `${nm}${desig ? " · " + desig : ""}${plant ? " · " + plant : ""}`);
+    close();
+    saveState();
+    render();
+    showSubmitPopup("Profile Updated!", `${nm}${desig ? " — " + desig : ""}`, plant || `ID: ${me.loginId}`);
+  };
+}
+
 function openChangePasswordModal(targetUserId){
   if(!state.user) return;
   const target = targetUserId ? state.users.find(u => u.id === targetUserId) : state.users.find(u => u.id === state.user.id);
@@ -1683,9 +1867,12 @@ function render(){
       <div class="drawer-bg no-print" id="drawerBg">
         <nav class="drawer" id="drawerBox">
           <div class="drawer-hd">
-            <div>
-              <div class="drawer-user">${esc(state.user.name)}</div>
-              <div class="drawer-role">${esc(state.user.role)}</div>
+            <div style="display:flex;align-items:center;gap:10px;min-width:0">
+              ${avatarHtml(state.user)}
+              <div style="min-width:0">
+                <div class="drawer-user" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(state.user.name)}</div>
+                <div class="drawer-role">${esc(state.user.designation || state.user.role)}${state.user.plant ? " · " + esc(state.user.plant) : ""}</div>
+              </div>
             </div>
             <button class="drawer-close" id="btnCloseMenu">✕</button>
           </div>
@@ -1706,6 +1893,7 @@ function render(){
 
             <div class="menu-sec" style="margin-top:8px">Account</div>
             ${!isStandaloneApp() ? `<button class="menu-item" id="mnuInstallApp"><span>📲 Install App</span><span class="pill teal">Home Screen</span></button>` : ""}
+            <button class="menu-item" id="mnuMyProfile"><span>👤 My Profile</span><span class="muted">Edit</span></button>
             <button class="menu-item" id="mnuChangePwd"><span>🔑 Change Password</span></button>
             <button class="menu-item danger" id="mnuLogout"><span>Sign Out</span></button>
           </div>
@@ -1751,6 +1939,9 @@ function render(){
     document.getElementById("mnuPrintMonthly").onclick = () => { state.menuOpen = false; render(); openPeriodPrint("monthly"); };
     if(document.getElementById("mnuInstallApp")){
       document.getElementById("mnuInstallApp").onclick = () => { state.menuOpen = false; render(); triggerInstallApp(); };
+    }
+    if(document.getElementById("mnuMyProfile")){
+      document.getElementById("mnuMyProfile").onclick = () => { state.menuOpen = false; render(); openMyProfileModal(); };
     }
     document.getElementById("mnuChangePwd").onclick = () => { state.menuOpen = false; render(); openChangePasswordModal(); };
     document.getElementById("mnuLogout").onclick = () => { state.user = null; try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){} state.menuOpen = false; state.toast = null; render(); };
@@ -1840,9 +2031,12 @@ function renderHomeTab(el){
   el.innerHTML = `
     ${renderInstallBannerHtml()}
     <div class="welcome-banner">
-      <div>
-        <div class="welcome-title">${greet}, ${esc(state.user.name)} 👋</div>
-        <div class="welcome-sub">Welcome to ${esc(COMPANY)} — Production Planning &amp; Control</div>
+      <div style="display:flex;align-items:center;gap:12px;cursor:pointer" id="btnWelcomeProfile" title="Tap to edit your profile">
+        ${avatarHtml(state.user)}
+        <div>
+          <div class="welcome-title">${greet}, ${esc(state.user.name)} 👋</div>
+          <div class="welcome-sub">${state.user.designation || state.user.plant ? `${esc(state.user.designation || state.user.role.toUpperCase())}${state.user.plant ? " · " + esc(state.user.plant) : ""}` : `Welcome to ${esc(COMPANY)} — Production Planning &amp; Control`}</div>
+        </div>
       </div>
       <div class="welcome-date">${esc(dateNice)}</div>
     </div>
@@ -1881,6 +2075,9 @@ function renderHomeTab(el){
   `;
 
   wireInstallBanner();
+  if(document.getElementById("btnWelcomeProfile")){
+    document.getElementById("btnWelcomeProfile").onclick = () => openMyProfileModal();
+  }
   el.querySelectorAll("[data-go]").forEach(node => {
     node.onclick = () => { state.tab = node.dataset.go; render(); };
   });
@@ -3276,10 +3473,11 @@ function renderMembersTab(el){
           const canSeeId = isAdmin() || isMgr() || u.id === state.user.id;
           return `
           <div class="item-row">
+            ${avatarHtml(u, "sm")}
             <div class="item-main">
               <div class="item-title">${esc(u.name)} <span class="pill">${esc(u.role.toUpperCase())}</span> ${u.id===state.user.id?`<span class="pill teal">You</span>`:""} ${u.blocked?`<span class="pill bad">Blocked</span>`:""}</div>
               <div class="item-meta">
-                ${canSeeId ? `ID: <b>${esc(u.loginId)}</b> · ` : ""}${u.mobile ? `Mob: <b>${esc(u.mobile)}</b> · ` : ""}${esc(u.responsibility || "—")}${isAdmin() ? ` · Password: ${esc(u.pin)}` : ""}
+                ${canSeeId ? `ID: <b>${esc(u.loginId)}</b> · ` : ""}${u.designation ? `<b>${esc(u.designation)}</b> · ` : ""}${u.plant ? `Plant: <b>${esc(u.plant)}</b> · ` : ""}${u.mobile ? `Mob: <b>${esc(u.mobile)}</b> · ` : ""}${esc(u.responsibility || "—")}${isAdmin() ? ` · Password: ${esc(u.pin)}` : ""}
               </div>
             </div>
             <div class="item-right">
