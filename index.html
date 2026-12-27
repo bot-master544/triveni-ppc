@@ -408,6 +408,9 @@ function buildAutoLotRange(group, startSeq, qty, mmyy){
 let state = {
   user: null,
   authMode: "login",
+  otpResetStep: 1,
+  otpLoginId: "",
+  pendingOtps: [],
   tab: "home",
   menuOpen: false,
   showExtraForm: false,
@@ -1086,6 +1089,7 @@ function render(){
     }
 
     if(state.authMode === "forgot"){
+      const isStep2 = state.otpResetStep === 2;
       shell.innerHTML = `${authHeader}
         <div class="login-wrap" style="max-width:410px;margin:6vh auto">
           ${toastHtml}
@@ -1093,26 +1097,37 @@ function render(){
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
               ${logoSvg(36)}
               <div>
-                <h2 style="font-size:16px">Reset Password</h2>
-                <div class="muted">Verify with your User ID, Name &amp; Mobile No.</div>
+                <h2 style="font-size:16px">WhatsApp OTP Password Reset</h2>
+                <div class="muted">${isStep2 ? "Step 2: Enter the 6-digit OTP received on WhatsApp" : "Step 1: Verify your details to request an OTP"}</div>
               </div>
             </div>
-            <label>User ID *
-              <input type="text" id="fpUid" autocapitalize="none" spellcheck="false" placeholder="Enter your User ID">
-            </label>
-            <label style="margin-top:10px">Full Name *
-              <input type="text" id="fpName" placeholder="Exact name registered in app">
-            </label>
-            <label style="margin-top:10px">Mobile No. *
-              <input type="tel" inputmode="numeric" id="fpMobile" maxlength="15" placeholder="Registered 10-digit mobile number">
-            </label>
-            <label style="margin-top:10px">New Password * (4+ chars)
-              <input type="password" id="fpNewPin" placeholder="Enter new password">
-            </label>
-            <label style="margin-top:10px">Confirm New Password *
-              <input type="password" id="fpNewPin2" placeholder="Re-enter new password">
-            </label>
-            <button class="teal btn-block" style="margin-top:14px" id="btnDoReset">Verify &amp; Reset Password</button>
+            ${!isStep2 ? `
+              <label>User ID *
+                <input type="text" id="fpUid" autocapitalize="none" spellcheck="false" placeholder="Enter your User ID" value="${esc(state.otpLoginId || "")}">
+              </label>
+              <label style="margin-top:10px">Full Name *
+                <input type="text" id="fpName" placeholder="Exact name registered in app">
+              </label>
+              <label style="margin-top:10px">Mobile No. *
+                <input type="tel" inputmode="numeric" id="fpMobile" maxlength="15" placeholder="Registered 10-digit WhatsApp number">
+              </label>
+              <button class="teal btn-block" style="margin-top:14px" id="btnReqOtp">Request WhatsApp OTP</button>
+            ` : `
+              <label>User ID
+                <input type="text" id="fpUid2" value="${esc(state.otpLoginId)}" readonly>
+              </label>
+              <label style="margin-top:10px">6-Digit WhatsApp OTP *
+                <input type="text" inputmode="numeric" id="fpOtp" maxlength="6" placeholder="Enter 6-digit OTP">
+              </label>
+              <label style="margin-top:10px">New Password * (4+ chars)
+                <input type="password" id="fpNewPin" placeholder="Enter new password">
+              </label>
+              <label style="margin-top:10px">Confirm New Password *
+                <input type="password" id="fpNewPin2" placeholder="Re-enter new password">
+              </label>
+              <button class="teal btn-block" style="margin-top:14px" id="btnVerifyOtp">Verify OTP &amp; Reset Password</button>
+              <button type="button" class="ghost btn-block" style="margin-top:8px" id="btnOtpBackStep1">Request New OTP</button>
+            `}
             <div id="fpErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
             <div class="auth-links">
               <button type="button" class="link-btn" id="goBackLoginFp">← Back to Sign In</button>
@@ -1120,50 +1135,79 @@ function render(){
           </div>
         </div>`;
 
-      document.getElementById("goBackLoginFp").onclick = () => { state.authMode = "login"; state.toast = null; render(); };
+      document.getElementById("goBackLoginFp").onclick = () => { state.authMode = "login"; state.otpResetStep = 1; state.toast = null; render(); };
       if(document.getElementById("btnAuthToastX")) document.getElementById("btnAuthToastX").onclick = () => { state.toast = null; render(); };
 
-      document.getElementById("btnDoReset").onclick = () => {
-        const uidRaw = document.getElementById("fpUid").value.trim().toLowerCase();
-        const nameRaw = document.getElementById("fpName").value.trim().toLowerCase();
-        const mobRaw = cleanPhone(document.getElementById("fpMobile").value);
-        const newPin = document.getElementById("fpNewPin").value.trim();
-        const newPin2 = document.getElementById("fpNewPin2").value.trim();
-        const errEl = document.getElementById("fpErr");
-
-        if(!uidRaw || !nameRaw || mobRaw.length < 10){
-          errEl.textContent = "Enter User ID, Full Name, and 10-digit Mobile No.";
-          return;
-        }
-        if(newPin.length < 4){
-          errEl.textContent = "New password must be at least 4 characters.";
-          return;
-        }
-        if(newPin !== newPin2){
-          errEl.textContent = "New passwords do not match.";
-          return;
-        }
-        const u = state.users.find(x => String(x.loginId || "").toLowerCase() === uidRaw);
-        if(!u){
-          errEl.textContent = "No member found with that User ID.";
-          return;
-        }
-        const savedMob = cleanPhone(u.mobile);
-        if(!savedMob){
-          errEl.textContent = "No mobile number saved on this account. Ask Admin to reset your password.";
-          return;
-        }
-        if(String(u.name || "").trim().toLowerCase() !== nameRaw || savedMob.slice(-10) !== mobRaw.slice(-10)){
-          errEl.textContent = "Name or Mobile Number does not match our records.";
-          return;
-        }
-        u.pin = newPin;
-        logAudit("Password Reset (Self)", "Account", u.loginId, `${u.name} reset password via Name & Mobile`);
-        saveState();
-        state.authMode = "login";
-        notify("ok", "Password reset successful! Sign in with your new password.");
-        render();
-      };
+      if(!isStep2){
+        document.getElementById("btnReqOtp").onclick = () => {
+          const uidRaw = document.getElementById("fpUid").value.trim().toLowerCase();
+          const nameRaw = document.getElementById("fpName").value.trim();
+          const mobRaw = cleanPhone(document.getElementById("fpMobile").value);
+          const errEl = document.getElementById("fpErr");
+          if(!uidRaw || !nameRaw || mobRaw.length < 10){
+            errEl.textContent = "Enter User ID, Full Name, and 10-digit Mobile No.";
+            return;
+          }
+          const btn = document.getElementById("btnReqOtp");
+          btn.disabled = true; btn.textContent = "Requesting OTP...";
+          fetch("/api/otp/request", {
+            method: "POST",
+            headers: {"Content-Type":"application/json"},
+            body: JSON.stringify({loginId: uidRaw, name: nameRaw, mobile: mobRaw})
+          })
+            .then(r => r.json().then(j => ({ok: r.ok, j})))
+            .then(({ok, j}) => {
+              if(!ok){
+                btn.disabled = false; btn.textContent = "Request WhatsApp OTP";
+                errEl.textContent = j.error || "Could not generate OTP.";
+                return;
+              }
+              state.otpLoginId = uidRaw;
+              state.otpResetStep = 2;
+              notify("ok", "OTP generated (valid 10 min). Ask Admin/Manager to send it to your WhatsApp.");
+              render();
+            })
+            .catch(() => {
+              btn.disabled = false; btn.textContent = "Request WhatsApp OTP";
+              errEl.textContent = "Server unreachable. Check internet connection.";
+            });
+        };
+      } else {
+        document.getElementById("btnOtpBackStep1").onclick = () => { state.otpResetStep = 1; state.toast = null; render(); };
+        document.getElementById("btnVerifyOtp").onclick = () => {
+          const otp = document.getElementById("fpOtp").value.trim();
+          const newPin = document.getElementById("fpNewPin").value.trim();
+          const newPin2 = document.getElementById("fpNewPin2").value.trim();
+          const errEl = document.getElementById("fpErr");
+          if(otp.length !== 6){ errEl.textContent = "Enter the 6-digit OTP from WhatsApp."; return; }
+          if(newPin.length < 4){ errEl.textContent = "New password must be at least 4 characters."; return; }
+          if(newPin !== newPin2){ errEl.textContent = "New passwords do not match."; return; }
+          const btn = document.getElementById("btnVerifyOtp");
+          btn.disabled = true; btn.textContent = "Verifying...";
+          fetch("/api/otp/verify", {
+            method: "POST",
+            headers: {"Content-Type":"application/json"},
+            body: JSON.stringify({loginId: state.otpLoginId, otp, newPin})
+          })
+            .then(r => r.json().then(j => ({ok: r.ok, j})))
+            .then(({ok, j}) => {
+              if(!ok){
+                btn.disabled = false; btn.textContent = "Verify OTP & Reset Password";
+                errEl.textContent = j.error || "Invalid or expired OTP.";
+                return;
+              }
+              state.authMode = "login";
+              state.otpResetStep = 1;
+              syncFromServer(true);
+              notify("ok", "Password reset successful! Sign in with your new password.");
+              render();
+            })
+            .catch(() => {
+              btn.disabled = false; btn.textContent = "Verify OTP & Reset Password";
+              errEl.textContent = "Server unreachable. Check internet connection.";
+            });
+        };
+      }
       return;
     }
 
@@ -2750,6 +2794,38 @@ function renderMembersTab(el){
   const visibleUsers = (isAdmin() ? state.users : state.users.filter(u => u.role !== "admin")).filter(u => !u.pending);
 
   el.innerHTML = `
+    ${canManageMembers() ? `
+      <div class="card" id="otpPendingCard" style="border-left:4px solid #25D366">
+        <div class="card-hd">
+          <h2>WhatsApp Password Reset OTPs (${(state.pendingOtps || []).length})</h2>
+          <button class="sm" id="btnRefreshOtps">↻ Refresh</button>
+        </div>
+        <div id="otpPendingBody">
+          ${(state.pendingOtps && state.pendingOtps.length) ? `
+            <div class="item-list">
+              ${state.pendingOtps.map(o => {
+                const mins = Math.max(1, Math.ceil((o.expiresInSec || 0) / 60));
+                const msg = encodeURIComponent(`Triveni Almirah PPC — Password Reset OTP for ${o.name} (${o.loginId}): ${o.code}. Valid for ${mins} min. Do not share this code.`);
+                const waUrl = `https://wa.me/91${cleanPhone(o.mobile).slice(-10)}?text=${msg}`;
+                return `
+                  <div class="item-row">
+                    <div class="item-main">
+                      <div class="item-title">${esc(o.name)} <span class="pill teal">OTP: ${esc(o.code)}</span></div>
+                      <div class="item-meta">ID: <b>${esc(o.loginId)}</b> · WhatsApp: <b>+91 ${esc(o.mobile)}</b> · Expires in ~${mins} min</div>
+                    </div>
+                    <div class="item-right">
+                      <a href="${waUrl}" target="_blank" rel="noopener" style="text-decoration:none">
+                        <button type="button" class="ok sm" style="background:#e7f9ee;border-color:#25D366;color:#128C7E">📲 Send on WhatsApp</button>
+                      </a>
+                    </div>
+                  </div>`;
+              }).join("")}
+            </div>
+          ` : `<div class="muted">No active OTP requests right now.</div>`}
+        </div>
+      </div>
+    ` : ""}
+
     ${(canManageMembers() && pendingUsers.length) ? `
       <div class="card" style="border-left:4px solid var(--warn)">
         <div class="card-hd">
@@ -2812,6 +2888,24 @@ function renderMembersTab(el){
         }).join("")}
       </div>
     </div>`;
+
+  if(canManageMembers() && document.getElementById("btnRefreshOtps")){
+    const loadPendingOtps = (manual) => {
+      if(location.protocol === "file:") return;
+      fetch("/api/otp/pending", {cache:"no-store"})
+        .then(r => r.ok ? r.json() : null)
+        .then(j => {
+          if(j && Array.isArray(j.otps)){
+            const changed = JSON.stringify(j.otps) !== JSON.stringify(state.pendingOtps || []);
+            state.pendingOtps = j.otps;
+            if(changed || manual) render();
+          }
+        })
+        .catch(() => {});
+    };
+    document.getElementById("btnRefreshOtps").onclick = () => loadPendingOtps(true);
+    if(!el.dataset.otpFetched){ el.dataset.otpFetched = "1"; loadPendingOtps(false); }
+  }
 
   el.querySelectorAll("[data-appmb]").forEach(b => b.onclick = () => {
     if(!canManageMembers()) return;
