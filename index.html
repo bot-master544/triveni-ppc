@@ -226,9 +226,26 @@ table.tbl th{background:#f0f4f8;color:var(--brand);font-size:11px;text-transform
 /* Login */
 .login-wrap{max-width:390px;margin:9vh auto;padding:0 14px}
 
+/* Smooth UI Animations */
+@keyframes pageFadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes toastSlide{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes modalPop{from{opacity:0;transform:scale(.95) translateY(6px)}to{opacity:1;transform:scale(1) translateY(0)}}
+
+#pageBody,.login-wrap .card{animation:pageFadeUp .22s ease}
+.toast{animation:toastSlide .2s ease}
+.card,.kpi,.item-row{transition:transform .14s ease,box-shadow .16s ease,border-color .16s ease}
+.kpi:hover,.flow-step:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(12,35,60,.09)}
+button{transition:transform .1s ease,background-color .15s ease,box-shadow .15s ease}
+button.teal:hover{background:var(--teal-dark)}
+.progress-fill{transition:width .45s cubic-bezier(.22,1,.36,1)}
+
+.auth-links{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);flex-wrap:wrap}
+.link-btn{background:transparent;border:0;color:var(--teal-dark);font-size:13px;font-weight:700;height:auto;padding:4px 2px;cursor:pointer}
+.link-btn:hover{text-decoration:underline}
+
 /* Modal */
-.modal-bg{position:fixed;inset:0;background:rgba(12,28,44,.52);display:flex;align-items:center;justify-content:center;padding:14px;z-index:90}
-.modal-box{background:#fff;border-radius:16px;max-width:460px;width:100%;padding:16px;box-shadow:0 20px 44px rgba(0,0,0,.25)}
+.modal-bg{position:fixed;inset:0;background:rgba(12,28,44,.52);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:14px;z-index:90;animation:fadeIn .15s ease}
+.modal-box{background:#fff;border-radius:16px;max-width:460px;width:100%;padding:16px;box-shadow:0 20px 44px rgba(0,0,0,.25);animation:modalPop .18s ease}
 
 @media print{.no-print{display:none!important}body{background:#fff}.card{box-shadow:none;border-color:#bbb}}
 </style>
@@ -294,8 +311,11 @@ function ensureUserLoginIds(users){
     while(used.has(finalLid)){ finalLid = lid + n; n++; }
     used.add(finalLid);
     u.loginId = finalLid;
+    if(typeof u.mobile !== "string") u.mobile = String(u.mobile || "").trim();
+    if(typeof u.pending !== "boolean") u.pending = false;
   });
 }
+const cleanPhone = s => String(s || "").replace(/[^0-9]/g, "");
 
 const DEFAULT_FEATURES = {
   strictOverProductionBlock: true,
@@ -387,6 +407,7 @@ function buildAutoLotRange(group, startSeq, qty, mmyy){
 
 let state = {
   user: null,
+  authMode: "login",
   tab: "home",
   menuOpen: false,
   showExtraForm: false,
@@ -544,7 +565,7 @@ function loadState(){
   try{
     const savedUid = localStorage.getItem("triveni.ppc.session");
     if(savedUid){
-      const found = state.users.find(u => u.id === savedUid && !u.blocked);
+      const found = state.users.find(u => u.id === savedUid && !u.blocked && !u.pending);
       if(found) state.user = found;
     }
   }catch(e){}
@@ -962,11 +983,193 @@ function render(){
   const shell = document.getElementById("shell");
 
   if(!state.user){
-    shell.innerHTML = `
+    const authHeader = `
       <div class="app-bar">
         <div class="bar-left">${logoSvg(30)}<div class="bar-titles"><div class="bar-screen">${esc(COMPANY)}</div><div class="bar-sub">${location.protocol==="file:" ? "⚠ Offline File Mode — Open via Server URL" : ("Connected · " + (location.host || "trivenialmirah.in"))}</div></div></div>
-      </div>
+      </div>`;
+    const toastHtml = state.toast ? `<div class="toast ${state.toast.kind}" style="margin-bottom:10px"><span>${esc(state.toast.text)}</span><button id="btnAuthToastX">✕</button></div>` : "";
+
+    if(state.authMode === "register"){
+      shell.innerHTML = `${authHeader}
+        <div class="login-wrap" style="max-width:430px;margin:5vh auto">
+          ${toastHtml}
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+              ${logoSvg(36)}
+              <div>
+                <h2 style="font-size:16px">New Member Registration</h2>
+                <div class="muted">Requires Admin or Manager approval</div>
+              </div>
+            </div>
+            <div class="form-grid">
+              <label class="span2">Full Name *
+                <input type="text" id="regName" placeholder="e.g. Amit Verma">
+              </label>
+              <label>Mobile No. * (10 digits)
+                <input type="tel" inputmode="numeric" id="regMobile" maxlength="15" placeholder="e.g. 9876543210">
+              </label>
+              <label>Login User ID *
+                <input type="text" id="regUid" autocapitalize="none" spellcheck="false" placeholder="e.g. amit01">
+              </label>
+              <label>Shop
+                <select id="regShop"><option value="all">All Shops</option>${SHOPS.map(s=>`<option value="${s.key}">${esc(s.name)}</option>`).join("")}</select>
+              </label>
+              <label>Role
+                <select id="regRole">
+                  <option value="supervisor">Supervisor</option>
+                  <option value="incharge">Plant Incharge</option>
+                </select>
+              </label>
+              <label>Password * (4+ chars)
+                <input type="password" id="regPin" placeholder="Create password">
+              </label>
+              <label>Confirm Password *
+                <input type="password" id="regPin2" placeholder="Re-enter password">
+              </label>
+            </div>
+            <button class="teal btn-block" style="margin-top:14px" id="btnDoReg">Submit Registration</button>
+            <div id="regErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
+            <div class="auth-links">
+              <button type="button" class="link-btn" id="goBackLogin">← Back to Sign In</button>
+            </div>
+          </div>
+        </div>`;
+
+      const nmEl = document.getElementById("regName");
+      const uidEl = document.getElementById("regUid");
+      nmEl.oninput = () => {
+        if(!uidEl.dataset.touched) uidEl.value = nmEl.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+      };
+      uidEl.oninput = () => { uidEl.dataset.touched = "1"; };
+
+      document.getElementById("goBackLogin").onclick = () => { state.authMode = "login"; state.toast = null; render(); };
+      if(document.getElementById("btnAuthToastX")) document.getElementById("btnAuthToastX").onclick = () => { state.toast = null; render(); };
+
+      document.getElementById("btnDoReg").onclick = () => {
+        const name = nmEl.value.trim();
+        const mobile = cleanPhone(document.getElementById("regMobile").value);
+        const loginId = uidEl.value.trim().toLowerCase().replace(/\s+/g, "");
+        const shop = document.getElementById("regShop").value;
+        const role = document.getElementById("regRole").value;
+        const pin = document.getElementById("regPin").value.trim();
+        const pin2 = document.getElementById("regPin2").value.trim();
+        const errEl = document.getElementById("regErr");
+
+        if(!name || mobile.length < 10 || !loginId){
+          errEl.textContent = "Enter Full Name, valid 10-digit Mobile No., and User ID.";
+          return;
+        }
+        if(pin.length < 4){
+          errEl.textContent = "Password must be at least 4 characters.";
+          return;
+        }
+        if(pin !== pin2){
+          errEl.textContent = "Passwords do not match.";
+          return;
+        }
+        if(state.users.some(x => String(x.loginId || "").toLowerCase() === loginId)){
+          errEl.textContent = `User ID '${loginId}' is already taken.`;
+          return;
+        }
+        state.users.push({
+          id: uid(), loginId, name, mobile, pin, role, shop, shift: "AB",
+          responsibility: "Self-Registered (" + role + ")",
+          blocked: false, pending: true
+        });
+        logAudit("Self-Registered", "Members", loginId, `${name} · Mob ${mobile} (Pending Approval)`);
+        saveState();
+        state.authMode = "login";
+        notify("ok", "Registration submitted! Ask Admin or Manager to approve your account.");
+        render();
+      };
+      return;
+    }
+
+    if(state.authMode === "forgot"){
+      shell.innerHTML = `${authHeader}
+        <div class="login-wrap" style="max-width:410px;margin:6vh auto">
+          ${toastHtml}
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+              ${logoSvg(36)}
+              <div>
+                <h2 style="font-size:16px">Reset Password</h2>
+                <div class="muted">Verify with your User ID, Name &amp; Mobile No.</div>
+              </div>
+            </div>
+            <label>User ID *
+              <input type="text" id="fpUid" autocapitalize="none" spellcheck="false" placeholder="Enter your User ID">
+            </label>
+            <label style="margin-top:10px">Full Name *
+              <input type="text" id="fpName" placeholder="Exact name registered in app">
+            </label>
+            <label style="margin-top:10px">Mobile No. *
+              <input type="tel" inputmode="numeric" id="fpMobile" maxlength="15" placeholder="Registered 10-digit mobile number">
+            </label>
+            <label style="margin-top:10px">New Password * (4+ chars)
+              <input type="password" id="fpNewPin" placeholder="Enter new password">
+            </label>
+            <label style="margin-top:10px">Confirm New Password *
+              <input type="password" id="fpNewPin2" placeholder="Re-enter new password">
+            </label>
+            <button class="teal btn-block" style="margin-top:14px" id="btnDoReset">Verify &amp; Reset Password</button>
+            <div id="fpErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
+            <div class="auth-links">
+              <button type="button" class="link-btn" id="goBackLoginFp">← Back to Sign In</button>
+            </div>
+          </div>
+        </div>`;
+
+      document.getElementById("goBackLoginFp").onclick = () => { state.authMode = "login"; state.toast = null; render(); };
+      if(document.getElementById("btnAuthToastX")) document.getElementById("btnAuthToastX").onclick = () => { state.toast = null; render(); };
+
+      document.getElementById("btnDoReset").onclick = () => {
+        const uidRaw = document.getElementById("fpUid").value.trim().toLowerCase();
+        const nameRaw = document.getElementById("fpName").value.trim().toLowerCase();
+        const mobRaw = cleanPhone(document.getElementById("fpMobile").value);
+        const newPin = document.getElementById("fpNewPin").value.trim();
+        const newPin2 = document.getElementById("fpNewPin2").value.trim();
+        const errEl = document.getElementById("fpErr");
+
+        if(!uidRaw || !nameRaw || mobRaw.length < 10){
+          errEl.textContent = "Enter User ID, Full Name, and 10-digit Mobile No.";
+          return;
+        }
+        if(newPin.length < 4){
+          errEl.textContent = "New password must be at least 4 characters.";
+          return;
+        }
+        if(newPin !== newPin2){
+          errEl.textContent = "New passwords do not match.";
+          return;
+        }
+        const u = state.users.find(x => String(x.loginId || "").toLowerCase() === uidRaw);
+        if(!u){
+          errEl.textContent = "No member found with that User ID.";
+          return;
+        }
+        const savedMob = cleanPhone(u.mobile);
+        if(!savedMob){
+          errEl.textContent = "No mobile number saved on this account. Ask Admin to reset your password.";
+          return;
+        }
+        if(String(u.name || "").trim().toLowerCase() !== nameRaw || savedMob.slice(-10) !== mobRaw.slice(-10)){
+          errEl.textContent = "Name or Mobile Number does not match our records.";
+          return;
+        }
+        u.pin = newPin;
+        logAudit("Password Reset (Self)", "Account", u.loginId, `${u.name} reset password via Name & Mobile`);
+        saveState();
+        state.authMode = "login";
+        notify("ok", "Password reset successful! Sign in with your new password.");
+        render();
+      };
+      return;
+    }
+
+    shell.innerHTML = `${authHeader}
       <div class="login-wrap">
+        ${toastHtml}
         <div class="card">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
             ${logoSvg(38)}
@@ -983,8 +1186,16 @@ function render(){
           </label>
           <button class="teal btn-block" style="margin-top:14px" id="btnSignIn">Sign In</button>
           <div id="loginErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
+          <div class="auth-links">
+            <button type="button" class="link-btn" id="btnGoReg">New Member? Register</button>
+            <button type="button" class="link-btn" id="btnGoForgot">Forgot Password?</button>
+          </div>
         </div>
       </div>`;
+    if(document.getElementById("btnAuthToastX")) document.getElementById("btnAuthToastX").onclick = () => { state.toast = null; render(); };
+    document.getElementById("btnGoReg").onclick = () => { state.authMode = "register"; state.toast = null; render(); };
+    document.getElementById("btnGoForgot").onclick = () => { state.authMode = "forgot"; state.toast = null; render(); };
+
     const doLogin = () => {
       const uidRaw = document.getElementById("loginUid").value.trim().toLowerCase();
       const pin = document.getElementById("loginPin").value.trim();
@@ -996,6 +1207,10 @@ function render(){
       const u = state.users.find(x => String(x.loginId || "").toLowerCase() === uidRaw);
       if(!u || String(u.pin) !== pin){
         errEl.textContent = "Invalid User ID or Password.";
+        return;
+      }
+      if(u.pending){
+        errEl.textContent = "Account is pending Admin/Manager approval.";
         return;
       }
       if(u.blocked){
@@ -2524,26 +2739,51 @@ function renderTargetsTab(el){
   });
 }
 
-/* TAB 7: MEMBERS (Separated from Targets; Manages Login User IDs, Passwords & Roles) */
+/* TAB 7: MEMBERS (Separated from Targets; Manages Login User IDs, Mobile No., Approvals, Passwords & Roles) */
 function renderMembersTab(el){
   const roles = isAdmin()
     ? [["admin","Admin"],["manager","Manager"],["incharge","Plant Incharge"],["supervisor","Supervisor"]]
     : [["incharge","Plant Incharge"],["supervisor","Supervisor"],["manager","Manager"]];
 
+  const pendingUsers = state.users.filter(u => u.pending);
   /* Hide Admin account row from non-admin users so Admin info stays private */
-  const visibleUsers = isAdmin() ? state.users : state.users.filter(u => u.role !== "admin");
+  const visibleUsers = (isAdmin() ? state.users : state.users.filter(u => u.role !== "admin")).filter(u => !u.pending);
 
   el.innerHTML = `
+    ${(canManageMembers() && pendingUsers.length) ? `
+      <div class="card" style="border-left:4px solid var(--warn)">
+        <div class="card-hd">
+          <h2>Pending Registration Requests (${pendingUsers.length})</h2>
+          <span class="pill warn">Approval Needed</span>
+        </div>
+        <div class="item-list">
+          ${pendingUsers.map(u => `
+            <div class="item-row">
+              <div class="item-main">
+                <div class="item-title">${esc(u.name)} <span class="pill warn">${esc(u.role.toUpperCase())}</span></div>
+                <div class="item-meta">ID: <b>${esc(u.loginId)}</b> · Mobile: <b>${esc(u.mobile || "—")}</b> · Shop: ${esc(u.shop)}</div>
+              </div>
+              <div class="item-right">
+                <button class="ok sm" data-appmb="${esc(u.id)}">Approve</button>
+                <button class="bad sm" data-rejmb="${esc(u.id)}">Reject</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    ` : ""}
+
     ${canManageMembers() ? `
       <div class="card">
         <div class="card-hd"><h2>Add Member</h2></div>
         <div class="form-grid">
           <label>Full Name *<input id="mbName" placeholder="Full Name"></label>
+          <label>Mobile No. (for Password Reset)<input type="tel" inputmode="numeric" id="mbMobile" maxlength="15" placeholder="e.g. 9876543210"></label>
           <label>Login User ID *<input id="mbLoginId" autocapitalize="none" spellcheck="false" placeholder="e.g. rahul01"></label>
           <label>Password * (4+ chars)<input id="mbPin" placeholder="Set password"></label>
           <label>Role<select id="mbRole">${roles.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join("")}</select></label>
           <label>Shop<select id="mbShop"><option value="all">All Shops</option>${SHOPS.map(s=>`<option value="${s.key}">${esc(s.name)}</option>`).join("")}</select></label>
-          <label>Responsibility<input id="mbResp" placeholder="Assigned duty"></label>
+          <label class="span2">Responsibility<input id="mbResp" placeholder="Assigned duty"></label>
         </div>
         <button class="primary btn-block" style="margin-top:10px" id="btnAddMb">+ Add Member</button>
       </div>
@@ -2559,7 +2799,7 @@ function renderMembersTab(el){
             <div class="item-main">
               <div class="item-title">${esc(u.name)} <span class="pill">${esc(u.role.toUpperCase())}</span> ${u.id===state.user.id?`<span class="pill teal">You</span>`:""} ${u.blocked?`<span class="pill bad">Blocked</span>`:""}</div>
               <div class="item-meta">
-                ${canSeeId ? `ID: <b>${esc(u.loginId)}</b> · ` : ""}${esc(u.responsibility || "—")}${isAdmin() ? ` · Password: ${esc(u.pin)}` : ""}
+                ${canSeeId ? `ID: <b>${esc(u.loginId)}</b> · ` : ""}${u.mobile ? `Mob: <b>${esc(u.mobile)}</b> · ` : ""}${esc(u.responsibility || "—")}${isAdmin() ? ` · Password: ${esc(u.pin)}` : ""}
               </div>
             </div>
             <div class="item-right">
@@ -2573,6 +2813,27 @@ function renderMembersTab(el){
       </div>
     </div>`;
 
+  el.querySelectorAll("[data-appmb]").forEach(b => b.onclick = () => {
+    if(!canManageMembers()) return;
+    const u = state.users.find(x => x.id === b.dataset.appmb);
+    if(!u) return;
+    u.pending = false;
+    logAudit("Member Approved", "Members", u.loginId, `${u.name} (${u.role})`);
+    notify("ok", `${u.name} approved and can now sign in.`);
+    saveState(); render();
+  });
+
+  el.querySelectorAll("[data-rejmb]").forEach(b => b.onclick = () => {
+    if(!canManageMembers()) return;
+    const u = state.users.find(x => x.id === b.dataset.rejmb);
+    if(!u) return;
+    if(!confirm(`Reject and remove registration for ${u.name}?`)) return;
+    state.users = state.users.filter(x => x.id !== u.id);
+    logAudit("Member Rejected", "Members", u.loginId, u.name);
+    notify("warn", `Registration for ${u.name} rejected.`);
+    saveState(); render();
+  });
+
   if(document.getElementById("btnAddMb")){
     const nmEl = document.getElementById("mbName");
     const idEl = document.getElementById("mbLoginId");
@@ -2585,6 +2846,7 @@ function renderMembersTab(el){
 
     document.getElementById("btnAddMb").onclick = () => {
       const name = nmEl.value.trim();
+      const mobile = cleanPhone(document.getElementById("mbMobile").value);
       const loginId = idEl.value.trim().toLowerCase().replace(/\s+/g, "");
       const pin = document.getElementById("mbPin").value.trim();
       const role = document.getElementById("mbRole").value;
@@ -2596,7 +2858,7 @@ function renderMembersTab(el){
       if(state.users.some(x => String(x.loginId || "").toLowerCase() === loginId)){
         notify("err", `User ID '${loginId}' is already in use.`); render(); return;
       }
-      state.users.push({id:uid(), loginId, name, pin, role, shop, shift:"AB", responsibility: responsibility || role, blocked:false});
+      state.users.push({id:uid(), loginId, name, mobile, pin, role, shop, shift:"AB", responsibility: responsibility || role, blocked:false, pending:false});
       logAudit("Member Added", "Members", loginId, `${name} (${role})`);
       notify("ok", `Member added (Login ID: ${loginId}).`);
       saveState(); render();
@@ -2628,6 +2890,7 @@ function renderMembersTab(el){
         <div class="card-hd"><h2>Admin Modify Member</h2><button class="sm" id="umX">✕</button></div>
         <div class="form-grid">
           <label>Name<input id="umName" value="${esc(u.name)}"></label>
+          <label>Mobile No.<input type="tel" inputmode="numeric" id="umMobile" maxlength="15" value="${esc(u.mobile||"")}" placeholder="10-digit mobile"></label>
           <label>Login User ID<input id="umLoginId" autocapitalize="none" spellcheck="false" value="${esc(u.loginId)}"></label>
           <label>Password<input id="umPin" value="${esc(u.pin)}"></label>
           <label>Role
@@ -2644,7 +2907,7 @@ function renderMembersTab(el){
               <option value="1"${u.blocked?" selected":""}>Blocked</option>
             </select>
           </label>
-          <label>Responsibility<input id="umResp" value="${esc(u.responsibility||"")}"></label>
+          <label class="span2">Responsibility<input id="umResp" value="${esc(u.responsibility||"")}"></label>
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
           <button id="umCancel">Cancel</button>
@@ -2657,6 +2920,7 @@ function renderMembersTab(el){
     bg.querySelector("#umCancel").onclick = close;
     bg.querySelector("#umSave").onclick = () => {
       const nm = bg.querySelector("#umName").value.trim();
+      const mob = cleanPhone(bg.querySelector("#umMobile").value);
       const lid = bg.querySelector("#umLoginId").value.trim().toLowerCase().replace(/\s+/g, "");
       const pn = bg.querySelector("#umPin").value.trim();
       if(!nm || !lid || pn.length < 4){ alert("Enter Name, User ID, and 4+ char Password."); return; }
@@ -2664,6 +2928,7 @@ function renderMembersTab(el){
         alert(`User ID '${lid}' is already taken.`); return;
       }
       u.name = nm;
+      u.mobile = mob;
       u.loginId = lid;
       u.pin = pn;
       u.role = bg.querySelector("#umRole").value;
