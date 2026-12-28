@@ -1008,7 +1008,7 @@ function buildAutoLotRange(group, startSeq, qty, mmyy){
 let state = {
   user: null,
   authMode: "choice",
-  regDraft: {name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", pin:"", pin2:"", botLinked:false, grpJoined:false, uidTouched:false},
+  regDraft: {name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false},
   otpResetStep: 1,
   otpLoginId: "",
   pendingOtps: [],
@@ -1719,7 +1719,7 @@ function loadRegDraft(){
     if(!raw) return;
     const j = JSON.parse(raw);
     if(j && j.regDraft && typeof j.regDraft === "object"){
-      state.regDraft = Object.assign({name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", pin:"", pin2:"", botLinked:false, grpJoined:false, uidTouched:false}, j.regDraft);
+      state.regDraft = Object.assign({name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false}, j.regDraft);
     }
     if(j && j.authMode === "register" && !state.user){
       state.authMode = "register";
@@ -1727,7 +1727,7 @@ function loadRegDraft(){
   }catch(e){}
 }
 function clearRegDraft(){
-  state.regDraft = {name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", pin:"", pin2:"", botLinked:false, grpJoined:false, uidTouched:false};
+  state.regDraft = {name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false};
   try{ sessionStorage.removeItem(REG_DRAFT_KEY); }catch(e){}
 }
 
@@ -2538,6 +2538,18 @@ function render(){
                 </a>
               </div>
 
+              <div class="span2 step-box step-hidden" id="regOtpBox" style="background:var(--input);border:1.5px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <span style="font-size:12.5px;font-weight:800;color:var(--brand)">3. Verify Mobile via OTP</span>
+                  <span class="pill warn" id="regOtpStatus">Pending</span>
+                </div>
+                <button type="button" class="teal btn-block" id="btnSendRegOtp" style="height:38px;font-size:12.5px">📩 Send OTP for Verification</button>
+                <div id="regOtpEntryRow" class="step-hidden" style="display:flex;gap:6px;align-items:center">
+                  <input type="text" inputmode="numeric" id="regOtpIn" maxlength="6" value="${esc(d.regOtp || "")}" placeholder="6-digit OTP" style="margin:0;height:38px;flex:1">
+                  <button type="button" class="ok sm" id="btnVerifyRegOtp" style="height:38px;padding:0 12px">Verify OTP</button>
+                </div>
+              </div>
+
               <div class="span2 form-grid step-box step-hidden" id="regStep4">
                 <label>Shop
                   <select id="regShop"><option value="all"${d.shop==="all"?" selected":""}>All Shops</option>${SHOPS.map(s=>`<option value="${s.key}"${d.shop===s.key?" selected":""}>${esc(s.name)}</option>`).join("")}</select>
@@ -2582,17 +2594,35 @@ function render(){
       const btnOpenBot = document.getElementById("btnOpenBot");
       const btnCheckBot = document.getElementById("btnCheckBot");
       const btnJoinGrp = document.getElementById("btnJoinGrp");
+      const otpBox = document.getElementById("regOtpBox");
+      const otpStatus = document.getElementById("regOtpStatus");
+      const btnSendOtp = document.getElementById("btnSendRegOtp");
+      const otpEntryRow = document.getElementById("regOtpEntryRow");
+      const otpIn = document.getElementById("regOtpIn");
+      const btnVerifyOtp = document.getElementById("btnVerifyRegOtp");
       const btnEl  = document.getElementById("btnDoReg");
       const errEl  = document.getElementById("regErr");
 
       const syncRegSteps = () => {
         d.name = nmEl.value;
-        d.mobile = mobEl.value;
+        const newMob = mobEl.value;
+        if(cleanPhone(newMob) !== cleanPhone(d.mobile)){
+          d.otpSent = false;
+          d.otpVerified = false;
+          d.regOtp = "";
+          if(otpIn) otpIn.value = "";
+        }
+        d.mobile = newMob;
         const curUidVal = uidEl.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
         if(curUidVal !== d.loginId){
           d.botLinked = false;
+          d.otpSent = false;
+          d.otpVerified = false;
+          d.regOtp = "";
+          if(otpIn) otpIn.value = "";
           d.loginId = curUidVal;
         }
+        d.regOtp = otpIn ? otpIn.value.trim() : "";
         d.shop = shopEl.value;
         d.role = roleEl.value;
         d.pin = pinEl.value;
@@ -2619,14 +2649,95 @@ function render(){
         tgStatus.textContent = tgReady ? "✓ Verified" : (d.botLinked ? "Join Group" : "Link Bot");
         tgStatus.className = "pill " + (tgReady ? "ok" : "warn");
 
-        s4El.classList.toggle("step-hidden", !tgReady);
-        s5El.classList.toggle("step-hidden", !tgReady);
+        otpBox.classList.toggle("step-hidden", !tgReady);
+        otpStatus.textContent = d.otpVerified ? "✓ Mobile Verified" : (d.otpSent ? "Enter OTP" : "Send OTP");
+        otpStatus.className = "pill " + (d.otpVerified ? "ok" : "warn");
+        btnSendOtp.textContent = d.otpVerified ? "✓ Mobile OTP Verified" : (d.otpSent ? "↻ Resend OTP" : "📩 Send OTP for Verification");
+        btnSendOtp.className = d.otpVerified ? "ok btn-block" : (d.otpSent ? "btn-block" : "teal btn-block");
+        btnSendOtp.disabled = !!d.otpVerified;
+        otpEntryRow.classList.toggle("step-hidden", !(tgReady && d.otpSent && !d.otpVerified));
+
+        const allVerified = tgReady && d.otpVerified;
+        s4El.classList.toggle("step-hidden", !allVerified);
+        s5El.classList.toggle("step-hidden", !allVerified);
 
         const p1 = d.pin.trim();
         const p2 = d.pin2.trim();
-        const hasPin = tgReady && p1.length >= 4 && p1 === p2;
+        const hasPin = allVerified && p1.length >= 4 && p1 === p2;
         btnEl.classList.toggle("step-hidden", !hasPin);
       };
+
+      btnSendOtp.onclick = () => {
+        const lid = uidEl.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+        const mob = cleanPhone(mobEl.value);
+        if(!d.botLinked || !d.grpJoined){
+          errEl.textContent = "Complete Telegram Bot & Group steps first.";
+          return;
+        }
+        if(location.protocol === "file:"){
+          d.otpSent = true; d.otpVerified = true;
+          syncRegSteps(); return;
+        }
+        btnSendOtp.disabled = true; btnSendOtp.textContent = "Sending OTP...";
+        errEl.textContent = "";
+        fetch("/api/auth/reg-otp/send", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({loginId: lid, name: nmEl.value.trim(), mobile: mob})
+        })
+          .then(r => r.json().then(j => ({ok: r.ok, j})))
+          .then(({ok, j}) => {
+            btnSendOtp.disabled = false;
+            if(!ok){
+              btnSendOtp.textContent = "📩 Send OTP for Verification";
+              errEl.textContent = j.error || "Could not send OTP.";
+              return;
+            }
+            d.otpSent = true;
+            d.otpVerified = false;
+            errEl.textContent = "";
+            syncRegSteps();
+            if(otpIn) otpIn.focus();
+          })
+          .catch(() => {
+            btnSendOtp.disabled = false;
+            btnSendOtp.textContent = "📩 Send OTP for Verification";
+            errEl.textContent = "Server unreachable. Check internet connection.";
+          });
+      };
+
+      btnVerifyOtp.onclick = () => {
+        const lid = uidEl.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+        const mob = cleanPhone(mobEl.value);
+        const otp = otpIn.value.trim();
+        if(otp.length !== 6){
+          errEl.textContent = "Enter the 6-digit OTP sent to Telegram.";
+          return;
+        }
+        btnVerifyOtp.disabled = true; btnVerifyOtp.textContent = "...";
+        errEl.textContent = "";
+        fetch("/api/auth/reg-otp/verify", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({loginId: lid, mobile: mob, otp})
+        })
+          .then(r => r.json().then(j => ({ok: r.ok, j})))
+          .then(({ok, j}) => {
+            btnVerifyOtp.disabled = false; btnVerifyOtp.textContent = "Verify OTP";
+            if(!ok){
+              errEl.textContent = j.error || "Invalid OTP.";
+              return;
+            }
+            d.otpVerified = true;
+            errEl.textContent = "";
+            syncRegSteps();
+          })
+          .catch(() => {
+            btnVerifyOtp.disabled = false; btnVerifyOtp.textContent = "Verify OTP";
+            errEl.textContent = "Server unreachable. Check internet connection.";
+          });
+      };
+      otpIn.oninput = syncRegSteps;
 
       const checkBotLink = (silent=false) => {
         const lid = uidEl.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
@@ -2699,8 +2810,8 @@ function render(){
           errEl.textContent = "Enter Full Name, 10-digit Mobile No., and User ID.";
           return;
         }
-        if(!d.botLinked || !d.grpJoined){
-          errEl.textContent = "Link @TriveniUnit5Bot and join the Plant Telegram Group first.";
+        if(!d.botLinked || !d.grpJoined || !d.otpVerified){
+          errEl.textContent = "Complete Telegram Bot, Group, and Mobile OTP verification first.";
           return;
         }
         if(pin.length < 4){
