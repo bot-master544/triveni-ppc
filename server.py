@@ -3,12 +3,19 @@ import re
 import time
 import json
 import secrets
+import base64
 import sqlite3
 import shutil
 import threading
 import urllib.request
 import urllib.error
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def now_ist():
+    return datetime.now(IST)
 try:
     import requests as _requests
     _TG_SESSION = _requests.Session()
@@ -27,11 +34,11 @@ SECRET_FILE = os.path.join(BASE_DIR, ".secret_key")
 ALLOWED_PATHS = {"ppc/state", "ppc_v8/state", "ppc_v7/state", "ppc_v6/state", "allshops/state"}
 MAX_BACKUPS = 14
 OTP_TTL_SECONDS = 600  # 10 minutes
-GROQ_API_BASE = "https://api.groq.com/openai/v1"
-GROQ_CHAT_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
-GROQ_STT_MODELS = ["whisper-large-v3-turbo", "whisper-large-v3"]
+GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+GEMINI_CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-helium", "gemini-3.8-flash"]
+GEMINI_STT_MODELS = ["gemini-3.5-flash-lite", "gemini-helium", "gemini-3.8-flash"]
 AI_MAX_AUDIO_BYTES = 2 * 1024 * 1024  # 2 MB cap (~10s mobile clip is ~50-200 KB)
-AI_RATE_LIMIT_PER_MIN = 12  # per-user guard to protect Groq Free 10 RPM org cap
+AI_RATE_LIMIT_PER_MIN = 12  # per-user guard for free-tier RPM
 AI_VALID_TABS = {"home", "mc", "fab", "nc", "fit", "lots", "stock", "targets", "reports", "members", "admin"}
 _ai_rate_lock = threading.Lock()
 _ai_user_reqs = {}
@@ -141,7 +148,7 @@ def init_db():
 
 def create_daily_backup():
     global _last_backup_date
-    today = datetime.now().strftime("%Y-%m-%d")
+    today = now_ist().strftime("%Y-%m-%d")
     if _last_backup_date == today:
         return
     if not os.path.exists(DB_PATH):
@@ -218,7 +225,7 @@ def get_version(path="ppc/state"):
 
 
 def save_doc(path, payload):
-    now_str = datetime.now().isoformat(timespec="seconds")
+    now_str = now_ist().isoformat(timespec="seconds")
     raw_json = json.dumps(payload, separators=(",", ":"))
     with get_conn() as conn:
         conn.execute("BEGIN IMMEDIATE")
@@ -242,7 +249,7 @@ def save_tg_link(login_id, chat_id):
     cid = str(chat_id or "").strip()
     if not lid or not _is_private_chat_id(cid):
         return
-    now_str = datetime.now().isoformat(timespec="seconds")
+    now_str = now_ist().isoformat(timespec="seconds")
     with get_conn() as conn:
         conn.execute(
             "INSERT OR REPLACE INTO tg_links (login_id, chat_id, updated_at) VALUES (?, ?, ?)",
@@ -305,12 +312,12 @@ def _sanitize_state(data):
         tg["botToken"] = ""
         out["telegram"] = tg
     ai_cfg = out.get("ai") if isinstance(out.get("ai"), dict) else {}
-    env_groq = os.environ.get("GROQ_API_KEY", "").strip()
-    saved_groq = str(ai_cfg.get("groqApiKey", "")).strip()
+    env_gem = os.environ.get("GEMINI_API_KEY", "").strip()
+    saved_gem = str(ai_cfg.get("geminiApiKey", "")).strip()
     out["ai"] = {
-        "configured": bool(env_groq or saved_groq),
-        "source": "env" if env_groq else ("admin" if saved_groq else ""),
-        "groqApiKey": "",
+        "configured": bool(env_gem or saved_gem),
+        "source": "env" if env_gem else ("admin" if saved_gem else ""),
+        "geminiApiKey": "",
     }
     return out
 
@@ -373,7 +380,7 @@ def _preserve_secrets_on_put(existing, incoming, actor):
         in_tg.pop("configured", None)
         incoming["telegram"] = in_tg
 
-    # Preserve Groq AI API key when incoming is blank (unless Admin clears via /api/ai/config)
+    # Preserve Gemini API key when incoming is blank (unless Admin clears via /api/ai/config)
     ex_ai = existing.get("ai") if isinstance(existing.get("ai"), dict) else {}
     in_ai = incoming.get("ai") if isinstance(incoming.get("ai"), dict) else {}
     if actor and actor.get("role") != "admin":
@@ -382,8 +389,8 @@ def _preserve_secrets_on_put(existing, incoming, actor):
         else:
             incoming.pop("ai", None)
     else:
-        kept_key = str(in_ai.get("groqApiKey", "")).strip() or str(ex_ai.get("groqApiKey", "")).strip()
-        incoming["ai"] = {"groqApiKey": kept_key}
+        kept_key = str(in_ai.get("geminiApiKey", "")).strip() or str(ex_ai.get("geminiApiKey", "")).strip()
+        incoming["ai"] = {"geminiApiKey": kept_key}
 
     # Non-admins cannot alter role hierarchy
     if actor and actor.get("role") != "admin" and isinstance(existing.get("roles"), list):
@@ -499,7 +506,7 @@ def api_auth_login():
     if user.get("blocked"):
         return jsonify({"error": "Account disabled."}), 403
 
-    now_str = datetime.now().strftime("%d/%m/%Y, %H:%M:%S")
+    now_str = now_ist().strftime("%d/%m/%Y, %I:%M:%S %p")
     user["lastLogin"] = now_str
     logs = data.get("loginLogs") if isinstance(data.get("loginLogs"), list) else []
     logs.insert(0, {
@@ -509,7 +516,7 @@ def api_auth_login():
         "name": user.get("name"),
         "role": user.get("role"),
         "at": now_str,
-        "date": datetime.now().strftime("%Y-%m-%d"),
+        "date": now_ist().strftime("%Y-%m-%d"),
         "device": device or "Web",
     })
     data["loginLogs"] = logs[:100]
@@ -552,7 +559,7 @@ def api_reg_otp_send():
 
     otp_code = str(secrets.randbelow(900000) + 100000)
     expires_at = int(time.time()) + OTP_TTL_SECONDS
-    now_str = datetime.now().strftime("%H:%M:%S")
+    now_str = now_ist().strftime("%H:%M:%S")
     mob10 = mobile[-10:]
 
     with get_conn() as conn:
@@ -665,7 +672,7 @@ def api_auth_register():
     _set_user_pin(new_user, pin)
     data.setdefault("users", []).append(new_user)
 
-    now_str = datetime.now().strftime("%d/%m/%Y, %H:%M:%S")
+    now_str = now_ist().strftime("%d/%m/%Y, %I:%M:%S %p")
     data.setdefault("audit", []).insert(0, {
         "id": f"aud_{int(time.time()*1000)}",
         "at": now_str,
@@ -684,8 +691,8 @@ def api_auth_register():
         "roles": ["admin", "manager"],
         "by": name,
         "byId": new_user["id"],
-        "at": datetime.now().strftime("%H:%M"),
-        "date": datetime.now().strftime("%Y-%m-%d"),
+        "at": now_ist().strftime("%I:%M %p"),
+        "date": now_ist().strftime("%Y-%m-%d"),
         "readBy": [],
     })
     data["notifications"] = data["notifications"][:60]
@@ -724,7 +731,7 @@ def api_auth_change_password():
     _set_user_pin(target, new_pin)
     data.setdefault("audit", []).insert(0, {
         "id": f"pwd_{int(time.time()*1000)}",
-        "at": datetime.now().strftime("%d/%m/%Y, %H:%M:%S"),
+        "at": now_ist().strftime("%d/%m/%Y, %I:%M:%S %p"),
         "by": f"{actor.get('name')} ({actor.get('role')})",
         "action": "Password Changed" if is_self else "Admin Reset Password",
         "shop": "Account",
@@ -845,7 +852,7 @@ def api_verify_submission(sub_id):
     if target.get("verified"):
         return jsonify({"ok": True, "v": get_version("ppc/state")})
 
-    now_str = datetime.now().strftime("%d/%m/%Y, %H:%M:%S")
+    now_str = now_ist().strftime("%d/%m/%Y, %I:%M:%S %p")
     target["verified"] = True
     target["verifiedBy"] = actor.get("name", "")
     target["verifiedAt"] = now_str
@@ -890,7 +897,7 @@ def api_otp_request():
 
     otp_code = str(secrets.randbelow(900000) + 100000)
     expires_at = int(time.time()) + OTP_TTL_SECONDS
-    now_str = datetime.now().strftime("%H:%M:%S")
+    now_str = now_ist().strftime("%H:%M:%S")
 
     with get_conn() as conn:
         conn.execute(
@@ -998,7 +1005,7 @@ def api_otp_verify():
     audit = data.get("audit", [])
     audit.insert(0, {
         "id": f"otp_{now_ts}",
-        "at": datetime.now().strftime("%d/%m/%Y, %H:%M:%S"),
+        "at": now_ist().strftime("%d/%m/%Y, %I:%M:%S %p"),
         "by": f"{login_id} (Telegram OTP)",
         "action": "Password Reset (OTP)",
         "shop": "Account",
@@ -1260,15 +1267,15 @@ def api_telegram_test():
 
 
 
-# === GURU HYBRID AI (GROQ FREE TIER: WHISPER STT + CHAT + FEEDBACK) ===
-def _get_groq_api_key(data=None):
-    env_key = os.environ.get("GROQ_API_KEY", "").strip()
+# === GURU HYBRID AI (GOOGLE AI STUDIO / GEMINI FREE TIER: AUDIO STT + CHAT + FEEDBACK) ===
+def _get_gemini_api_key(data=None):
+    env_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if env_key:
         return env_key, "env"
     if data is None:
         data, _, _ = get_doc("ppc/state")
     if isinstance(data, dict) and isinstance(data.get("ai"), dict):
-        saved = str(data["ai"].get("groqApiKey", "")).strip()
+        saved = str(data["ai"].get("geminiApiKey", "")).strip()
         if saved:
             return saved, "admin"
     return "", ""
@@ -1290,7 +1297,7 @@ def _ai_check_rate_limit(user_id):
 def _ai_whole(v):
     try:
         n = float(v)
-        if n != n:  # NaN check
+        if n != n:
             return 0
         return max(0, int(round(n)))
     except Exception:
@@ -1314,8 +1321,8 @@ def _ai_tab_allowed(data, actor, tab_key):
 
 
 def _build_ai_plant_context(data, actor):
-    """Build a compact, role-gated, PII-free live plant summary for Groq AI."""
-    today = datetime.now().strftime("%Y-%m-%d")
+    """Build a compact, role-gated, PII-free live plant summary for Gemini."""
+    today = now_ist().strftime("%Y-%m-%d")
     features = data.get("features") if isinstance(data.get("features"), dict) else {}
     must_ver = bool(features.get("requireVerifiedForDownstream", False))
     use_buf = bool(features.get("enableBufferOpeningStock", True))
@@ -1534,10 +1541,9 @@ def _extract_ai_json(raw_text):
     return None
 
 
-def _groq_post_json(api_key, endpoint, payload, timeout=12):
-    url = f"{GROQ_API_BASE}{endpoint}"
+def _gemini_generate(api_key, model, payload, timeout=14):
+    url = f"{GEMINI_API_BASE}/{model}:generateContent?key={api_key}"
     headers = {
-        "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
         "User-Agent": "TriveniPPC/1.0",
     }
@@ -1565,133 +1571,112 @@ def _groq_post_json(api_key, endpoint, payload, timeout=12):
         return he.code, err_body
 
 
-def _build_multipart_body(fields, file_field, filename, content_bytes, content_type):
-    boundary = f"----TriveniPPC{secrets.token_hex(12)}"
-    parts = []
-    for k, v in fields:
-        parts.append(f"--{boundary}\r\n".encode("utf-8"))
-        parts.append(f'Content-Disposition: form-data; name="{k}"\r\n\r\n'.encode("utf-8"))
-        parts.append(f"{v}\r\n".encode("utf-8"))
-    safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", str(filename or "audio.webm"))
-    parts.append(f"--{boundary}\r\n".encode("utf-8"))
-    parts.append(
-        f'Content-Disposition: form-data; name="{file_field}"; filename="{safe_name}"\r\n'.encode("utf-8")
-    )
-    parts.append(f"Content-Type: {content_type or 'application/octet-stream'}\r\n\r\n".encode("utf-8"))
-    parts.append(content_bytes)
-    parts.append(b"\r\n")
-    parts.append(f"--{boundary}--\r\n".encode("utf-8"))
-    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
+def _extract_gemini_text(body):
+    if not isinstance(body, dict):
+        return ""
+    cands = body.get("candidates") or []
+    if not cands or not isinstance(cands[0], dict):
+        return ""
+    content = cands[0].get("content") or {}
+    parts = content.get("parts") or []
+    texts = [str(p.get("text", "")) for p in parts if isinstance(p, dict) and p.get("text")]
+    return "".join(texts).strip()
 
 
-def _groq_post_multipart(api_key, endpoint, fields, filename, content_bytes, content_type, timeout=14):
-    url = f"{GROQ_API_BASE}{endpoint}"
-    if _TG_SESSION is not None:
-        data_dict = {k: v for k, v in fields}
-        files_dict = {"file": (filename, content_bytes, content_type)}
-        resp = _TG_SESSION.post(
-            url,
-            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "TriveniPPC/1.0"},
-            data=data_dict,
-            files=files_dict,
-            timeout=timeout,
-        )
-        try:
-            body = resp.json()
-        except Exception:
-            body = {"raw": resp.text[:300]}
-        return resp.status_code, body
-    raw_body, ctype_hdr = _build_multipart_body(fields, "file", filename, content_bytes, content_type)
-    req = urllib.request.Request(
-        url,
-        data=raw_body,
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": ctype_hdr,
-            "User-Agent": "TriveniPPC/1.0",
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return r.status, json.loads(r.read().decode("utf-8"))
-    except urllib.error.HTTPError as he:
-        try:
-            err_body = json.loads(he.read().decode("utf-8"))
-        except Exception:
-            err_body = {"error": {"message": str(he)}}
-        return he.code, err_body
+def _call_gemini_chat(api_key, sys_prompt, history, query, max_tokens=420, json_mode=True):
+    contents = []
+    for h in (history or [])[-4:]:
+        if not isinstance(h, dict):
+            continue
+        r = "model" if h.get("role") in ("bot", "assistant", "model") else "user"
+        c = str(h.get("text", "")).strip()[:280]
+        if c:
+            contents.append({"role": r, "parts": [{"text": c}]})
+    contents.append({"role": "user", "parts": [{"text": query}]})
 
+    gen_cfg = {
+        "temperature": 0.25,
+        "maxOutputTokens": max_tokens,
+    }
+    if json_mode:
+        gen_cfg["responseMimeType"] = "application/json"
 
-def _call_groq_chat(api_key, messages, max_tokens=380):
+    payload = {
+        "system_instruction": {"parts": [{"text": sys_prompt}]},
+        "contents": contents,
+        "generationConfig": gen_cfg,
+    }
+
     last_err = ""
     saw_429 = False
-    for model in GROQ_CHAT_MODELS:
-        payload = {
-            "model": model,
-            "messages": messages,
-            "temperature": 0.25,
-            "max_completion_tokens": max_tokens,
-        }
-        if model.startswith("openai/gpt-oss"):
-            payload["reasoning_effort"] = "low"
+    for model in GEMINI_CHAT_MODELS:
         try:
-            status, body = _groq_post_json(api_key, "/chat/completions", payload, timeout=12)
+            status, body = _gemini_generate(api_key, model, payload, timeout=14)
         except Exception as e:
             last_err = str(e)
             continue
-        if status == 200 and isinstance(body, dict):
-            choices = body.get("choices") or []
-            if choices and isinstance(choices[0], dict):
-                msg = choices[0].get("message") or {}
-                content = msg.get("content") or ""
-                if content:
-                    return True, content, model, ""
+        if status == 200:
+            txt = _extract_gemini_text(body)
+            if txt:
+                return True, txt, model, ""
         if status == 429:
             saw_429 = True
-            last_err = "Groq free rate limit reached."
+            last_err = "Gemini free rate limit reached."
             continue
-        if status in (400, 404):
-            err_msg = ((body.get("error") or {}).get("message") if isinstance(body, dict) else str(body)) or f"HTTP {status}"
+        if status in (400, 403):
+            err_msg = ((body.get("error") or {}).get("message") if isinstance(body, dict) else f"HTTP {status}")
+            if "API key" in str(err_msg) or status == 403:
+                return False, "", model, f"Invalid GEMINI_API_KEY: {err_msg}"
             last_err = err_msg
             continue
-        if status >= 500:
-            last_err = f"Groq upstream error ({status})."
+        if status == 404 or status >= 500:
+            last_err = ((body.get("error") or {}).get("message") if isinstance(body, dict) else f"HTTP {status}")
             continue
-        if status == 401:
-            return False, "", model, "Invalid GROQ_API_KEY."
         last_err = ((body.get("error") or {}).get("message") if isinstance(body, dict) else f"HTTP {status}")
-    return False, "", "", ("rate_limit" if saw_429 else (last_err or "AI unavailable."))
+    return False, "", "", ("rate_limit" if saw_429 else (last_err or "Gemini AI unavailable."))
 
 
-def _call_groq_stt(api_key, audio_bytes, filename, content_type, lang):
-    prompt = (
-        "Triveni Almirah PPC shop floor: Machine Shop, Fabrication, Powder Coating, Fitting Shop, "
-        "Lot Register, Shift A, Shift B, 7K00011226, 8K, Urvashi, Mohini, Gomti, Swati, Ganga, "
-        "Bhagyalaxmi, Kadambari, Malti, Tijori, Annapurna, Rani, body, door, stock, pending, verify, report, PDF."
+def _call_gemini_stt(api_key, audio_bytes, mime_type, lang):
+    b64_audio = base64.b64encode(audio_bytes).decode("ascii")
+    lang_hint = (
+        "Transcribe in Hindi (Devanagari) or Hinglish as spoken." if lang == "hi"
+        else ("Transcribe in English as spoken." if lang == "en"
+              else "Transcribe accurately in English, Hindi, or Hinglish as spoken.")
     )
+    prompt = (
+        f"You are a speech-to-text transcriber for Triveni Almirah PPC factory app. {lang_hint} "
+        "Common words: Machine Shop, Fabrication, Powder Coating, Fitting Shop, Lot Register, Shift A, Shift B, "
+        "7K00011226, 8K, Urvashi, Mohini, Gomti, Swati, Ganga, Bhagyalaxmi, Kadambari, Malti, Tijori, Annapurna, Rani, "
+        "body, door, stock, pending, verify, report, PDF. "
+        "Return ONLY the exact spoken transcript with no extra words, quotes, or explanation."
+    )
+    payload = {
+        "contents": [{
+            "role": "user",
+            "parts": [
+                {"text": prompt},
+                {"inline_data": {"mime_type": mime_type, "data": b64_audio}},
+            ],
+        }],
+        "generationConfig": {"temperature": 0.0, "maxOutputTokens": 120},
+    }
     last_err = ""
     saw_429 = False
-    for model in GROQ_STT_MODELS:
-        fields = [("model", model), ("response_format", "json"), ("temperature", "0"), ("prompt", prompt)]
-        if lang == "hi":
-            fields.append(("language", "hi"))
-        elif lang == "en":
-            fields.append(("language", "en"))
+    for model in GEMINI_STT_MODELS:
         try:
-            status, body = _groq_post_multipart(api_key, "/audio/transcriptions", fields, filename, audio_bytes, content_type, timeout=14)
+            status, body = _gemini_generate(api_key, model, payload, timeout=16)
         except Exception as e:
             last_err = str(e)
             continue
-        if status == 200 and isinstance(body, dict):
-            text = str(body.get("text", "")).strip()
-            return True, text, model, ""
+        if status == 200:
+            txt = _extract_gemini_text(body).strip().strip('"').strip("'")
+            return True, txt, model, ""
         if status == 429:
             saw_429 = True
             last_err = "rate_limit"
             continue
-        if status == 401:
-            return False, "", model, "Invalid GROQ_API_KEY."
+        if status == 403:
+            return False, "", model, "Invalid GEMINI_API_KEY."
         last_err = ((body.get("error") or {}).get("message") if isinstance(body, dict) else f"HTTP {status}")
     return False, "", "", ("rate_limit" if saw_429 else (last_err or "STT unavailable."))
 
@@ -1702,14 +1687,14 @@ def api_ai_status():
     actor = _get_current_user(data)
     if not actor:
         return jsonify({"error": "Authentication required."}), 401
-    key, source = _get_groq_api_key(data)
+    key, source = _get_gemini_api_key(data)
     resp = {
         "configured": bool(key),
         "sttReady": bool(key),
         "source": source,
-        "provider": "groq",
-        "chatModels": GROQ_CHAT_MODELS,
-        "sttModels": GROQ_STT_MODELS,
+        "provider": "gemini",
+        "chatModels": GEMINI_CHAT_MODELS,
+        "sttModels": GEMINI_STT_MODELS,
     }
     if actor.get("role") == "admin":
         try:
@@ -1740,16 +1725,16 @@ def api_ai_config():
         return jsonify({"error": "Only Admin can update AI settings."}), 403
     body = request.get_json(silent=True) or {}
     if body.get("clear"):
-        data["ai"] = {"groqApiKey": ""}
+        data["ai"] = {"geminiApiKey": ""}
         save_doc("ppc/state", data)
-        env_key, src = _get_groq_api_key(data)
+        env_key, src = _get_gemini_api_key(data)
         return jsonify({"ok": True, "configured": bool(env_key), "source": src})
-    new_key = str(body.get("groqApiKey", "")).strip()
+    new_key = str(body.get("geminiApiKey", "")).strip()
     if not new_key:
-        return jsonify({"error": "Paste a valid Groq API key (gsk_...)."}), 400
-    data["ai"] = {"groqApiKey": new_key}
+        return jsonify({"error": "Paste a valid Google AI Studio API key (AIza...)."}), 400
+    data["ai"] = {"geminiApiKey": new_key}
     save_doc("ppc/state", data)
-    return jsonify({"ok": True, "configured": True, "source": "env" if os.environ.get("GROQ_API_KEY", "").strip() else "admin"})
+    return jsonify({"ok": True, "configured": True, "source": "env" if os.environ.get("GEMINI_API_KEY", "").strip() else "admin"})
 
 
 @app.route("/api/ai/test", methods=["POST"])
@@ -1757,20 +1742,23 @@ def api_ai_test():
     data, _, _ = get_or_init_state()
     actor = _get_current_user(data)
     if not actor or actor.get("role") != "admin":
-        return jsonify({"error": "Only Admin can test Groq AI."}), 403
+        return jsonify({"error": "Only Admin can test Gemini AI."}), 403
     body = request.get_json(silent=True) or {}
-    test_key = str(body.get("groqApiKey", "")).strip()
+    test_key = str(body.get("geminiApiKey", "")).strip()
     if not test_key:
-        test_key, _ = _get_groq_api_key(data)
+        test_key, _ = _get_gemini_api_key(data)
     if not test_key:
-        return jsonify({"error": "No GROQ_API_KEY configured yet."}), 400
-    ok, reply, model, err = _call_groq_chat(
+        return jsonify({"error": "No GEMINI_API_KEY configured yet."}), 400
+    ok, reply, model, err = _call_gemini_chat(
         test_key,
-        [{"role": "user", "content": "Reply with exactly: OK"}],
-        max_tokens=20,
+        "Reply with exactly OK.",
+        [],
+        "Ping",
+        max_tokens=16,
+        json_mode=False,
     )
     if not ok:
-        return jsonify({"error": err or "Groq connection failed."}), 502
+        return jsonify({"error": err or "Google AI Studio connection failed."}), 502
     return jsonify({"ok": True, "model": model, "reply": str(reply).strip()[:40]})
 
 
@@ -1780,9 +1768,9 @@ def api_ai_stt():
     actor = _get_current_user(data)
     if not actor:
         return jsonify({"error": "Authentication required."}), 401
-    api_key, _ = _get_groq_api_key(data)
+    api_key, _ = _get_gemini_api_key(data)
     if not api_key:
-        return jsonify({"ok": False, "fallback": True, "reason": "no_key", "error": "Groq key not configured."}), 503
+        return jsonify({"ok": False, "fallback": True, "reason": "no_key", "error": "Gemini key not configured."}), 503
     if not _ai_check_rate_limit(actor.get("id")):
         return jsonify({"ok": False, "fallback": True, "reason": "rate_limit", "error": "Please wait a moment before speaking again."}), 429
     fobj = request.files.get("audio")
@@ -1797,29 +1785,12 @@ def api_ai_stt():
     if lang not in ("hi", "en", "both"):
         lang = "both"
     mime = str(fobj.mimetype or "audio/webm").split(";")[0].strip().lower()
-    ext_map = {
-        "audio/webm": ".webm",
-        "audio/mp4": ".m4a",
-        "audio/m4a": ".m4a",
-        "audio/x-m4a": ".m4a",
-        "audio/aac": ".m4a",
-        "audio/ogg": ".ogg",
-        "audio/wav": ".wav",
-        "audio/x-wav": ".wav",
-        "audio/mpeg": ".mp3",
-    }
-    ext = ext_map.get(mime)
-    orig_name = str(fobj.filename or "").strip().lower()
-    if not ext:
-        for candidate in (".webm", ".m4a", ".mp4", ".ogg", ".wav", ".mp3"):
-            if orig_name.endswith(candidate):
-                ext = candidate
-                break
-        if not ext:
-            ext = ".webm"
-    safe_filename = f"clip{ext}"
-    upload_mime = mime if mime.startswith("audio/") else ("audio/mp4" if ext in (".m4a", ".mp4") else "audio/webm")
-    ok, text, model, err = _call_groq_stt(api_key, audio_bytes, safe_filename, upload_mime, lang)
+    if mime in ("audio/m4a", "audio/x-m4a"):
+        mime = "audio/mp4"
+    elif not mime.startswith("audio/"):
+        orig_name = str(fobj.filename or "").strip().lower()
+        mime = "audio/mp4" if orig_name.endswith((".m4a", ".mp4")) else "audio/webm"
+    ok, text, model, err = _call_gemini_stt(api_key, audio_bytes, mime, lang)
     if not ok:
         code = 429 if err == "rate_limit" else 502
         return jsonify({"ok": False, "fallback": True, "reason": "rate_limit" if err == "rate_limit" else "upstream", "error": err}), code
@@ -1832,9 +1803,9 @@ def api_ai_chat():
     actor = _get_current_user(data)
     if not actor:
         return jsonify({"error": "Authentication required."}), 401
-    api_key, _ = _get_groq_api_key(data)
+    api_key, _ = _get_gemini_api_key(data)
     if not api_key:
-        return jsonify({"ok": False, "fallback": True, "reason": "no_key", "error": "Groq key not configured."}), 503
+        return jsonify({"ok": False, "fallback": True, "reason": "no_key", "error": "Gemini key not configured."}), 503
     if not _ai_check_rate_limit(actor.get("id")):
         return jsonify({"ok": False, "fallback": True, "reason": "rate_limit", "error": "Rate limit reached. Using local Guru."}), 429
 
@@ -1861,17 +1832,7 @@ def api_ai_chat():
         f"LIVE_PLANT_JSON={json.dumps(plant_ctx, ensure_ascii=False, separators=(',', ':'))}"
     )
 
-    messages = [{"role": "system", "content": sys_prompt}]
-    for h in history[-4:]:
-        if not isinstance(h, dict):
-            continue
-        r = "assistant" if h.get("role") in ("bot", "assistant") else "user"
-        c = str(h.get("text", "")).strip()[:280]
-        if c:
-            messages.append({"role": r, "content": c})
-    messages.append({"role": "user", "content": query})
-
-    ok, raw_reply, model, err = _call_groq_chat(api_key, messages, max_tokens=420)
+    ok, raw_reply, model, err = _call_gemini_chat(api_key, sys_prompt, history, query, max_tokens=420, json_mode=True)
     if not ok:
         code = 429 if err == "rate_limit" else 502
         return jsonify({"ok": False, "fallback": True, "reason": "rate_limit" if err == "rate_limit" else "upstream", "error": err}), code
@@ -1906,7 +1867,7 @@ def api_ai_chat():
         "labelEn": lbl_en,
         "labelHi": lbl_hi,
         "model": model,
-        "source": "groq",
+        "source": "gemini",
     })
 
 
@@ -1924,7 +1885,7 @@ def api_ai_feedback():
     source = str(body.get("source", "local")).strip()[:30]
     lang = str(body.get("lang", "both")).strip()[:10]
     role = str(actor.get("role", "user")).strip()[:30]
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+    now_str = now_ist().strftime("%Y-%m-%d %H:%M")
     try:
         with _ai_feedback_lock:
             with get_conn() as conn:
@@ -1947,7 +1908,7 @@ def api_backup():
     actor = _get_current_user(data)
     if not actor or actor.get("role") != "admin":
         return jsonify({"error": "Only Admin can download full database backup."}), 403
-    today = datetime.now().strftime("%Y-%m-%d")
+    today = now_ist().strftime("%Y-%m-%d")
     return Response(
         json.dumps(_sanitize_state(data), indent=2),
         mimetype="application/json",
