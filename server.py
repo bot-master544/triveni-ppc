@@ -35,8 +35,8 @@ ALLOWED_PATHS = {"ppc/state", "ppc_v8/state", "ppc_v7/state", "ppc_v6/state", "a
 MAX_BACKUPS = 14
 OTP_TTL_SECONDS = 600  # 10 minutes
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
-GEMINI_CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-helium", "gemini-3.8-flash"]
-GEMINI_STT_MODELS = ["gemini-3.5-flash-lite", "gemini-helium", "gemini-3.8-flash"]
+GEMINI_CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-helium", "gemini-3.8-flash", "gemini-2.5-flash-lite"]
+GEMINI_STT_MODELS = ["gemini-3.5-flash-lite", "gemini-helium", "gemini-3.8-flash", "gemini-2.5-flash-lite"]
 AI_MAX_AUDIO_BYTES = 2 * 1024 * 1024  # 2 MB cap (~10s mobile clip is ~50-200 KB)
 AI_RATE_LIMIT_PER_MIN = 12  # per-user guard for free-tier RPM
 AI_VALID_TABS = {"home", "mc", "fab", "nc", "fit", "lots", "stock", "targets", "reports", "members", "admin"}
@@ -1267,7 +1267,7 @@ def api_telegram_test():
 
 
 
-# === GURU HYBRID AI (GOOGLE AI STUDIO / GEMINI FREE TIER: AUDIO STT + CHAT + FEEDBACK) ===
+# === VANI HYBRID AI (GOOGLE AI STUDIO / GEMINI FREE TIER: AUDIO STT + CHAT + FEEDBACK) ===
 def _get_gemini_api_key(data=None):
     env_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if env_key:
@@ -1807,7 +1807,7 @@ def api_ai_chat():
     if not api_key:
         return jsonify({"ok": False, "fallback": True, "reason": "no_key", "error": "Gemini key not configured."}), 503
     if not _ai_check_rate_limit(actor.get("id")):
-        return jsonify({"ok": False, "fallback": True, "reason": "rate_limit", "error": "Rate limit reached. Using local Guru."}), 429
+        return jsonify({"ok": False, "fallback": True, "reason": "rate_limit", "error": "Rate limit reached. Using local Vani."}), 429
 
     body = request.get_json(silent=True) or {}
     query = str(body.get("query", "")).strip()[:500]
@@ -1821,7 +1821,7 @@ def api_ai_chat():
 
     plant_ctx = _build_ai_plant_context(data, actor)
     sys_prompt = (
-        "You are Guru (गुरु), the helpful bilingual (English + Hindi) factory voice assistant for Triveni Almirah PPC.\n"
+        "You are Vani (वाणी), the helpful bilingual (English + Hindi) factory voice assistant for Triveni Almirah PPC.\n"
         "Use ONLY the live JSON plant snapshot below for numbers, stock, lots, targets, and permissions.\n"
         "Never invent numbers or lot codes. If data is missing, state it clearly.\n"
         "Never reveal passwords, PINs, mobile numbers, or tokens.\n"
