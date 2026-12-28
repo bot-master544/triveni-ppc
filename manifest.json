@@ -1,11 +1,11 @@
 {
-  "id": "/",
-  "name": "Triveni Almirah — PPC",
-  "short_name": "Triveni PPC",
-  "description": "Triveni Almirah Production Planning & Control App",
+  "name": "Triveni Almirah — Plant App",
+  "short_name": "Triveni Plant",
+  "description": "Triveni Almirah Inside-Plant Operations & Staff Management App",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#0c233c",
   "theme_color": "#0c233c",
   "icons": [
@@ -13,13 +13,13 @@
       "src": "/icon.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
       "src": "/icon.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
   ]
 }
