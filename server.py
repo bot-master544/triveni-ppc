@@ -219,20 +219,22 @@ def api_otp_request():
         )
         conn.commit()
 
-    # Auto-send OTP via Telegram Bot in background so request is instant (prevents 503 worker lock)
+    # Send OTP strictly to member's personal Telegram Chat ID (NEVER to a group for privacy)
     tg_sent = False
     tg_err = ""
-    token, default_chat = _get_telegram_config()
-    target_chat = str(user.get("telegramChatId", "")).strip() or default_chat
-    if token and target_chat:
+    token, _ = _get_telegram_config()
+    personal_chat = str(user.get("telegramChatId", "")).strip()
+    if token and personal_chat and not personal_chat.startswith("-"):
         msg = (
-            f"Triveni Almirah PPC — Password Reset OTP\n\n"
+            f"Triveni Almirah PPC — Private Password Reset OTP\n\n"
             f"Member: {user.get('name', '')} ({login_id})\n"
             f"OTP: {otp_code}\n"
             f"Valid for 10 minutes. Do not share this code."
         )
-        _send_telegram_async(token, target_chat, msg)
+        _send_telegram_async(token, personal_chat, msg)
         tg_sent = True
+    elif not personal_chat or personal_chat.startswith("-"):
+        tg_err = "Personal Telegram Chat ID not set on this account."
 
     return jsonify({
         "ok": True,
@@ -383,14 +385,20 @@ def _send_telegram_async(token, chat_id, text):
 def api_telegram_send():
     body = request.get_json(silent=True) or {}
     text = str(body.get("text", "")).strip()
+    private_only = bool(body.get("privateOnly", False))
     if not text:
         return jsonify({"error": "Message text is required."}), 400
     token, default_chat = _get_telegram_config()
     if not token:
         return jsonify({"error": "Telegram Bot Token not configured in Admin Control."}), 400
-    chat_id = str(body.get("chatId", "")).strip() or default_chat
-    if not chat_id:
-        return jsonify({"error": "No Telegram Chat ID provided for member or default group."}), 400
+    chat_id = str(body.get("chatId", "")).strip()
+    if private_only:
+        if not chat_id or chat_id.startswith("-"):
+            return jsonify({"error": "Personal Telegram Chat ID required (group chats blocked for privacy)."}), 400
+    else:
+        chat_id = chat_id or default_chat
+        if not chat_id:
+            return jsonify({"error": "No Telegram Chat ID provided."}), 400
     _send_telegram_async(token, chat_id, text)
     return jsonify({"ok": True, "queued": True, "chatId": chat_id})
 
