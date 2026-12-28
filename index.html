@@ -1262,6 +1262,59 @@ body.dark .ba-box{background:#0c1524;border-color:#2c3e5a}
   color:#fff;margin-bottom:10px;font-weight:700;font-size:14px;
 }
 
+/* === GEOLOCATION STAFF ATTENDANCE TRACKER === */
+.att-cfg-panel{
+  margin-top:9px;padding:10px 11px;border-radius:11px;
+  background:var(--input);border:1px solid var(--line);
+}
+body.dark .att-cfg-panel{background:#0c1524;border-color:#2c3e5a}
+.att-punch-hero{
+  border:1.5px solid var(--teal);border-radius:16px;padding:16px;
+  background:linear-gradient(180deg,var(--card) 0%,var(--teal-soft) 100%);
+  text-align:center;margin-bottom:12px;
+}
+body.dark .att-punch-hero{
+  background:linear-gradient(180deg,#111c2d 0%,rgba(20,184,166,.12) 100%);
+  border-color:#2dd4bf;
+}
+.att-punch-time{font-size:22px;font-weight:800;color:var(--brand);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.att-punch-btn{
+  width:100%;height:50px;font-size:15.5px;font-weight:800;border-radius:14px;margin-top:12px;
+}
+.att-coords-box{
+  margin-top:10px;padding:9px 11px;border-radius:11px;
+  background:var(--card);border:1px solid var(--line);
+  font-size:12px;color:var(--muted);text-align:left;
+}
+body.dark .att-coords-box{background:#0f1a2c;border-color:#23324a}
+.att-dept-hdr{
+  font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;
+  color:var(--teal-dark);margin:12px 2px 6px;display:flex;justify-content:space-between;align-items:center;
+}
+body.dark .att-dept-hdr{color:#5eead4}
+.att-staff-row{
+  border:1px solid var(--line);border-left:4px solid var(--line);
+  border-radius:12px;padding:10px 12px;background:var(--card);margin-bottom:7px;
+  display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
+}
+.att-staff-row.st-present{border-left-color:var(--ok)}
+.att-staff-row.st-late{border-left-color:var(--warn)}
+.att-staff-row.st-half{border-left-color:#0284c7}
+.att-staff-row.st-leave{border-left-color:#8b5cf6}
+.att-staff-row.st-absent{border-left-color:var(--bad)}
+body.dark .att-staff-row{background:#0f1a2c;border-color:#23324a}
+body.dark .att-staff-row.st-present{border-left-color:var(--ok)}
+body.dark .att-staff-row.st-late{border-left-color:var(--warn)}
+body.dark .att-staff-row.st-half{border-left-color:#38bdf8}
+body.dark .att-staff-row.st-leave{border-left-color:#a78bfa}
+body.dark .att-staff-row.st-absent{border-left-color:var(--bad)}
+.home-att-strip{
+  background:var(--card);border:1.5px solid var(--line);border-left:5px solid var(--teal);
+  border-radius:15px;padding:12px 13px;margin-bottom:12px;box-shadow:var(--shadow);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+}
+body.dark .home-att-strip{background:linear-gradient(180deg,#132036 0%,#0f1a2c 100%);border-color:#23324a;border-left-color:var(--teal)}
+
 </style>
 </head>
 <body>
@@ -1514,6 +1567,7 @@ const APP_ICONS = {
   members: `<circle class="ic-fill" cx="9" cy="8" r="3.5"/><circle cx="9" cy="8" r="3.5"/><path d="M3 19.5c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="16.8" cy="9.2" r="2.5"/><path d="M16.8 14.5c2.2.2 4.2 1.6 4.2 4.5"/>`,
   reports: `<rect class="ic-fill" x="4" y="13" width="3.5" height="7" rx="1"/><rect class="ic-fill" x="10.2" y="9" width="3.5" height="11" rx="1"/><rect class="ic-fill" x="16.5" y="5" width="3.5" height="15" rx="1"/><path d="M4 20h16"/><rect x="4" y="13" width="3.5" height="7" rx="1"/><rect x="10.2" y="9" width="3.5" height="11" rx="1"/><rect x="16.5" y="5" width="3.5" height="15" rx="1"/>`,
   admin: `<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle class="ic-fill" cx="9" cy="6" r="2.2"/><circle cx="9" cy="6" r="2.2"/><circle class="ic-fill" cx="15" cy="12" r="2.2"/><circle cx="15" cy="12" r="2.2"/><circle class="ic-fill" cx="10" cy="18" r="2.2"/><circle cx="10" cy="18" r="2.2"/>`,
+  attendance: `<path class="ic-fill" d="M12 2.5a6.8 6.8 0 0 0-6.8 6.8c0 4.9 6.8 12.2 6.8 12.2s6.8-7.3 6.8-12.2A6.8 6.8 0 0 0 12 2.5z"/><path d="M12 2.5a6.8 6.8 0 0 0-6.8 6.8c0 4.9 6.8 12.2 6.8 12.2s6.8-7.3 6.8-12.2A6.8 6.8 0 0 0 12 2.5z"/><circle cx="12" cy="9.3" r="2.4"/>`,
   complaints: `<path class="ic-fill" d="M12 3L2.5 19.5a1.2 1.2 0 0 0 1.04 1.8h16.92a1.2 1.2 0 0 0 1.04-1.8L12 3z"/><path d="M12 3L2.5 19.5a1.2 1.2 0 0 0 1.04 1.8h16.92a1.2 1.2 0 0 0 1.04-1.8L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17.2" r="0.9" fill="currentColor"/>`,
   modules: `<rect class="ic-fill" x="3" y="4" width="18" height="6.5" rx="3.25"/><rect x="3" y="4" width="18" height="6.5" rx="3.25"/><circle cx="15.5" cy="7.25" r="2" fill="currentColor"/><rect x="3" y="13.5" width="18" height="6.5" rx="3.25"/><circle cx="8.5" cy="16.75" r="2" fill="currentColor"/>`,
   features: `<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle class="ic-fill" cx="15" cy="7" r="2.6"/><circle cx="15" cy="7" r="2.6"/><circle class="ic-fill" cx="9" cy="17" r="2.6"/><circle cx="9" cy="17" r="2.6"/>`,
@@ -1680,6 +1734,20 @@ let state = {
   closedComplaintsCount: 0,
   complaintFilters: {q:"", dateFrom:"", dateTo:"", department:"", category:""},
   complaintDraft: {category:"Machine Breakdown", department:"Machine Shop", machine:"", priority:"Normal", assignedTo:"", description:"", beforePhoto:"", beforeKb:0},
+  attendanceSubTab: "punch",
+  attendanceDate: todayISO(),
+  attendanceMonth: todayISO().slice(0, 7),
+  attendanceDeptFilter: "",
+  attendanceData: null,
+  attendanceLoaded: false,
+  attendanceLoading: false,
+  attendanceErr: "",
+  attendanceOnDutyCount: 0,
+  attendanceTotalStaff: 0,
+  attendanceGpsBusy: false,
+  attendanceGpsMsg: "",
+  attendanceGpsErr: "",
+  attendanceOverrideDraft: {userId:"", status:"Present", workDate:todayISO(), checkIn:"", checkOut:"", remark:""},
   showCreateRole: false,
   aiVoice: true,
   aiLang: "both",
@@ -2684,7 +2752,7 @@ function syncFromServer(forceFull){
 const DEFAULT_MODULE_CATALOG = [
   {module_key:"wip_stage_handover",     label:"WIP Stage Handover",           description:"Track in-plant WIP handovers between production stages",          defaultConfig:{}},
   {module_key:"plant_complaints",       label:"Plant Complaints & Photo Log", description:"Log inside-plant complaints with photos and resolution tracking", defaultConfig:{requireMandatoryPhotos:true,maxPhotos:3,maxSizeKb:500}},
-  {module_key:"staff_attendance",       label:"Staff GPS Attendance",         description:"GPS check-in/out attendance for plant staff with admin overrides",defaultConfig:{geofenceMeters:250,plantLat:0,plantLng:0}},
+  {module_key:"staff_attendance",       label:"Staff GPS Attendance",         description:"GPS check-in/out attendance for plant staff with admin overrides",defaultConfig:{plantLat:0,plantLng:0,geofenceMeters:150,cutoffTimeIst:"10:30",enforceGeofence:true}},
   {module_key:"staff_leave",            label:"Staff Leave Approval",         description:"Staff leave requests and Manager/Admin approval workflow",        defaultConfig:{requireReason:true}},
   {module_key:"staff_backup_coverage",  label:"Staff Backup Coverage",        description:"Assign backup staff coverage when a team member is on leave",     defaultConfig:{}},
   {module_key:"qc_rework",              label:"QC Inspection & Rework",       description:"In-process quality inspection logs and rework tracking",          defaultConfig:{}},
@@ -2738,7 +2806,15 @@ function fetchActiveModules(){
         if(j.counts && typeof j.counts.activeComplaints === "number"){
           state.activeComplaintsCount = j.counts.activeComplaints;
         }
+        if(j.counts && typeof j.counts.onDutyToday === "number"){
+          state.attendanceOnDutyCount = j.counts.onDutyToday;
+          state.attendanceTotalStaff = Number(j.counts.totalStaff || 0);
+        }
         if(!state.activeModules.plant_complaints) state.activeComplaintsCount = 0;
+        if(!state.activeModules.staff_attendance){
+          state.attendanceOnDutyCount = 0;
+          state.attendanceTotalStaff = 0;
+        }
         saveCachedActiveModules();
         if(!isUserTyping()) render();
       }
@@ -2963,6 +3039,110 @@ setInterval(() => {
     el.textContent = formatElapsedTime(el.dataset.elapsedTs, el.dataset.elapsedSt);
   });
 }, 30000);
+
+/* Geolocation Staff Attendance Helpers */
+const ATTENDANCE_STATUSES = ["Present", "Absent", "Late", "Half-Day", "On Leave"];
+
+function requestHighAccuracyGps(){
+  return new Promise((resolve, reject) => {
+    if(!navigator || !navigator.geolocation){
+      reject("GPS / Geolocation is not supported by this browser.");
+      return;
+    }
+    if(location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1" && location.protocol !== "file:"){
+      reject("GPS requires a secure HTTPS connection. Open the app via https:// URL.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        if(!pos || !pos.coords){
+          reject("Could not read GPS coordinates. Please try again.");
+          return;
+        }
+        resolve({
+          lat: Number(pos.coords.latitude),
+          lng: Number(pos.coords.longitude),
+          accuracy: Math.round(Number(pos.coords.accuracy || 0))
+        });
+      },
+      err => {
+        if(!err){ reject("GPS lookup failed. Ensure Location is turned ON."); return; }
+        if(err.code === 1){
+          reject("Location permission denied. Open phone Settings → Browser / App Permissions → Allow Location, then try again.");
+        }else if(err.code === 2){
+          reject("GPS signal unavailable. Turn ON Location / GPS on your phone and step near an open window or plant gate.");
+        }else if(err.code === 3){
+          reject("GPS timed out. Ensure phone Location is set to High Accuracy and try again.");
+        }else{
+          reject("Could not fetch GPS location. Turn ON device Location and retry.");
+        }
+      },
+      {enableHighAccuracy: true, timeout: 15000, maximumAge: 0}
+    );
+  });
+}
+
+function attendanceStatusPillClass(st){
+  if(st === "Present") return "ok";
+  if(st === "Late") return "warn";
+  if(st === "Half-Day") return "teal";
+  if(st === "On Leave") return "";
+  if(st === "Absent") return "bad";
+  return "";
+}
+
+function attendanceRowClass(st){
+  if(st === "Present") return "st-present";
+  if(st === "Late") return "st-late";
+  if(st === "Half-Day") return "st-half";
+  if(st === "On Leave") return "st-leave";
+  if(st === "Absent") return "st-absent";
+  return "";
+}
+
+function fetchAttendance(silent=false, targetDate=null){
+  if(!state.user || !isModuleEnabled("staff_attendance")) return;
+  const dStr = targetDate || state.attendanceDate || todayISO();
+  if(location.protocol === "file:"){
+    state.attendanceLoaded = true;
+    state.attendanceLoading = false;
+    return;
+  }
+  if(state.attendanceLoading) return;
+  state.attendanceLoading = true;
+  state.attendanceErr = "";
+  if(!silent && state.tab === "attendance") render();
+  fetch("/api/attendance/today?date=" + encodeURIComponent(dStr), {cache:"no-store"})
+    .then(r => r.json().then(j => ({ok: r.ok, status: r.status, j})))
+    .then(({ok, status, j}) => {
+      state.attendanceLoading = false;
+      if(status === 403 && j && j.error === "Module disabled by Admin"){
+        state.activeModules.staff_attendance = false;
+        state.attendanceOnDutyCount = 0;
+        state.attendanceTotalStaff = 0;
+        saveCachedActiveModules();
+        if(state.tab === "attendance") state.tab = "home";
+        render();
+        return;
+      }
+      if(!ok){
+        state.attendanceErr = (j && j.error) || "Could not load staff attendance.";
+      }else{
+        state.attendanceData = j;
+        state.attendanceLoaded = true;
+        if(dStr === todayISO() && j.summary){
+          state.attendanceOnDutyCount = Number(j.summary.onDuty || 0);
+          state.attendanceTotalStaff = Number(j.summary.totalStaff || 0);
+        }
+      }
+      if(state.tab === "attendance" && !isUserTyping()) render();
+    })
+    .catch(() => {
+      state.attendanceLoading = false;
+      state.attendanceErr = "Server unreachable. Check internet connection.";
+      if(state.tab === "attendance" && !isUserTyping()) render();
+    });
+}
 
 function loadState(){
   loadOfflineQueue();
@@ -4356,6 +4536,7 @@ function render(){
     ["stock",   "5. Shop Stock",       "",                                     "stock"],
     ["targets", "6. Targets",          String(state.targets.length),           "targets"],
     ...(isModuleEnabled("plant_complaints") ? [["complaints", "Complaints", state.activeComplaintsCount ? String(state.activeComplaintsCount) : "", "complaints"]] : []),
+    ...(isModuleEnabled("staff_attendance") ? [["attendance", "Staff Attendance", state.attendanceTotalStaff ? `${state.attendanceOnDutyCount}/${state.attendanceTotalStaff}` : "", "attendance"]] : []),
     ...(canManageMembers() ? [["members", "7. Members", String(state.users.length), "members"]] : []),
     ...(canViewReports() ? [["reports", "Reports", pendingCount ? String(pendingCount) : "", "reports"]] : []),
     ...(isAdmin() ? [["admin", "Settings (Admin)", "Admin", "admin"]] : [])
@@ -4412,7 +4593,7 @@ function render(){
             ${navItems.map(([k, lbl, bdg, ic]) => `
               <button class="menu-item ${state.tab===k?"active":""}" data-nav="${k}">
                 <span class="menu-item-l"><span class="menu-ic">${appIcon(ic, 17)}</span><span>${esc(lbl)}</span></span>
-                ${bdg ? `<span class="pill ${k==="complaints"?"bad":(k==="reports"?"warn":(k==="admin"?"teal":""))}">${esc(bdg)}</span>` : ""}
+                ${bdg ? `<span class="pill ${k==="complaints"?"bad":(k==="attendance"?"ok":(k==="reports"?"warn":(k==="admin"?"teal":"")))}">${esc(bdg)}</span>` : ""}
               </button>
             `).join("")}
 
@@ -4540,6 +4721,7 @@ function render(){
   else if(state.tab === "stock") renderStockTab(body);
   else if(state.tab === "targets") renderTargetsTab(body);
   else if(state.tab === "complaints") renderComplaintsTab(body);
+  else if(state.tab === "attendance") renderAttendanceTab(body);
   else if(state.tab === "members") renderMembersTab(body);
   else if(state.tab === "reports") renderReportsTab(body);
   else if(state.tab === "admin") renderAdminTab(body);
@@ -4653,6 +4835,25 @@ function renderHomeTab(el){
       </div>
     ` : ""}
 
+    ${isModuleEnabled("staff_attendance") ? `
+      <div class="home-att-strip no-print">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+          <span class="menu-ic" style="background:var(--teal-soft);color:var(--teal-dark);border-color:transparent">${appIcon("attendance", 18)}</span>
+          <div style="min-width:0">
+            <div style="font-weight:800;font-size:13.8px;color:var(--brand);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <span>Staff GPS Attendance</span>
+              <span class="pill ok">${state.attendanceOnDutyCount}/${state.attendanceTotalStaff || (state.users || []).filter(u => !u.blocked && !u.pending).length} On Duty</span>
+            </div>
+            <div class="muted">Geofenced GPS check-in/out &amp; live on-duty staff directory</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex:0 0 auto">
+          <button type="button" class="sm" id="btnHomeAttDir">On-Duty</button>
+          <button type="button" class="teal sm" id="btnHomeAttPunch">📍 Punch</button>
+        </div>
+      </div>
+    ` : ""}
+
     <div class="card-hd" style="margin:2px 2px 8px">
       <h2>Plant Process Flow</h2>
       <div style="display:flex;gap:6px">
@@ -4746,6 +4947,20 @@ function renderHomeTab(el){
     document.getElementById("btnHomeCmpRaise").onclick = () => {
       state.complaintsSubTab = "raise";
       state.tab = "complaints";
+      render();
+    };
+  }
+  if(document.getElementById("btnHomeAttPunch")){
+    document.getElementById("btnHomeAttPunch").onclick = () => {
+      state.attendanceSubTab = "punch";
+      state.tab = "attendance";
+      render();
+    };
+  }
+  if(document.getElementById("btnHomeAttDir")){
+    document.getElementById("btnHomeAttDir").onclick = () => {
+      state.attendanceSubTab = "directory";
+      state.tab = "attendance";
       render();
     };
   }
@@ -7620,6 +7835,458 @@ function renderComplaintsTab(el){
   }
 }
 
+/* GEOLOCATION STAFF ATTENDANCE TAB (Plant Staff Only · Guarded by staff_attendance toggle) */
+function renderAttendanceTab(el){
+  if(!isModuleEnabled("staff_attendance")){
+    state.tab = "home";
+    render();
+    return;
+  }
+  if(!state.attendanceLoaded && !state.attendanceLoading){
+    fetchAttendance(true, state.attendanceDate);
+  }
+  const sub = state.attendanceSubTab || "punch";
+  const att = state.attendanceData || null;
+  const cfg = (att && att.config) || {plantLat:0, plantLng:0, geofenceMeters:150, cutoffTimeIst:"10:30", enforceGeofence:true, coordsConfigured:false};
+  const records = (att && Array.isArray(att.records)) ? att.records : [];
+  const summary = (att && att.summary) || {totalStaff:0, onDuty:0, present:0, late:0, halfDay:0, onLeave:0, absent:0, notCheckedIn:0};
+  const myRec = (att && att.myRecord) || null;
+  const depts = (att && Array.isArray(att.departments)) ? att.departments : [];
+  const auditList = (att && Array.isArray(att.audit)) ? att.audit : [];
+  const workDate = (att && att.workDate) || state.attendanceDate || todayISO();
+  const isTodayView = workDate === todayISO();
+
+  let bodyHtml = "";
+
+  if(sub === "punch"){
+    const checkedIn = !!(myRec && myRec.check_in_ist);
+    const checkedOut = !!(myRec && myRec.check_out_ist);
+    const curStatus = (myRec && myRec.status) || "Not Checked In";
+    const statusCls = attendanceStatusPillClass(curStatus);
+    bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>GPS Staff Check-In / Check-Out</h2>
+            <div class="muted">${esc(nowISTDateNice())} · Cutoff ${esc(cfg.cutoffTimeIst)} IST</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="pill ${cfg.enforceGeofence ? "teal" : "warn"}">${cfg.enforceGeofence ? `Geofence ${cfg.geofenceMeters} m` : "Geofence OFF"}</span>
+            <button type="button" class="sm" id="btnAttRefreshPunch" title="Refresh">↻</button>
+          </div>
+        </div>
+
+        ${state.attendanceLoading ? `<div class="muted" style="margin-bottom:8px">Loading attendance status...</div>` : ""}
+        ${state.attendanceErr ? `<div class="toast err" style="margin-bottom:8px"><span>${esc(state.attendanceErr)}</span></div>` : ""}
+
+        <div class="att-punch-hero">
+          <div style="display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+            <span style="font-weight:800;font-size:15px;color:var(--brand)">${esc(state.user.name)}</span>
+            <span class="pill ${statusCls}">${esc(curStatus)}${myRec && myRec.is_override ? " · Admin Override" : ""}</span>
+          </div>
+          <div class="att-punch-time">${esc(nowISTTime())} IST</div>
+          <div class="muted" style="margin-top:3px">Plant Staff Only · High-Accuracy GPS Verification</div>
+
+          ${!checkedIn ? `
+            <button type="button" class="teal att-punch-btn" id="btnGpsPunchIn" ${state.attendanceGpsBusy ? "disabled" : ""}>
+              ${state.attendanceGpsBusy ? "📡 Locating GPS..." : "📍 Check In Now (GPS)"}
+            </button>
+          ` : (!checkedOut ? `
+            <button type="button" class="primary att-punch-btn" id="btnGpsPunchOut" ${state.attendanceGpsBusy ? "disabled" : ""}>
+              ${state.attendanceGpsBusy ? "📡 Locating GPS..." : "🏁 Check Out Now (GPS)"}
+            </button>
+          ` : `
+            <div class="toast ok" style="margin-top:12px;margin-bottom:0;justify-content:center">
+              <span>✓ Shift complete for today (${esc(todayISO())})</span>
+            </div>
+          `)}
+
+          ${state.attendanceGpsMsg ? `<div class="toast ok" style="margin-top:10px;margin-bottom:0;text-align:left"><span>${esc(state.attendanceGpsMsg)}</span></div>` : ""}
+          ${state.attendanceGpsErr ? `<div class="toast err" style="margin-top:10px;margin-bottom:0;text-align:left"><span>${esc(state.attendanceGpsErr)}</span></div>` : ""}
+
+          <div class="att-coords-box">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div>
+                <div style="font-weight:700;color:var(--brand)">Check-In (IST)</div>
+                <div>${checkedIn ? esc(myRec.check_in_ist) : "—"}</div>
+                ${(myRec && myRec.check_in_lat !== null && myRec.check_in_lat !== undefined) ? `
+                  <div style="font-size:11px;margin-top:2px">GPS: ${Number(myRec.check_in_lat).toFixed(5)}, ${Number(myRec.check_in_lng).toFixed(5)}${myRec.check_in_distance_m !== null ? ` · <b>${myRec.check_in_distance_m} m</b>` : ""}</div>
+                ` : ""}
+              </div>
+              <div>
+                <div style="font-weight:700;color:var(--brand)">Check-Out (IST)</div>
+                <div>${checkedOut ? esc(myRec.check_out_ist) : "—"}</div>
+                ${(myRec && myRec.check_out_lat !== null && myRec.check_out_lat !== undefined) ? `
+                  <div style="font-size:11px;margin-top:2px">GPS: ${Number(myRec.check_out_lat).toFixed(5)}, ${Number(myRec.check_out_lng).toFixed(5)}${myRec.check_out_distance_m !== null ? ` · <b>${myRec.check_out_distance_m} m</b>` : ""}</div>
+                ` : ""}
+              </div>
+            </div>
+            ${(myRec && myRec.is_override && myRec.override_remark) ? `
+              <div style="margin-top:8px;padding-top:7px;border-top:1px dashed var(--line);color:var(--teal-dark)">
+                <b>Admin Override (${esc(myRec.override_by)}):</b> ${esc(myRec.override_remark)}
+              </div>
+            ` : ""}
+          </div>
+        </div>
+
+        ${(cfg.enforceGeofence && !cfg.coordsConfigured) ? `
+          <div class="toast warn" style="margin-bottom:0">
+            <span>⚠ Plant Latitude &amp; Longitude are not set yet. ${isAdmin() ? "Go to Settings → Modules → Staff GPS Attendance to grab your plant location." : "Ask Admin to configure plant GPS coordinates."}</span>
+          </div>
+        ` : `
+          <div class="muted" style="text-align:center">
+            ${cfg.coordsConfigured ? `Plant Geofence Center: ${Number(cfg.plantLat).toFixed(5)}, ${Number(cfg.plantLng).toFixed(5)} · Radius ${cfg.geofenceMeters} m` : "Geofence check is OFF (GPS coordinates still logged on punch)"}
+          </div>
+        `}
+      </div>`;
+  } else if(sub === "directory"){
+    const selDept = state.attendanceDeptFilter || "";
+    const filtered = selDept ? records.filter(r => r.department === selDept) : records;
+    const grouped = {};
+    filtered.forEach(r => {
+      const dk = r.department || "Plant Management";
+      if(!grouped[dk]) grouped[dk] = [];
+      grouped[dk].push(r);
+    });
+    const deptNames = Object.keys(grouped).sort();
+
+    bodyHtml = `
+      <div class="kpis">
+        <div class="kpi"><small>On Duty</small><b style="color:var(--ok)">${summary.onDuty} / ${summary.totalStaff}</b></div>
+        <div class="kpi"><small>Present / Late</small><b style="color:var(--teal-dark)">${summary.present} P · ${summary.late} L</b></div>
+        <div class="kpi"><small>Absent / Leave</small><b style="color:${summary.absent ? "var(--bad)" : "var(--muted)"}">${summary.absent} A · ${summary.onLeave} OL</b></div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>${isTodayView ? "Staff On-Duty Today" : "Staff Attendance — " + esc(workDate)}</h2>
+            <div class="muted">Auto-Absent cutoff: ${esc(cfg.cutoffTimeIst)} IST · Plant Staff directory by department</div>
+          </div>
+          <button type="button" class="sm" id="btnAttRefreshDir" title="Refresh">↻</button>
+        </div>
+
+        <div class="form-grid" style="margin-bottom:10px">
+          <label>Date
+            <input type="date" id="attDatePicker" value="${esc(workDate)}">
+          </label>
+          <label>Department Filter
+            <select id="attDeptSel">
+              <option value="">All Departments (${records.length})</option>
+              ${depts.map(d => `<option value="${esc(d)}"${selDept===d?" selected":""}>${esc(d)}</option>`).join("")}
+            </select>
+          </label>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;padding:9px 10px;border-radius:11px;background:var(--input);border:1px solid var(--line);margin-bottom:10px">
+          <label style="flex:1;min-width:140px;margin:0">Monthly Attendance Export
+            <input type="month" id="attMonthPick" value="${esc(state.attendanceMonth || todayISO().slice(0,7))}" style="height:36px">
+          </label>
+          <button type="button" class="teal sm" style="height:36px;padding:0 13px" id="btnDlAttCsv">⬇ Monthly Staff Attendance CSV</button>
+        </div>
+
+        ${state.attendanceLoading ? `<div class="muted" style="margin-bottom:8px">Loading directory...</div>` : ""}
+        ${deptNames.length ? deptNames.map(dn => `
+          <div class="att-dept-hdr">
+            <span>${esc(dn)}</span>
+            <span class="pill">${grouped[dn].filter(x => ["Present","Late","Half-Day"].includes(x.status)).length}/${grouped[dn].length} On Duty</span>
+          </div>
+          ${grouped[dn].map(r => `
+            <div class="att-staff-row ${attendanceRowClass(r.status)}">
+              <div class="item-main">
+                <div class="item-title">
+                  <span>${esc(r.staff_name)}</span>
+                  <span class="pill">${esc(roleLabel(r.role))}</span>
+                  <span class="pill ${attendanceStatusPillClass(r.status)}">${esc(r.status)}</span>
+                  ${r.auto_absent ? `<span class="pill bad">Auto-Absent</span>` : ""}
+                  ${r.is_override ? `<span class="pill warn">Override</span>` : ""}
+                </div>
+                <div class="item-meta">
+                  ${r.check_in_ist ? `In: <b>${esc(r.check_in_ist)}</b>` : "No punch-in"}
+                  ${r.check_out_ist ? ` · Out: <b>${esc(r.check_out_ist)}</b>` : ""}
+                  ${(r.check_in_distance_m !== null && r.check_in_distance_m !== undefined) ? ` · ${r.check_in_distance_m} m` : ""}
+                </div>
+                ${r.override_remark ? `<div class="item-meta" style="color:var(--teal-dark)"><b>Remark (${esc(r.override_by)}):</b> ${esc(r.override_remark)}</div>` : ""}
+              </div>
+              ${isAdmin() ? `
+                <div class="item-right">
+                  <button type="button" class="sm" data-att-ov-uid="${esc(r.user_id)}" data-att-ov-st="${esc(ATTENDANCE_STATUSES.includes(r.status) ? r.status : "Present")}">Override</button>
+                </div>
+              ` : ""}
+            </div>
+          `).join("")}
+        `).join("") : `<div class="muted" style="text-align:center;padding:12px 0">No staff records found for this filter.</div>`}
+      </div>`;
+  } else if(sub === "override" && isAdmin()){
+    const dr = state.attendanceOverrideDraft || {userId:"", status:"Present", workDate:todayISO(), checkIn:"", checkOut:"", remark:""};
+    const staffOpts = records.length
+      ? records
+      : (state.users || []).filter(u => !u.blocked && !u.pending).map(u => ({user_id:u.id, staff_name:u.name, role:u.role, department:shopNameByKey(u.shop)}));
+    bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>Admin Attendance Override</h2>
+            <div class="muted">Fix outdoor duty, GPS glitch, or leave status with mandatory audit remark</div>
+          </div>
+          <span class="pill bad">Admin Only</span>
+        </div>
+
+        <div class="form-grid">
+          <label>Staff Member *
+            <select id="ovStaff">
+              <option value="">-- Select Plant Staff --</option>
+              ${staffOpts.map(st => `<option value="${esc(st.user_id)}"${dr.userId===st.user_id?" selected":""}>${esc(st.staff_name)} (${esc(roleLabel(st.role))} · ${esc(st.department)})</option>`).join("")}
+            </select>
+          </label>
+          <label>Date *
+            <input type="date" id="ovDate" value="${esc(dr.workDate || workDate)}">
+          </label>
+          <label>Attendance Status *
+            <select id="ovStatus">
+              ${ATTENDANCE_STATUSES.map(s => `<option value="${esc(s)}"${dr.status===s?" selected":""}>${esc(s)}</option>`).join("")}
+            </select>
+          </label>
+          <label>Check-In Time (Optional)
+            <input id="ovInTime" value="${esc(dr.checkIn || "")}" placeholder="e.g. 09:00 AM IST">
+          </label>
+          <label class="span2">Check-Out Time (Optional)
+            <input id="ovOutTime" value="${esc(dr.checkOut || "")}" placeholder="e.g. 06:00 PM IST">
+          </label>
+          <label class="span2">Mandatory Exception Remark * (Saved in Audit Trail)
+            <textarea id="ovRemark" placeholder="e.g. Outdoor client visit, GPS glitch at Gate 2, approved half-day...">${esc(dr.remark || "")}</textarea>
+          </label>
+        </div>
+        <div id="ovErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
+        <button type="button" class="teal btn-block" style="margin-top:12px" id="btnSubmitOverride">Save Admin Override</button>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <h2>Override Audit Trail (${auditList.length})</h2>
+          <button type="button" class="sm" id="btnRefreshOvAudit">↻ Refresh</button>
+        </div>
+        ${auditList.length ? `
+          <div class="item-list" style="max-height:300px;overflow-y:auto">
+            ${auditList.map(a => `
+              <div class="item-row">
+                <div class="item-main">
+                  <div class="item-title">
+                    <span>${esc(a.staff_name)}</span>
+                    <span class="pill">${esc(a.work_date)}</span>
+                    <span class="pill warn">${esc(a.old_status)} → ${esc(a.new_status)}</span>
+                  </div>
+                  <div class="item-meta"><b>Remark:</b> ${esc(a.remark)}</div>
+                  <div class="item-meta">By <b>${esc(a.admin_name)}</b> · ${esc(a.timestamp_ist)}</div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        ` : `<div class="muted">No manual attendance overrides recorded yet.</div>`}
+      </div>`;
+  }
+
+  el.innerHTML = `
+    <div class="subtabs no-print">
+      <button type="button" class="subtab-btn ${sub==="punch"?"active":""}" data-atttab="punch">
+        ${appIcon("attendance", 16)}<span>My Punch (GPS)</span>
+      </button>
+      <button type="button" class="subtab-btn ${sub==="directory"?"active":""}" data-atttab="directory">
+        ${appIcon("members", 16)}<span>On-Duty Today (${summary.onDuty})</span>
+      </button>
+      ${isAdmin() ? `
+        <button type="button" class="subtab-btn ${sub==="override"?"active":""}" data-atttab="override">
+          ${appIcon("roles", 16)}<span>Admin Override</span>
+        </button>
+      ` : ""}
+    </div>
+    ${bodyHtml}`;
+
+  el.querySelectorAll("[data-atttab]").forEach(b => {
+    b.onclick = () => {
+      state.attendanceSubTab = b.dataset.atttab;
+      if(state.attendanceSubTab === "punch" && state.attendanceDate !== todayISO()){
+        state.attendanceDate = todayISO();
+      }
+      fetchAttendance(true, state.attendanceDate);
+      render();
+    };
+  });
+
+  if(document.getElementById("btnAttRefreshPunch")) document.getElementById("btnAttRefreshPunch").onclick = () => fetchAttendance(false, todayISO());
+  if(document.getElementById("btnAttRefreshDir")) document.getElementById("btnAttRefreshDir").onclick = () => fetchAttendance(false, state.attendanceDate);
+  if(document.getElementById("btnRefreshOvAudit")) document.getElementById("btnRefreshOvAudit").onclick = () => fetchAttendance(false, state.attendanceDate);
+
+  const doGpsPunch = (action) => {
+    state.attendanceGpsBusy = true;
+    state.attendanceGpsMsg = "";
+    state.attendanceGpsErr = "";
+    render();
+    requestHighAccuracyGps()
+      .then(pos => {
+        if(location.protocol === "file:"){
+          state.attendanceGpsBusy = false;
+          state.attendanceGpsMsg = `GPS captured (${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}). Connect to server to save punch.`;
+          render();
+          return;
+        }
+        return fetch("/api/attendance/punch", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({action, lat: pos.lat, lng: pos.lng, accuracy: pos.accuracy})
+        })
+          .then(r => r.json().then(j => ({ok: r.ok, status: r.status, j})))
+          .then(({ok, status, j}) => {
+            state.attendanceGpsBusy = false;
+            if(status === 403 && j && j.error === "Module disabled by Admin"){
+              state.activeModules.staff_attendance = false;
+              saveCachedActiveModules();
+              state.tab = "home";
+              render();
+              return;
+            }
+            if(!ok){
+              state.attendanceGpsErr = (j && j.error) || "Could not record attendance punch.";
+              haptic("error");
+              render();
+              return;
+            }
+            const distTxt = (j.distanceMeters !== null && j.distanceMeters !== undefined) ? ` (${j.distanceMeters} m from plant)` : "";
+            state.attendanceGpsMsg = `${action === "in" ? "Checked In" : "Checked Out"} successfully${distTxt}!`;
+            state.attendanceOnDutyCount = Number(j.onDutyToday || 0);
+            state.attendanceTotalStaff = Number(j.totalStaff || 0);
+            state.attendanceDate = todayISO();
+            fetchAttendance(true, todayISO());
+            render();
+            showSubmitPopup(
+              action === "in" ? "GPS Check-In Recorded!" : "GPS Check-Out Recorded!",
+              `${state.user.name} · ${(j.record && j.record.status) || "Present"}${distTxt}`,
+              action === "in" ? (j.record && j.record.check_in_ist) : (j.record && j.record.check_out_ist)
+            );
+          });
+      })
+      .catch(err => {
+        state.attendanceGpsBusy = false;
+        state.attendanceGpsErr = String(err || "Could not fetch GPS coordinates.");
+        haptic("error");
+        render();
+      });
+  };
+
+  if(document.getElementById("btnGpsPunchIn")) document.getElementById("btnGpsPunchIn").onclick = () => doGpsPunch("in");
+  if(document.getElementById("btnGpsPunchOut")) document.getElementById("btnGpsPunchOut").onclick = () => doGpsPunch("out");
+
+  if(document.getElementById("attDatePicker")){
+    document.getElementById("attDatePicker").onchange = e => {
+      state.attendanceDate = e.target.value || todayISO();
+      state.attendanceLoaded = false;
+      fetchAttendance(false, state.attendanceDate);
+    };
+  }
+  if(document.getElementById("attDeptSel")){
+    document.getElementById("attDeptSel").onchange = e => {
+      state.attendanceDeptFilter = e.target.value;
+      render();
+    };
+  }
+  if(document.getElementById("attMonthPick")){
+    document.getElementById("attMonthPick").onchange = e => {
+      state.attendanceMonth = e.target.value || todayISO().slice(0, 7);
+    };
+  }
+  if(document.getElementById("btnDlAttCsv")){
+    document.getElementById("btnDlAttCsv").onclick = () => {
+      const mVal = (document.getElementById("attMonthPick") && document.getElementById("attMonthPick").value) || state.attendanceMonth || todayISO().slice(0, 7);
+      state.attendanceMonth = mVal;
+      if(location.protocol === "file:"){
+        notify("warn", "Monthly CSV export requires server connection.");
+        render(); return;
+      }
+      window.location.href = "/api/attendance/export.csv?month=" + encodeURIComponent(mVal);
+    };
+  }
+
+  el.querySelectorAll("[data-att-ov-uid]").forEach(btn => {
+    btn.onclick = () => {
+      state.attendanceOverrideDraft = {
+        userId: btn.dataset.attOvUid,
+        status: btn.dataset.attOvSt || "Present",
+        workDate: workDate,
+        checkIn: "",
+        checkOut: "",
+        remark: ""
+      };
+      state.attendanceSubTab = "override";
+      render();
+    };
+  });
+
+  if(sub === "override" && isAdmin() && document.getElementById("btnSubmitOverride")){
+    const dr = state.attendanceOverrideDraft;
+    const stEl = document.getElementById("ovStaff");
+    const dtEl = document.getElementById("ovDate");
+    const svEl = document.getElementById("ovStatus");
+    const inEl = document.getElementById("ovInTime");
+    const outEl = document.getElementById("ovOutTime");
+    const rmEl = document.getElementById("ovRemark");
+    const errEl = document.getElementById("ovErr");
+
+    const syncOv = () => {
+      dr.userId = stEl.value;
+      dr.workDate = dtEl.value;
+      dr.status = svEl.value;
+      dr.checkIn = inEl.value;
+      dr.checkOut = outEl.value;
+      dr.remark = rmEl.value;
+    };
+    [stEl, dtEl, svEl, inEl, outEl, rmEl].forEach(n => { if(n){ n.oninput = syncOv; n.onchange = syncOv; } });
+
+    document.getElementById("btnSubmitOverride").onclick = () => {
+      syncOv();
+      errEl.textContent = "";
+      if(!dr.userId){ errEl.textContent = "Select a staff member."; return; }
+      if(!dr.workDate){ errEl.textContent = "Select a date."; return; }
+      if(dr.remark.trim().length < 3){ errEl.textContent = "Enter a mandatory remark (at least 3 characters) for audit trail."; return; }
+      if(location.protocol === "file:"){ errEl.textContent = "Requires server connection."; return; }
+
+      const btn = document.getElementById("btnSubmitOverride");
+      btn.disabled = true; btn.textContent = "Saving Override...";
+      fetch("/api/attendance/override", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          user_id: dr.userId,
+          work_date: dr.workDate,
+          status: dr.status,
+          check_in_ist: dr.checkIn.trim(),
+          check_out_ist: dr.checkOut.trim(),
+          remark: dr.remark.trim()
+        })
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          btn.disabled = false; btn.textContent = "Save Admin Override";
+          if(!ok){
+            errEl.textContent = (j && j.error) || "Could not save override.";
+            return;
+          }
+          dr.remark = ""; dr.checkIn = ""; dr.checkOut = "";
+          state.attendanceDate = dr.workDate;
+          state.attendanceOnDutyCount = Number(j.onDutyToday || 0);
+          state.attendanceTotalStaff = Number(j.totalStaff || 0);
+          state.attendanceLoaded = false;
+          fetchAttendance(true, dr.workDate);
+          render();
+          showSubmitPopup("Attendance Overridden!", `${(j.record && j.record.staff_name) || "Staff"} · ${dr.workDate}`, `Marked ${dr.status} (Logged in Audit Trail)`);
+        })
+        .catch(() => {
+          btn.disabled = false; btn.textContent = "Save Admin Override";
+          errEl.textContent = "Server unreachable. Check internet connection.";
+        });
+    };
+  }
+}
+
 /* ADMIN CONTROL & SETTINGS TAB (Clean Tabbed Control Center) */
 function renderAdminTab(el){
   if(!isAdmin()) return;
@@ -7725,6 +8392,46 @@ function renderAdminTab(el){
                         <input type="checkbox" id="subTglMandatoryPhotos" ${reqPh ? "checked" : ""}>
                         <span class="tgl-track"></span>
                       </label>
+                    </div>`;
+                })() : ""}
+                ${m.module_key === "staff_attendance" ? (() => {
+                  let cfg = {};
+                  try{ cfg = JSON.parse(m.config_json || "{}") || {}; }catch(e){ cfg = {}; }
+                  const pLat = (cfg.plantLat !== undefined && cfg.plantLat !== null) ? cfg.plantLat : 0;
+                  const pLng = (cfg.plantLng !== undefined && cfg.plantLng !== null) ? cfg.plantLng : 0;
+                  const radM = Number(cfg.geofenceMeters || 150);
+                  const cutoff = String(cfg.cutoffTimeIst || "10:30");
+                  const enforce = cfg.enforceGeofence !== false;
+                  return `
+                    <div class="att-cfg-panel">
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">
+                        <div style="min-width:0;flex:1">
+                          <div style="font-weight:700;font-size:12.5px;color:var(--brand)">Enforce GPS Geofence</div>
+                          <div class="muted" style="font-size:11px">Block Check-In/Out if staff is outside the allowed plant radius</div>
+                        </div>
+                        <label class="tgl-sw" title="Enforce GPS Geofence">
+                          <input type="checkbox" id="attCfgEnforce" ${enforce ? "checked" : ""}>
+                          <span class="tgl-track"></span>
+                        </label>
+                      </div>
+                      <div class="form-grid">
+                        <label>Plant Latitude
+                          <input type="number" step="any" id="attCfgLat" value="${esc(pLat)}" placeholder="e.g. 26.846708">
+                        </label>
+                        <label>Plant Longitude
+                          <input type="number" step="any" id="attCfgLng" value="${esc(pLng)}" placeholder="e.g. 80.946159">
+                        </label>
+                        <label>Allowed Radius (meters)
+                          <input type="number" inputmode="numeric" id="attCfgRadius" min="10" max="50000" value="${esc(radM)}" placeholder="150">
+                        </label>
+                        <label>Auto-Absent Cutoff Time (IST)
+                          <input type="time" id="attCfgCutoff" value="${esc(cutoff)}">
+                        </label>
+                      </div>
+                      <div style="display:flex;align-items:center;gap:8px;margin-top:9px;flex-wrap:wrap">
+                        <button type="button" class="teal sm" id="btnAdminGrabGps">📍 Use My Current Location</button>
+                        <span id="attCfgGpsHint" class="muted" style="font-size:11.5px">Tap while standing at the plant, then tap Save Module Controls</span>
+                      </div>
                     </div>`;
                 })() : ""}
                 <div class="mod-cfg-box ${isCfgOpen ? "" : "step-hidden"}" data-mod-cfgbox="${esc(m.module_key)}">
@@ -8020,6 +8727,60 @@ function renderAdminTab(el){
       ta.value = JSON.stringify(obj, null, 2);
     };
   }
+  const syncAttCfgToJson = () => {
+    const ta = el.querySelector('[data-mod-cfg="staff_attendance"]');
+    if(!ta) return;
+    let obj = {};
+    try{ obj = JSON.parse(ta.value.trim() || "{}"); if(!obj || typeof obj !== "object" || Array.isArray(obj)) obj = {}; }catch(e){ obj = {}; }
+    const latEl = document.getElementById("attCfgLat");
+    const lngEl = document.getElementById("attCfgLng");
+    const radEl = document.getElementById("attCfgRadius");
+    const cutEl = document.getElementById("attCfgCutoff");
+    const enfEl = document.getElementById("attCfgEnforce");
+    if(latEl) obj.plantLat = Number(latEl.value || 0);
+    if(lngEl) obj.plantLng = Number(lngEl.value || 0);
+    if(radEl) obj.geofenceMeters = Math.max(10, Math.round(Number(radEl.value || 150)));
+    if(cutEl && cutEl.value) obj.cutoffTimeIst = cutEl.value;
+    if(enfEl) obj.enforceGeofence = !!enfEl.checked;
+    ta.value = JSON.stringify(obj, null, 2);
+  };
+  ["attCfgLat", "attCfgLng", "attCfgRadius", "attCfgCutoff", "attCfgEnforce"].forEach(id => {
+    const node = document.getElementById(id);
+    if(node){ node.oninput = syncAttCfgToJson; node.onchange = syncAttCfgToJson; }
+  });
+  const grabGpsBtn = document.getElementById("btnAdminGrabGps");
+  if(grabGpsBtn){
+    grabGpsBtn.onclick = () => {
+      const hintEl = document.getElementById("attCfgGpsHint");
+      grabGpsBtn.disabled = true;
+      grabGpsBtn.textContent = "📡 Fetching GPS...";
+      if(hintEl){ hintEl.style.color = ""; hintEl.textContent = "Reading high-accuracy GPS..."; }
+      requestHighAccuracyGps()
+        .then(pos => {
+          grabGpsBtn.disabled = false;
+          grabGpsBtn.textContent = "📍 Use My Current Location";
+          const latEl = document.getElementById("attCfgLat");
+          const lngEl = document.getElementById("attCfgLng");
+          if(latEl) latEl.value = pos.lat.toFixed(6);
+          if(lngEl) lngEl.value = pos.lng.toFixed(6);
+          syncAttCfgToJson();
+          if(hintEl){
+            hintEl.style.color = "var(--ok)";
+            hintEl.textContent = `✓ Captured (${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)} · ±${pos.accuracy} m). Tap Save Module Controls below.`;
+          }
+          haptic("success");
+        })
+        .catch(err => {
+          grabGpsBtn.disabled = false;
+          grabGpsBtn.textContent = "📍 Use My Current Location";
+          if(hintEl){
+            hintEl.style.color = "var(--bad)";
+            hintEl.textContent = String(err || "Could not get GPS location.");
+          }
+          haptic("error");
+        });
+    };
+  }
   el.querySelectorAll("[data-mod-toggle]").forEach(cb => {
     cb.onchange = () => {
       const k = cb.dataset.modToggle;
@@ -8111,8 +8872,15 @@ function renderAdminTab(el){
             state.urgentComplaintsCount = 0;
           }else{
             state.complaintsLoaded = false;
-            fetchActiveModules();
           }
+          if(!state.activeModules.staff_attendance){
+            state.attendanceOnDutyCount = 0;
+            state.attendanceTotalStaff = 0;
+            state.attendanceData = null;
+          }else{
+            state.attendanceLoaded = false;
+          }
+          fetchActiveModules();
           saveCachedActiveModules();
           render();
           const ch = Number(j.changed || 0);

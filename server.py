@@ -4,6 +4,10 @@ import time
 import json
 import secrets
 import uuid
+import math
+import csv
+import io
+import calendar
 import hashlib
 import base64
 import sqlite3
@@ -53,12 +57,21 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-s3"
-APP_UPDATE_TITLE = "Plant Complaints & Maintenance Tracker"
+APP_VERSION = "2026.12.29-s4"
+APP_UPDATE_TITLE = "Geolocation Staff Attendance Tracker"
 APP_UPDATE_NOTES = (
-    "• Added Plant Complaints & Maintenance Tracker with Before/After photo compression and side-by-side comparison.\n"
-    "• Protected all complaint routes with @require_module('plant_complaints') and added Admin Mandatory Photos sub-toggle."
+    "• Added Geolocation Staff Attendance (Plant Staff only) with Haversine GPS geofencing and auto-absent cutoff.\n"
+    "• Added Admin Attendance Settings, Exception Override with audit trail, Staff On-Duty directory, and Monthly CSV export."
 )
+
+ATTENDANCE_STATUSES = ("Present", "Absent", "Late", "Half-Day", "On Leave")
+SHOP_DEPT_LABELS = {
+    "mc": "Machine Shop",
+    "fab": "Fabrication",
+    "nc": "Powder Coating",
+    "fit": "Fitting Shop",
+    "all": "Plant Management",
+}
 
 COMPLAINT_CATEGORIES = (
     "Machine Breakdown",
@@ -74,7 +87,7 @@ COMPLAINT_STATUSES = ("Open", "In-Progress", "Closed")
 DEFAULT_PLANT_MODULES = [
     ("wip_stage_handover",     "WIP Stage Handover",            "Track in-plant WIP handovers between production stages",            {}),
     ("plant_complaints",       "Plant Complaints & Photo Log",  "Log inside-plant complaints with photos and resolution tracking",   {"requireMandatoryPhotos": True, "maxPhotos": 3, "maxSizeKb": 500}),
-    ("staff_attendance",       "Staff GPS Attendance",          "GPS check-in/out attendance for plant staff with admin overrides",    {"geofenceMeters": 250, "plantLat": 0, "plantLng": 0}),
+    ("staff_attendance",       "Staff GPS Attendance",          "GPS check-in/out attendance for plant staff with admin overrides",    {"plantLat": 0, "plantLng": 0, "geofenceMeters": 150, "cutoffTimeIst": "10:30", "enforceGeofence": True}),
     ("staff_leave",            "Staff Leave Approval",          "Staff leave requests and Manager/Admin approval workflow",          {"requireReason": True}),
     ("staff_backup_coverage",  "Staff Backup Coverage",         "Assign backup staff coverage when a team member is on leave",       {}),
     ("qc_rework",              "QC Inspection & Rework",        "In-process quality inspection logs and rework tracking",            {}),
@@ -263,6 +276,78 @@ def init_db():
                 conn.execute(
                     "UPDATE module_settings SET config_json = ? WHERE module_key = 'plant_complaints'",
                     (json.dumps(pc_cfg, separators=(",", ":")),),
+                )
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS staff_attendance (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id TEXT NOT NULL,
+                login_id TEXT NOT NULL,
+                staff_name TEXT NOT NULL,
+                role TEXT NOT NULL DEFAULT '',
+                department TEXT NOT NULL DEFAULT 'Plant Management',
+                work_date TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'Present',
+                check_in_ist TEXT NOT NULL DEFAULT '',
+                check_in_lat REAL,
+                check_in_lng REAL,
+                check_in_distance_m REAL,
+                check_out_ist TEXT NOT NULL DEFAULT '',
+                check_out_lat REAL,
+                check_out_lng REAL,
+                check_out_distance_m REAL,
+                is_override INTEGER NOT NULL DEFAULT 0,
+                override_remark TEXT NOT NULL DEFAULT '',
+                override_by TEXT NOT NULL DEFAULT '',
+                override_at_ist TEXT NOT NULL DEFAULT '',
+                updated_at_ist TEXT NOT NULL DEFAULT '',
+                UNIQUE(user_id, work_date)
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS staff_attendance_audit (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id TEXT NOT NULL,
+                staff_name TEXT NOT NULL,
+                work_date TEXT NOT NULL,
+                old_status TEXT NOT NULL DEFAULT '',
+                new_status TEXT NOT NULL,
+                remark TEXT NOT NULL,
+                admin_name TEXT NOT NULL,
+                timestamp_ist TEXT NOT NULL
+            )
+        """)
+        sa_row = conn.execute(
+            "SELECT config_json FROM module_settings WHERE module_key = 'staff_attendance'"
+        ).fetchone()
+        if sa_row:
+            try:
+                sa_cfg = json.loads(sa_row[0] or "{}")
+                if not isinstance(sa_cfg, dict):
+                    sa_cfg = {}
+            except Exception:
+                sa_cfg = {}
+            sa_changed = False
+            if "cutoffTimeIst" not in sa_cfg:
+                sa_cfg["cutoffTimeIst"] = "10:30"
+                if sa_cfg.get("geofenceMeters") in (None, 250):
+                    sa_cfg["geofenceMeters"] = 150
+                sa_changed = True
+            if "enforceGeofence" not in sa_cfg:
+                sa_cfg["enforceGeofence"] = True
+                sa_changed = True
+            if "geofenceMeters" not in sa_cfg:
+                sa_cfg["geofenceMeters"] = 150
+                sa_changed = True
+            if "plantLat" not in sa_cfg:
+                sa_cfg["plantLat"] = 0
+                sa_changed = True
+            if "plantLng" not in sa_cfg:
+                sa_cfg["plantLng"] = 0
+                sa_changed = True
+            if sa_changed:
+                conn.execute(
+                    "UPDATE module_settings SET config_json = ? WHERE module_key = 'staff_attendance'",
+                    (json.dumps(sa_cfg, separators=(",", ":")),),
                 )
         conn.commit()
 
@@ -2632,8 +2717,13 @@ def api_active_modules():
     if not actor:
         return jsonify({"error": "Authentication required."}), 401
     flags, configs = get_active_modules_map()
+    att_on_duty, att_total = (0, 0)
+    if flags.get("staff_attendance"):
+        att_on_duty, att_total = _get_attendance_quick_counts(data)
     counts = {
         "activeComplaints": _get_active_complaints_count() if flags.get("plant_complaints") else 0,
+        "onDutyToday": att_on_duty,
+        "totalStaff": att_total,
     }
     return jsonify({"ok": True, "modules": flags, "configs": configs, "counts": counts})
 
@@ -3236,6 +3326,669 @@ def api_close_complaint(cid):
         "activeCount": _get_active_complaints_count(),
         "telegramSent": tg_sent,
     })
+
+
+# ---------------- GEOLOCATION STAFF ATTENDANCE (PLANT STAFF ONLY) ----------------
+
+def haversine_meters(lat1, lng1, lat2, lng2):
+    """Calculate great-circle distance in meters between two GPS coordinates using math."""
+    earth_radius_m = 6371000.0
+    phi1 = math.radians(float(lat1))
+    phi2 = math.radians(float(lat2))
+    dphi = math.radians(float(lat2) - float(lat1))
+    dlam = math.radians(float(lng2) - float(lng1))
+    a = math.sin(dphi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * (math.sin(dlam / 2.0) ** 2)
+    c = 2.0 * math.atan2(math.sqrt(a), math.sqrt(max(0.0, 1.0 - a)))
+    return earth_radius_m * c
+
+
+def _get_attendance_config():
+    cfg = get_module_config("staff_attendance")
+    try:
+        plant_lat = float(cfg.get("plantLat", 0) or 0)
+    except Exception:
+        plant_lat = 0.0
+    try:
+        plant_lng = float(cfg.get("plantLng", 0) or 0)
+    except Exception:
+        plant_lng = 0.0
+    try:
+        radius_m = float(cfg.get("geofenceMeters", 150) or 150)
+    except Exception:
+        radius_m = 150.0
+    radius_m = max(10.0, min(50000.0, radius_m))
+    cutoff = str(cfg.get("cutoffTimeIst", "10:30") or "10:30").strip()
+    if not re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", cutoff):
+        cutoff = "10:30"
+    enforce = bool(cfg.get("enforceGeofence", True))
+    coords_ok = not (abs(plant_lat) < 1e-6 and abs(plant_lng) < 1e-6)
+    return {
+        "plantLat": plant_lat,
+        "plantLng": plant_lng,
+        "geofenceMeters": int(round(radius_m)),
+        "cutoffTimeIst": cutoff,
+        "enforceGeofence": enforce,
+        "coordsConfigured": coords_ok,
+    }
+
+
+def _staff_department_label(user):
+    dept = str(user.get("department", "") or "").strip()
+    if dept:
+        return dept
+    shop = str(user.get("shop", "all") or "all").strip().lower()
+    if shop in SHOP_DEPT_LABELS:
+        return SHOP_DEPT_LABELS[shop]
+    return shop.title() or "Plant Management"
+
+
+def _get_plant_staff_list(data):
+    """Strictly Plant Staff only (active app accounts; no worker/operator roll-calls)."""
+    staff = []
+    for u in (data.get("users") or []):
+        if not isinstance(u, dict) or u.get("blocked") or u.get("pending"):
+            continue
+        staff.append({
+            "user_id": str(u.get("id", "")).strip(),
+            "login_id": str(u.get("loginId", "")).strip(),
+            "staff_name": str(u.get("name", "") or u.get("loginId", "")).strip(),
+            "role": str(u.get("role", "")).strip(),
+            "designation": str(u.get("designation", "") or u.get("responsibility", "")).strip(),
+            "department": _staff_department_label(u),
+            "shift": str(u.get("shift", "AB") or "AB").strip(),
+        })
+    return staff
+
+
+def _get_attendance_quick_counts(data):
+    today_iso = now_ist().strftime("%Y-%m-%d")
+    staff = _get_plant_staff_list(data)
+    valid_ids = {s["user_id"] for s in staff}
+    if not valid_ids:
+        return 0, 0
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT user_id, status FROM staff_attendance WHERE work_date = ?",
+            (today_iso,),
+        ).fetchall()
+    on_duty = sum(
+        1 for uid_v, st in rows
+        if uid_v in valid_ids and st in ("Present", "Late", "Half-Day")
+    )
+    return on_duty, len(valid_ids)
+
+
+def _row_to_attendance(r):
+    return {
+        "id": r[0],
+        "user_id": r[1],
+        "login_id": r[2],
+        "staff_name": r[3],
+        "role": r[4],
+        "department": r[5],
+        "work_date": r[6],
+        "status": r[7],
+        "check_in_ist": r[8] or "",
+        "check_in_lat": r[9],
+        "check_in_lng": r[10],
+        "check_in_distance_m": round(float(r[11]), 1) if r[11] is not None else None,
+        "check_out_ist": r[12] or "",
+        "check_out_lat": r[13],
+        "check_out_lng": r[14],
+        "check_out_distance_m": round(float(r[15]), 1) if r[15] is not None else None,
+        "is_override": bool(r[16]),
+        "override_remark": r[17] or "",
+        "override_by": r[18] or "",
+        "override_at_ist": r[19] or "",
+        "updated_at_ist": r[20] or "",
+        "auto_absent": False,
+    }
+
+
+def _evaluate_daily_attendance(data, work_date):
+    cfg = _get_attendance_config()
+    now_dt = now_ist()
+    today_iso = now_dt.strftime("%Y-%m-%d")
+    now_hhmm = now_dt.strftime("%H:%M")
+    past_cutoff = (work_date < today_iso) or (work_date == today_iso and now_hhmm >= cfg["cutoffTimeIst"])
+    is_future = work_date > today_iso
+
+    staff = _get_plant_staff_list(data)
+    with get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, user_id, login_id, staff_name, role, department, work_date, status,
+                   check_in_ist, check_in_lat, check_in_lng, check_in_distance_m,
+                   check_out_ist, check_out_lat, check_out_lng, check_out_distance_m,
+                   is_override, override_remark, override_by, override_at_ist, updated_at_ist
+            FROM staff_attendance
+            WHERE work_date = ?
+            """,
+            (work_date,),
+        ).fetchall()
+    by_uid = {r[1]: _row_to_attendance(r) for r in rows}
+
+    records = []
+    dept_set = set()
+    summary = {
+        "totalStaff": len(staff),
+        "onDuty": 0,
+        "present": 0,
+        "late": 0,
+        "halfDay": 0,
+        "onLeave": 0,
+        "absent": 0,
+        "notCheckedIn": 0,
+    }
+
+    for st_u in staff:
+        dept_set.add(st_u["department"])
+        rec = by_uid.get(st_u["user_id"])
+        if rec:
+            rec["staff_name"] = st_u["staff_name"]
+            rec["role"] = st_u["role"]
+            rec["department"] = st_u["department"]
+            rec["shift"] = st_u["shift"]
+            rec["designation"] = st_u["designation"]
+        else:
+            if is_future:
+                eff_status = "Pending"
+                auto_abs = False
+            elif past_cutoff:
+                eff_status = "Absent"
+                auto_abs = True
+            else:
+                eff_status = "Not Checked In"
+                auto_abs = False
+            rec = {
+                "id": None,
+                "user_id": st_u["user_id"],
+                "login_id": st_u["login_id"],
+                "staff_name": st_u["staff_name"],
+                "role": st_u["role"],
+                "department": st_u["department"],
+                "shift": st_u["shift"],
+                "designation": st_u["designation"],
+                "work_date": work_date,
+                "status": eff_status,
+                "check_in_ist": "",
+                "check_in_lat": None,
+                "check_in_lng": None,
+                "check_in_distance_m": None,
+                "check_out_ist": "",
+                "check_out_lat": None,
+                "check_out_lng": None,
+                "check_out_distance_m": None,
+                "is_override": False,
+                "override_remark": "",
+                "override_by": "",
+                "override_at_ist": "",
+                "updated_at_ist": "",
+                "auto_absent": auto_abs,
+            }
+
+        s_val = rec["status"]
+        if s_val == "Present":
+            summary["present"] += 1
+            summary["onDuty"] += 1
+        elif s_val == "Late":
+            summary["late"] += 1
+            summary["onDuty"] += 1
+        elif s_val == "Half-Day":
+            summary["halfDay"] += 1
+            summary["onDuty"] += 1
+        elif s_val == "On Leave":
+            summary["onLeave"] += 1
+        elif s_val == "Absent":
+            summary["absent"] += 1
+        else:
+            summary["notCheckedIn"] += 1
+        records.append(rec)
+
+    status_rank = {"Present": 1, "Late": 2, "Half-Day": 3, "Not Checked In": 4, "On Leave": 5, "Absent": 6, "Pending": 7}
+    records.sort(key=lambda x: (status_rank.get(x["status"], 9), x["department"], x["staff_name"]))
+    return cfg, records, summary, sorted(dept_set), past_cutoff
+
+
+def _get_attendance_audit_log(limit=50):
+    lim = max(1, min(200, int(limit or 50)))
+    with get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, user_id, staff_name, work_date, old_status, new_status, remark, admin_name, timestamp_ist
+            FROM staff_attendance_audit
+            ORDER BY id DESC LIMIT ?
+            """,
+            (lim,),
+        ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "user_id": r[1],
+            "staff_name": r[2],
+            "work_date": r[3],
+            "old_status": r[4],
+            "new_status": r[5],
+            "remark": r[6],
+            "admin_name": r[7],
+            "timestamp_ist": r[8],
+        }
+        for r in rows
+    ]
+
+
+@app.route("/api/attendance/today", methods=["GET"])
+@require_module("staff_attendance")
+def api_attendance_today():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    now_dt = now_ist()
+    today_iso = now_dt.strftime("%Y-%m-%d")
+    work_date = str(request.args.get("date", today_iso) or today_iso).strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", work_date):
+        return jsonify({"error": "Invalid date format. Use YYYY-MM-DD."}), 400
+
+    cfg, records, summary, departments, past_cutoff = _evaluate_daily_attendance(data, work_date)
+    my_uid = str(actor.get("id", "")).strip()
+    my_rec = next((r for r in records if r["user_id"] == my_uid), None)
+
+    resp = {
+        "ok": True,
+        "workDate": work_date,
+        "todayIst": today_iso,
+        "nowIst": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST"),
+        "pastCutoff": past_cutoff,
+        "config": cfg,
+        "myRecord": my_rec,
+        "summary": summary,
+        "departments": departments,
+        "records": records,
+    }
+    if actor.get("role") == "admin":
+        resp["audit"] = _get_attendance_audit_log(50)
+    return jsonify(resp)
+
+
+@app.route("/api/attendance/punch", methods=["POST"])
+@require_module("staff_attendance")
+def api_attendance_punch():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    body = request.get_json(silent=True) or {}
+    action = str(body.get("action", "in")).strip().lower()
+    if action not in ("in", "out"):
+        return jsonify({"error": "Invalid punch action. Use 'in' or 'out'."}), 400
+
+    try:
+        lat = float(body.get("lat"))
+        lng = float(body.get("lng"))
+    except Exception:
+        return jsonify({"error": "Valid GPS latitude and longitude are required. Enable Location on your device."}), 400
+
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0):
+        return jsonify({"error": "GPS coordinates out of valid range."}), 400
+
+    cfg = _get_attendance_config()
+    dist_m = None
+    if cfg["coordsConfigured"]:
+        dist_m = haversine_meters(lat, lng, cfg["plantLat"], cfg["plantLng"])
+
+    if cfg["enforceGeofence"]:
+        if not cfg["coordsConfigured"]:
+            return jsonify({
+                "error": "Plant GPS coordinates are not configured yet. Ask Admin to set Plant Latitude & Longitude in Settings → Modules.",
+                "needsConfig": True,
+            }), 400
+        if dist_m is not None and dist_m > cfg["geofenceMeters"]:
+            exact_m = int(round(dist_m))
+            return jsonify({
+                "error": f"Outside plant geofence: you are {exact_m} m away from the plant (allowed radius: {cfg['geofenceMeters']} m).",
+                "outsideGeofence": True,
+                "distanceMeters": exact_m,
+                "allowedMeters": cfg["geofenceMeters"],
+            }), 400
+
+    now_dt = now_ist()
+    today_iso = now_dt.strftime("%Y-%m-%d")
+    now_hhmm = now_dt.strftime("%H:%M")
+    ts_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+    uid_val = str(actor.get("id", "")).strip()
+    lid_val = str(actor.get("loginId", "")).strip()
+    name_val = str(actor.get("name") or lid_val or "Staff").strip()
+    role_val = str(actor.get("role", "")).strip()
+    dept_val = _staff_department_label(actor)
+    dist_rounded = round(dist_m, 1) if dist_m is not None else None
+
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        existing = conn.execute(
+            """
+            SELECT id, status, check_in_ist, check_out_ist, is_override
+            FROM staff_attendance
+            WHERE user_id = ? AND work_date = ?
+            """,
+            (uid_val, today_iso),
+        ).fetchone()
+
+        if action == "in":
+            if existing and existing[2]:
+                conn.rollback()
+                return jsonify({"error": f"Already checked in today at {existing[2]}."}), 400
+            punch_status = "Late" if now_hhmm > cfg["cutoffTimeIst"] else "Present"
+            if existing:
+                conn.execute(
+                    """
+                    UPDATE staff_attendance
+                    SET staff_name = ?, role = ?, department = ?, status = ?,
+                        check_in_ist = ?, check_in_lat = ?, check_in_lng = ?, check_in_distance_m = ?,
+                        updated_at_ist = ?
+                    WHERE id = ?
+                    """,
+                    (name_val, role_val, dept_val, punch_status, ts_ist, lat, lng, dist_rounded, ts_ist, existing[0]),
+                )
+            else:
+                conn.execute(
+                    """
+                    INSERT INTO staff_attendance (
+                        user_id, login_id, staff_name, role, department, work_date, status,
+                        check_in_ist, check_in_lat, check_in_lng, check_in_distance_m,
+                        updated_at_ist
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (uid_val, lid_val, name_val, role_val, dept_val, today_iso, punch_status,
+                     ts_ist, lat, lng, dist_rounded, ts_ist),
+                )
+        else:
+            if not existing or not existing[2]:
+                conn.rollback()
+                return jsonify({"error": "Please Check In first before Checking Out."}), 400
+            if existing[3]:
+                conn.rollback()
+                return jsonify({"error": f"Already checked out today at {existing[3]}."}), 400
+            conn.execute(
+                """
+                UPDATE staff_attendance
+                SET check_out_ist = ?, check_out_lat = ?, check_out_lng = ?, check_out_distance_m = ?,
+                    updated_at_ist = ?
+                WHERE id = ?
+                """,
+                (ts_ist, lat, lng, dist_rounded, ts_ist, existing[0]),
+            )
+
+        updated_row = conn.execute(
+            """
+            SELECT id, user_id, login_id, staff_name, role, department, work_date, status,
+                   check_in_ist, check_in_lat, check_in_lng, check_in_distance_m,
+                   check_out_ist, check_out_lat, check_out_lng, check_out_distance_m,
+                   is_override, override_remark, override_by, override_at_ist, updated_at_ist
+            FROM staff_attendance
+            WHERE user_id = ? AND work_date = ?
+            """,
+            (uid_val, today_iso),
+        ).fetchone()
+        conn.commit()
+
+    rec = _row_to_attendance(updated_row)
+    dist_txt = f"{int(round(dist_m))} m from plant" if dist_m is not None else "GPS logged"
+    data.setdefault("audit", []).insert(0, {
+        "id": f"att_{int(time.time()*1000)}",
+        "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+        "by": f"{name_val} ({role_val})",
+        "action": "GPS Check-In" if action == "in" else "GPS Check-Out",
+        "shop": dept_val,
+        "ref": today_iso,
+        "detail": f"{rec['status']} · {dist_txt}",
+    })
+    data["audit"] = data["audit"][:350]
+    save_doc("ppc/state", data)
+
+    on_duty, total_st = _get_attendance_quick_counts(data)
+    return jsonify({
+        "ok": True,
+        "action": action,
+        "record": rec,
+        "distanceMeters": int(round(dist_m)) if dist_m is not None else None,
+        "onDutyToday": on_duty,
+        "totalStaff": total_st,
+    })
+
+
+@app.route("/api/attendance/override", methods=["POST"])
+@require_module("staff_attendance")
+def api_attendance_override():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or actor.get("role") != "admin":
+        return jsonify({"error": "Only Admin can manually override staff attendance."}), 403
+
+    body = request.get_json(silent=True) or {}
+    target_uid = str(body.get("user_id", "")).strip()
+    work_date = str(body.get("work_date", now_ist().strftime("%Y-%m-%d"))).strip()
+    new_status = str(body.get("status", "")).strip()
+    remark = str(body.get("remark", "")).strip()[:300]
+    check_in_in = str(body.get("check_in_ist", "")).strip()[:40]
+    check_out_in = str(body.get("check_out_ist", "")).strip()[:40]
+
+    if not target_uid:
+        return jsonify({"error": "Select a staff member."}), 400
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", work_date):
+        return jsonify({"error": "Invalid date format. Use YYYY-MM-DD."}), 400
+    if new_status not in ATTENDANCE_STATUSES:
+        return jsonify({"error": f"Status must be one of: {', '.join(ATTENDANCE_STATUSES)}."}), 400
+    if len(remark) < 3:
+        return jsonify({"error": "Mandatory remark (at least 3 characters) is required for Admin override."}), 400
+
+    staff_list = _get_plant_staff_list(data)
+    target = next((s for s in staff_list if s["user_id"] == target_uid), None)
+    if not target:
+        return jsonify({"error": "Active plant staff member not found."}), 404
+
+    now_dt = now_ist()
+    ts_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+    admin_name = str(actor.get("name") or actor.get("loginId") or "Admin").strip()
+
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        existing = conn.execute(
+            """
+            SELECT id, status, check_in_ist, check_out_ist
+            FROM staff_attendance
+            WHERE user_id = ? AND work_date = ?
+            """,
+            (target_uid, work_date),
+        ).fetchone()
+        old_status = existing[1] if existing else "No Punch"
+        final_in = check_in_in if check_in_in else (existing[2] if existing else "")
+        final_out = check_out_in if check_out_in else (existing[3] if existing else "")
+
+        if existing:
+            conn.execute(
+                """
+                UPDATE staff_attendance
+                SET staff_name = ?, role = ?, department = ?, status = ?,
+                    check_in_ist = ?, check_out_ist = ?,
+                    is_override = 1, override_remark = ?, override_by = ?, override_at_ist = ?,
+                    updated_at_ist = ?
+                WHERE id = ?
+                """,
+                (
+                    target["staff_name"], target["role"], target["department"], new_status,
+                    final_in, final_out, remark, admin_name, ts_ist, ts_ist, existing[0],
+                ),
+            )
+        else:
+            conn.execute(
+                """
+                INSERT INTO staff_attendance (
+                    user_id, login_id, staff_name, role, department, work_date, status,
+                    check_in_ist, check_out_ist,
+                    is_override, override_remark, override_by, override_at_ist, updated_at_ist
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
+                """,
+                (
+                    target["user_id"], target["login_id"], target["staff_name"], target["role"],
+                    target["department"], work_date, new_status, final_in, final_out,
+                    remark, admin_name, ts_ist, ts_ist,
+                ),
+            )
+
+        conn.execute(
+            """
+            INSERT INTO staff_attendance_audit (
+                user_id, staff_name, work_date, old_status, new_status, remark, admin_name, timestamp_ist
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (target_uid, target["staff_name"], work_date, old_status, new_status, remark, admin_name, ts_ist),
+        )
+        conn.execute(
+            "DELETE FROM staff_attendance_audit WHERE id NOT IN (SELECT id FROM staff_attendance_audit ORDER BY id DESC LIMIT 300)"
+        )
+        updated_row = conn.execute(
+            """
+            SELECT id, user_id, login_id, staff_name, role, department, work_date, status,
+                   check_in_ist, check_in_lat, check_in_lng, check_in_distance_m,
+                   check_out_ist, check_out_lat, check_out_lng, check_out_distance_m,
+                   is_override, override_remark, override_by, override_at_ist, updated_at_ist
+            FROM staff_attendance
+            WHERE user_id = ? AND work_date = ?
+            """,
+            (target_uid, work_date),
+        ).fetchone()
+        conn.commit()
+
+    rec = _row_to_attendance(updated_row)
+    data.setdefault("audit", []).insert(0, {
+        "id": f"attov_{int(time.time()*1000)}",
+        "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+        "by": f"{admin_name} (admin)",
+        "action": "Attendance Override",
+        "shop": target["department"],
+        "ref": f"{target['staff_name']} ({work_date})",
+        "detail": f"{old_status} -> {new_status} | {remark}",
+    })
+    data["audit"] = data["audit"][:350]
+    save_doc("ppc/state", data)
+
+    on_duty, total_st = _get_attendance_quick_counts(data)
+    return jsonify({
+        "ok": True,
+        "record": rec,
+        "audit": _get_attendance_audit_log(50),
+        "onDutyToday": on_duty,
+        "totalStaff": total_st,
+    })
+
+
+@app.route("/api/attendance/export.csv", methods=["GET"])
+@require_module("staff_attendance")
+def api_attendance_export_csv():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    now_dt = now_ist()
+    today_iso = now_dt.strftime("%Y-%m-%d")
+    now_hhmm = now_dt.strftime("%H:%M")
+    month_str = str(request.args.get("month", now_dt.strftime("%Y-%m")) or now_dt.strftime("%Y-%m")).strip()
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month_str):
+        return jsonify({"error": "Invalid month format. Use YYYY-MM."}), 400
+
+    year = int(month_str[:4])
+    month = int(month_str[5:7])
+    days_in_month = calendar.monthrange(year, month)[1]
+    cfg = _get_attendance_config()
+    staff = _get_plant_staff_list(data)
+    staff.sort(key=lambda x: (x["department"], x["staff_name"]))
+
+    start_date = f"{month_str}-01"
+    end_date = f"{month_str}-{days_in_month:02d}"
+
+    with get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT user_id, work_date, status, is_override, check_in_ist, check_out_ist, override_remark
+            FROM staff_attendance
+            WHERE work_date >= ? AND work_date <= ?
+            """,
+            (start_date, end_date),
+        ).fetchall()
+
+    rec_map = {}
+    for r in rows:
+        rec_map[(r[0], r[1])] = {
+            "status": r[2],
+            "is_override": bool(r[3]),
+            "check_in_ist": r[4] or "",
+            "check_out_ist": r[5] or "",
+            "override_remark": r[6] or "",
+        }
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    day_cols = []
+    date_list = []
+    for d in range(1, days_in_month + 1):
+        iso = f"{month_str}-{d:02d}"
+        dt_obj = datetime(year, month, d)
+        wd_lbl = dt_obj.strftime("%a")
+        date_list.append((iso, dt_obj.weekday() == 6))
+        day_cols.append(f"{d:02d}-{wd_lbl}")
+
+    writer.writerow(
+        ["Staff Name", "User ID", "Role", "Department"]
+        + day_cols
+        + ["Present", "Late", "Half-Day", "On Leave", "Absent", "Overrides"]
+    )
+
+    for st_u in staff:
+        cnt_p = cnt_l = cnt_hd = cnt_ol = cnt_ab = cnt_ov = 0
+        cells = []
+        for iso, is_sun in date_list:
+            rec = rec_map.get((st_u["user_id"], iso))
+            if rec:
+                sv = rec["status"]
+                if rec["is_override"]:
+                    cnt_ov += 1
+                if sv == "Present":
+                    cnt_p += 1
+                elif sv == "Late":
+                    cnt_l += 1
+                elif sv == "Half-Day":
+                    cnt_hd += 1
+                elif sv == "On Leave":
+                    cnt_ol += 1
+                elif sv == "Absent":
+                    cnt_ab += 1
+                cells.append(f"{sv}*" if rec["is_override"] else sv)
+            else:
+                if is_sun:
+                    cells.append("Sunday")
+                elif iso > today_iso:
+                    cells.append("-")
+                elif iso < today_iso or now_hhmm >= cfg["cutoffTimeIst"]:
+                    cnt_ab += 1
+                    cells.append("Absent")
+                else:
+                    cells.append("Pending")
+        writer.writerow(
+            [st_u["staff_name"], st_u["login_id"], st_u["role"], st_u["department"]]
+            + cells
+            + [cnt_p, cnt_l, cnt_hd, cnt_ol, cnt_ab, cnt_ov]
+        )
+
+    csv_text = "\ufeff" + buf.getvalue()
+    return Response(
+        csv_text,
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename=triveni-staff-attendance-{month_str}.csv"},
+    )
 
 
 @app.route("/api/backup", methods=["GET"])
