@@ -2042,6 +2042,141 @@ body:not(.has-bottom-nav) .toast-float-host{bottom:calc(18px + env(safe-area-ins
   display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 auto;
 }
 
+
+/* ============================================================================
+   LIGHT MODE THEME RESTORATION (Clean High-Contrast Light Surfaces + Navy Bar)
+   ============================================================================ */
+body:not(.dark){
+  --bg:#f1f5f9;
+  --bg-deep:#e2e8f0;
+  --card:#ffffff;
+  --card-elev:#f8fafc;
+  --text:#0f172a;
+  --muted:#475569;
+  --line:#dbe3ec;
+  --line-strong:#cbd5e1;
+  --brand:#0c233c;
+  --teal:#0d9488;
+  --teal-dark:#0f766e;
+  --teal-soft:#e6faf6;
+  --ok:#059669;
+  --ok-bg:#e6f7f0;
+  --warn:#d97706;
+  --warn-bg:#fef6e6;
+  --bad:#dc2626;
+  --bad-bg:#feecef;
+  --input:#f8fafc;
+  --shadow:0 2px 10px rgba(12,35,60,.06);
+
+  --badge-steel-fg:#0284c7;   --badge-steel-bg:#e0f2fe;
+  --badge-amber-fg:#d97706;   --badge-amber-bg:#fef3c7;
+  --badge-emerald-fg:#059669; --badge-emerald-bg:#d1fae5;
+  --badge-violet-fg:#7c3aed;  --badge-violet-bg:#ede9fe;
+  --badge-cyan-fg:#0891b2;    --badge-cyan-bg:#cffafe;
+  --badge-rose-fg:#e11d48;    --badge-rose-bg:#ffe4e6;
+  --badge-slate-fg:#475569;   --badge-slate-bg:#e2e8f0;
+}
+body:not(.dark) h2,
+body:not(.dark) .item-title,
+body:not(.dark) .flow-name,
+body:not(.dark) .flow-box b,
+body:not(.dark) .kpi b,
+body:not(.dark) .qty-chip,
+body:not(.dark) .install-banner-title,
+body:not(.dark) .submit-pop-title,
+body:not(.dark) .cmd-val,
+body:not(.dark) .cmd-card-val,
+body:not(.dark) .att-bar-title,
+body:not(.dark) .mod-title,
+body:not(.dark) .att-punch-time,
+body:not(.dark) .lc2-title,
+body:not(.dark) .sheet-title,
+body:not(.dark) .detail-kv b,
+body:not(.dark) .detail-block p,
+body:not(.dark) .empty-title,
+body:not(.dark) .adm-mod-name,
+body:not(.dark) .adm-audit-hd,
+body:not(.dark) .prof-dd-name{color:#0c233c!important}
+
+body:not(.dark) input:focus,
+body:not(.dark) select:focus,
+body:not(.dark) textarea:focus{background:#ffffff!important}
+body:not(.dark) input[readonly]{background:#e2e8f0!important;color:#334155!important}
+body:not(.dark) input::placeholder,
+body:not(.dark) textarea::placeholder{color:#94a3b8!important}
+body:not(.dark) select option{background:#ffffff;color:#0f172a}
+
+body:not(.dark) .pill{background:#f1f5f9;border-color:#cbd5e1;color:#1e293b}
+body:not(.dark) .pill.ok{background:#e6f7f0;border-color:#a7f3d0;color:#047857}
+body:not(.dark) .pill.warn{background:#fef6e6;border-color:#fde68a;color:#b45309}
+body:not(.dark) .pill.bad{background:#feecef;border-color:#fecdd3;color:#be123c}
+body:not(.dark) .pill.teal,
+body:not(.dark) .compact-stat{background:#e6faf6;border-color:#99f6e4;color:#0f766e}
+body:not(.dark) button.ok{background:#e6f7f0;border-color:#a7f3d0;color:#047857!important}
+body:not(.dark) button.bad{background:#feecef;border-color:#fecdd3;color:#be123c!important}
+body:not(.dark) .link-btn{color:#0f766e}
+body:not(.dark) .auth-choice-btn.reg{background:#e6faf6;border-color:#5eead4;color:#0f766e}
+body:not(.dark) .toast.ok{background:#e6f7f0;border-color:#a7f3d0;color:#047857}
+body:not(.dark) .toast.warn{background:#fef6e6;border-color:#fde68a;color:#b45309}
+body:not(.dark) .toast.err{background:#feecef;border-color:#fecdd3;color:#be123c}
+
+body:not(.dark) .bottom-nav{
+  background:rgba(255,255,255,.96)!important;
+  border-top:1px solid #dbe3ec!important;
+  box-shadow:0 -4px 18px rgba(12,35,60,.08)!important;
+}
+body:not(.dark) .bnav-btn{color:#64748b}
+body:not(.dark) .bnav-btn.active{color:#0d9488!important}
+body:not(.dark) .bnav-btn::before{background:#0d9488}
+body:not(.dark) .bnav-btn.active .bn-ic-pill{background:#e6faf6!important;color:#0f766e!important}
+body:not(.dark) .bnav-btn .bn-dot{border-color:#ffffff}
+
+body:not(.dark) .prof-dropdown,
+body:not(.dark) .more-sheet,
+body:not(.dark) .sheet-box{background:#ffffff!important;border-color:#cbd5e1!important}
+body:not(.dark) .prof-dd-hd,
+body:not(.dark) .sheet-ft{background:#f8fafc!important;border-color:#e2e8f0!important}
+body:not(.dark) .prof-item{color:#0f172a}
+body:not(.dark) .prof-item:hover{background:#f1f5f9}
+body:not(.dark) .prof-item.danger{color:#dc2626}
+body:not(.dark) .more-tile,
+body:not(.dark) .home-flow-row{background:#f8fafc!important;border-color:#dbe3ec!important;color:#0f172a!important}
+body:not(.dark) .more-tile:hover,
+body:not(.dark) .home-flow-row:hover{background:#eef6f5!important;border-color:#0d9488!important}
+body:not(.dark) .more-tile.active{background:#e6faf6!important;border-color:#0d9488!important;color:#0f766e!important}
+body:not(.dark) .lc2-card:hover{background:#f8fafc;border-color:#0d9488}
+body:not(.dark) .sheet-close{background:#f1f5f9;border-color:#cbd5e1;color:#475569}
+body:not(.dark) .sheet-close:hover{color:#0c233c}
+body:not(.dark) .att-punch-hero{background:linear-gradient(180deg,#ffffff 0%,#e6faf6 100%)!important;border-color:#5eead4!important}
+body:not(.dark) .tgl-track{background:#cbd5e1}
+body:not(.dark) .mod-subtoggle span{color:#0c233c!important}
+
+body:not(.dark) table.tbl th{background:#f1f5f9;color:#0c233c;border-bottom-color:#cbd5e1}
+body:not(.dark) table.tbl td{color:#0f172a;border-bottom-color:#e2e8f0}
+body:not(.dark) table.mx-tbl{background:#ffffff;border-color:#334e68;color:#0f172a}
+body:not(.dark) table.mx-tbl td{border-color:#94a3b8;color:#0f172a}
+body:not(.dark) table.mx-tbl tbody tr:nth-child(even){background:#f8fafc}
+body:not(.dark) table.mx-tbl tr.mx-total td{background:#f1f5f9;color:#0c233c;border-color:#0c233c}
+body:not(.dark) table.mx-tbl td.mx-lot,
+body:not(.dark) table.mx-tbl td.mx-mod{color:#0c233c}
+
+/* Light Mode AI Slide-Up Sheet */
+body:not(.dark) .ai-sheet-box{background:#ffffff;border-color:#cbd5e1}
+body:not(.dark) .ai-sheet-hd,
+body:not(.dark) .ai-input-bar,
+body:not(.dark) .ai-status-strip{background:#f8fafc;border-color:#e2e8f0}
+body:not(.dark) .ai-chat-area{background:#f1f5f9}
+body:not(.dark) .ai-bubble.bot{background:#ffffff;border-color:#dbe3ec;color:#0f172a}
+body:not(.dark) .ai-chips-row{background:#f8fafc;border-color:#e2e8f0}
+body:not(.dark) .ai-qchip{background:#ffffff;border-color:#5eead4;color:#0f766e}
+body:not(.dark) .ai-input-field{background:#ffffff!important;border-color:#cbd5e1!important;color:#0f172a!important}
+body:not(.dark) .ai-circle-btn{background:#ffffff;border-color:#cbd5e1;color:#334155}
+body:not(.dark) .ai-circle-btn.voice-on{background:#e6faf6;border-color:#0d9488;color:#0f766e}
+body:not(.dark) .ai-circle-btn.send-btn{background:linear-gradient(135deg,#0d9488 0%,#0f766e 100%);border:0;color:#ffffff}
+body:not(.dark) .toast-float.ok{background:#065f46;color:#ecfdf5}
+body:not(.dark) .toast-float.err{background:#9f1239;color:#fff1f2}
+body:not(.dark) .toast-float.warn{background:#92400e;color:#fffbeb}
+
 @media print{
   html,body{background:#fff!important;color:#111!important}
   .card,.home-flow-card,.cmd-card{background:#fff!important;color:#111!important;border-color:#bbb!important;box-shadow:none!important}
@@ -5112,9 +5247,10 @@ function isDarkMode(){
   try{ return localStorage.getItem("triveni.ppc.theme") !== "light"; }catch(e){ return true; }
 }
 function applyTheme(){
-  document.body.classList.add("dark");
+  const dark = isDarkMode();
+  document.body.classList.toggle("dark", dark);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if(meta) meta.setAttribute("content", "#0c233c");
+  if(meta) meta.setAttribute("content", dark ? "#0c233c" : "#0c233c");
 }
 function toggleDarkMode(){
   try{ localStorage.setItem("triveni.ppc.theme", isDarkMode() ? "light" : "dark"); }catch(e){}
@@ -5132,10 +5268,11 @@ function render(){
     const authHeader = `
       <div class="app-bar">
         <div class="bar-left">
-          <span class="top-brand-mark">${appIcon("brand", 17)}</span>
+          ${logoSvg(28)}
           <div class="bar-screen">Triveni Plant</div>
         </div>
         <div class="top-actions">
+          <button type="button" class="top-icon-btn" id="btnAuthTheme" title="${isDarkMode() ? "Switch to Light Mode" : "Switch to Dark Mode"}" aria-label="Toggle Theme">${appIcon(isDarkMode() ? "sun" : "moon", 18)}</button>
           ${isModuleEnabled("ai_assistant") ? `<button type="button" class="top-icon-btn ai-btn" id="btnAuthAiHelp" title="AI Assistant">${appIcon("sparkle", 19)}</button>` : ""}
         </div>
       </div>`;
@@ -5885,10 +6022,13 @@ function render(){
   shell.innerHTML = `
     <header class="app-bar no-print">
       <div class="bar-left">
-        ${state.tab === "home" ? `<span class="top-brand-mark">${appIcon("brand", 17)}</span>` : ""}
+        ${logoSvg(28)}
         <div class="bar-screen">${esc(activeTitle)}</div>
       </div>
       <div class="top-actions">
+        <button type="button" class="top-icon-btn" id="btnTopTheme" title="${isDarkMode() ? "Switch to Light Mode" : "Switch to Dark Mode"}" aria-label="Toggle Light or Dark Mode">
+          ${appIcon(isDarkMode() ? "sun" : "moon", 18)}
+        </button>
         ${isModuleEnabled("ai_assistant") ? `
           <button type="button" class="top-icon-btn ai-btn" id="btnTopAi" title="Vani AI Assistant" aria-label="Open AI Assistant">
             ${appIcon("sparkle", 19)}
@@ -5924,6 +6064,9 @@ function render(){
               <span class="prof-item-l">${appIcon("install", 17)}<span>Install App</span></span>
             </button>
           ` : ""}
+          <button type="button" class="prof-item" id="ddTheme">
+            <span class="prof-item-l">${appIcon(isDarkMode() ? "sun" : "moon", 17)}<span>${isDarkMode() ? "Light Mode" : "Dark Mode"}</span></span>
+          </button>
           <button type="button" class="prof-item" id="ddRefreshApp">
             <span class="prof-item-l">${appIcon("refresh", 17)}<span>Refresh App</span></span>
           </button>
@@ -5995,6 +6138,9 @@ function render(){
       </button>
     </nav>`;
 
+  if(document.getElementById("btnTopTheme")){
+    document.getElementById("btnTopTheme").onclick = toggleDarkMode;
+  }
   if(document.getElementById("btnTopAi")){
     document.getElementById("btnTopAi").onclick = () => {
       state.profileMenuOpen = false;
@@ -6016,6 +6162,7 @@ function render(){
     if(document.getElementById("ddInstallApp")){
       document.getElementById("ddInstallApp").onclick = () => { state.profileMenuOpen = false; render(); triggerInstallApp(); };
     }
+    document.getElementById("ddTheme").onclick = () => { state.profileMenuOpen = false; toggleDarkMode(); };
     document.getElementById("ddRefreshApp").onclick = () => {
       state.profileMenuOpen = false;
       state.attendanceLoaded = false;
@@ -13574,7 +13721,13 @@ function openAiGuideModal(keepChat=false){
       renderChatMsg({role:"bot", query:q, ans:localAns});
       chatBox.scrollTop = chatBox.scrollHeight;
       aiSpeakPair(localAns.textEn, localAns.textHi);
-      if(localAns.autoAction === "demo"){
+      if(localAns.autoAction === "dark"){
+        try{ localStorage.setItem("triveni.ppc.theme", "dark"); }catch(e){}
+        applyTheme();
+      }else if(localAns.autoAction === "light"){
+        try{ localStorage.setItem("triveni.ppc.theme", "light"); }catch(e){}
+        applyTheme();
+      }else if(localAns.autoAction === "demo"){
         setTimeout(() => { markUserSeenTour(); aiStopListen(); bg.remove(); state.tourStep = 0; goTourStep(); }, 600);
       }else if(localAns.autoGo && localAns.goTab){
         setTimeout(() => { state.tab = localAns.goTab; aiStopListen(); bg.remove(); render(); }, 600);
