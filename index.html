@@ -238,11 +238,25 @@ h2{margin:0;font-size:14.5px;font-weight:700;color:var(--brand)}
 
 label{display:block;font-size:12px;font-weight:600;color:var(--muted)}
 input,select,button{font:inherit;color:var(--text)}
-input,select{
+input,select,textarea{
   width:100%;height:42px;margin-top:4px;padding:0 11px;
   background:var(--input);border:1px solid var(--line);border-radius:10px;
-  font-size:15px;font-weight:500;
+  font-size:15px;font-weight:500;color:var(--text);font-family:inherit;
 }
+textarea{height:auto;min-height:90px;padding:10px 11px;resize:vertical;line-height:1.45}
+body.dark textarea{background:#0c1524;border-color:#2c3e5a;color:#f1f5f9}
+.line-opt-btn{
+  width:100%;height:auto;padding:12px 14px;border-radius:12px;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  text-align:left;cursor:pointer;border:1.5px solid var(--line);background:var(--input);
+  color:var(--text);transition:all .15s ease;
+}
+.line-opt-btn.picked{
+  border-color:var(--teal);background:var(--teal-soft);color:var(--teal-dark);
+  box-shadow:0 0 0 3px rgba(13,148,136,.15);
+}
+body.dark .line-opt-btn{background:#0c1524;border-color:#2c3e5a;color:#f1f5f9}
+body.dark .line-opt-btn.picked{background:rgba(20,184,166,.2);border-color:#2dd4bf;color:#5eead4}
 @media (max-width:640px){input,select{font-size:16px;height:44px}}
 input:focus,select:focus{outline:none;border-color:var(--teal);background:#fff;box-shadow:0 0 0 3px rgba(0,130,114,.12)}
 input[readonly]{background:#eaf0f6;color:#274059;font-weight:700}
@@ -1023,7 +1037,7 @@ function ensureUserLoginIds(users){
     if(typeof u.telegramChatId !== "string") u.telegramChatId = String(u.telegramChatId || "").trim();
     if(u.aiLang !== "en" && u.aiLang !== "hi" && u.aiLang !== "both") u.aiLang = "";
     if(typeof u.aiVoice !== "boolean") u.aiVoice = true;
-    if(u.line !== "body" && u.line !== "door" && u.line !== "both") u.line = "both";
+    if(u.line !== "body" && u.line !== "door" && u.line !== "both") u.line = "";
   });
 }
 const cleanPhone = s => String(s || "").replace(/[^0-9]/g, "");
@@ -1233,7 +1247,7 @@ function buildAutoLotRange(group, startSeq, qty, mmyy){
 let state = {
   user: null,
   authMode: "choice",
-  regDraft: {name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", line:"both", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false},
+  regDraft: {name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", line:"", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false},
   otpResetStep: 1,
   otpLoginId: "",
   pendingOtps: [],
@@ -1279,7 +1293,10 @@ let state = {
   audit: [],
   notifications: [],
   loginLogs: [],
-  telegram: {botToken:"", defaultChatId:""},
+  telegram: {botToken:"", defaultChatId:"", autoGroupUpdates:true},
+  appVersion: "",
+  appUpdateTitle: "",
+  appUpdateNotes: "",
   ai: {configured:false, source:"", geminiApiKey:""}
 };
 
@@ -1438,7 +1455,10 @@ function playAlmirahOpenAnimation(userName){
     // Wait at least 2 seconds after opening the door before entering Home
     setTimeout(() => {
       bg.classList.add("fade-out");
-      setTimeout(() => bg.remove(), 500);
+      setTimeout(() => {
+        bg.remove();
+        maybePromptLineSelection();
+      }, 500);
     }, 2400);
   };
 
@@ -1482,7 +1502,15 @@ function shopNameByKey(sk){
 function lineLabel(ln){
   if(ln === "body") return "Body Line";
   if(ln === "door") return "Door Line";
-  return "Both Lines";
+  if(ln === "both") return "Both Lines";
+  return "Not Assigned";
+}
+function needsLineSelection(u){
+  if(!u) return false;
+  const role = String(u.role || "").toLowerCase();
+  if(role === "admin" || role === "manager" || role === "incharge") return false;
+  if(role !== "supervisor" && (!u.shop || u.shop === "all")) return false;
+  return u.line !== "body" && u.line !== "door" && u.line !== "both";
 }
 function canSubmitForShop(shopKey){
   if(!canSubmitShopReport()) return false;
@@ -1491,11 +1519,132 @@ function canSubmitForShop(shopKey){
   return uShop === "all" || uShop === shopKey;
 }
 function userAllowedLines(){
-  if(isAdmin() || isInch()) return {body:true, door:true};
+  if(isAdmin() || isInch()) return {body:true, door:true, needsSelect:false};
+  if(needsLineSelection(state.user)) return {body:false, door:false, needsSelect:true};
   const ln = (state.user && state.user.line) || "both";
-  if(ln === "body") return {body:true, door:false};
-  if(ln === "door") return {body:false, door:true};
-  return {body:true, door:true};
+  if(ln === "body") return {body:true, door:false, needsSelect:false};
+  if(ln === "door") return {body:false, door:true, needsSelect:false};
+  return {body:true, door:true, needsSelect:false};
+}
+
+function maybePromptLineSelection(){
+  if(!state.user || !needsLineSelection(state.user)) return;
+  if(document.querySelector(".almirah-intro-bg")) return;
+  if(document.querySelector(".line-setup-bg")) return;
+  openMandatoryLineModal();
+}
+
+function openMandatoryLineModal(){
+  if(!state.user) return;
+  const existing = document.querySelector(".line-setup-bg");
+  if(existing) existing.remove();
+  let chosen = "";
+  const u = state.user;
+  const shopDisp = shopNameByKey(u.shop);
+  const bg = document.createElement("div");
+  bg.className = "modal-bg line-setup-bg no-print";
+  bg.style.zIndex = "125";
+  bg.innerHTML = `
+    <div class="modal-box" style="max-width:420px">
+      <div class="card-hd" style="margin-bottom:6px">
+        <h2>🏭 Select Your Working Line</h2>
+        <span class="pill warn">Required</span>
+      </div>
+      <div class="muted" style="margin-bottom:12px">
+        Hello <b>${esc(u.name)}</b> (${esc(shopDisp)}). Each shop has Body Line &amp; Door Line. Select your working line once — it will be saved in your profile.
+      </div>
+      <div class="item-list" id="lineChoiceList">
+        <button type="button" class="line-opt-btn" data-pickline="body">
+          <div>
+            <div style="font-weight:800;font-size:14px">📦 Body Line Only</div>
+            <div class="muted">Submit Body production reports</div>
+          </div>
+          <span class="pill">Body</span>
+        </button>
+        <button type="button" class="line-opt-btn" data-pickline="door">
+          <div>
+            <div style="font-weight:800;font-size:14px">🚪 Door Line Only</div>
+            <div class="muted">Submit Door production reports</div>
+          </div>
+          <span class="pill">Door</span>
+        </button>
+        <button type="button" class="line-opt-btn" data-pickline="both">
+          <div>
+            <div style="font-weight:800;font-size:14px">⚙️ Both Lines (Body + Door)</div>
+            <div class="muted">Submit both Body and Door reports</div>
+          </div>
+          <span class="pill">Both</span>
+        </button>
+      </div>
+      <div id="lsErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
+      <button type="button" class="teal btn-block" style="margin-top:12px" id="btnSaveWorkLine" disabled>Save Working Line to Profile</button>
+      <div style="text-align:center;margin-top:8px">
+        <button type="button" class="link-btn" id="btnLineLogout" style="color:var(--muted);font-size:12px">Sign Out</button>
+      </div>
+    </div>`;
+  document.body.appendChild(bg);
+
+  const saveBtn = bg.querySelector("#btnSaveWorkLine");
+  const errEl = bg.querySelector("#lsErr");
+  bg.querySelectorAll("[data-pickline]").forEach(btn => {
+    btn.onclick = () => {
+      chosen = btn.dataset.pickline;
+      bg.querySelectorAll("[data-pickline]").forEach(x => x.classList.toggle("picked", x === btn));
+      saveBtn.disabled = false;
+      errEl.textContent = "";
+    };
+  });
+
+  bg.querySelector("#btnLineLogout").onclick = () => {
+    bg.remove();
+    if(location.protocol !== "file:") fetch("/api/auth/logout", {method:"POST"}).catch(()=>{});
+    state.user = null; state.authMode = "choice";
+    try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){}
+    render();
+  };
+
+  saveBtn.onclick = () => {
+    if(!chosen){ errEl.textContent = "Please choose your working line."; return; }
+    if(location.protocol !== "file:"){
+      saveBtn.disabled = true; saveBtn.textContent = "Saving...";
+      fetch("/api/auth/set-line", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({line: chosen})
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          if(!ok){
+            saveBtn.disabled = false; saveBtn.textContent = "Save Working Line to Profile";
+            errEl.textContent = j.error || "Could not save working line.";
+            return;
+          }
+          if(j.user){
+            state.user = j.user;
+            const me = state.users.find(x => x.id === j.user.id);
+            if(me) me.line = j.user.line;
+          }
+          if(typeof j.v === "number") state.serverVer = j.v;
+          bg.remove();
+          syncFromServer(true);
+          render();
+          showSubmitPopup("Working Line Saved!", `${u.name} · ${shopDisp}`, lineLabel(chosen));
+        })
+        .catch(() => {
+          saveBtn.disabled = false; saveBtn.textContent = "Save Working Line to Profile";
+          errEl.textContent = "Server unreachable. Check internet connection.";
+        });
+      return;
+    }
+    const me = state.users.find(x => x.id === state.user.id);
+    if(me) me.line = chosen;
+    state.user.line = chosen;
+    logAudit("Working Line Selected", shopDisp, state.user.loginId, lineLabel(chosen));
+    notifyAppUpdate("member", "Working Line Selected", `${state.user.name} · ${shopDisp} · ${lineLabel(chosen)}`);
+    bg.remove();
+    saveState(); render();
+    showSubmitPopup("Working Line Saved!", `${u.name} · ${shopDisp}`, lineLabel(chosen));
+  };
 }
 
 function logAudit(action, shop, ref, detail){
@@ -1745,7 +1894,22 @@ function pushNotification(type, title, detail, roles, byOverride){
   };
   item.readBy = state.user ? [state.user.id] : [];
   state.notifications.unshift(item);
-  state.notifications = state.notifications.slice(0, 60);
+  state.notifications = state.notifications.slice(0, 80);
+}
+
+function notifyGroupUpdate(type, title, detail){
+  if(location.protocol === "file:" || !state.user) return;
+  if(state.telegram && state.telegram.autoGroupUpdates === false) return;
+  fetch("/api/telegram/notify-group", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({type: type || "update", title: String(title || "").slice(0, 120), detail: String(detail || "").slice(0, 500)})
+  }).catch(() => {});
+}
+
+function notifyAppUpdate(type, title, detail, roles=null, byOverride=null, groupDetail=null){
+  pushNotification(type, title, detail, roles, byOverride);
+  notifyGroupUpdate(type, title, groupDetail !== null ? groupDetail : detail);
 }
 
 function openNotificationsModal(activeTab="active"){
@@ -1787,10 +1951,11 @@ function openNotificationsModal(activeTab="active"){
               <div class="item-row">
                 <div class="item-main">
                   <div class="item-title">
-                    <span class="pill ${n.type==="member_reg"?"bad":(n.type==="target"?"warn":"teal")}">${n.type==="member_reg"?"Approval":(n.type==="target"?"Target":"Report")}</span>
+                    <span class="pill ${n.type==="member_reg"?"bad":(n.type==="app_update"?"ok":(n.type==="verify"?"ok":(n.type==="target"?"warn":"teal")))}">${n.type==="member_reg"?"Approval":(n.type==="app_update"?"App Update":(n.type==="verify"?"Verified":(n.type==="lot"?"Lot":(n.type==="member"?"Member":(n.type==="target"?"Target":(n.type==="update"?"Update":"Report"))))))}</span>
                     <span>${esc(n.title)}</span>
                   </div>
-                  <div class="item-meta">${esc(n.detail)} · ${esc(n.by)} · ${esc(n.date)} ${esc(n.at)}</div>
+                  <div class="item-meta" style="white-space:pre-line">${esc(n.detail)}
+${esc(n.by)} · ${esc(n.date)} ${esc(n.at)}</div>
                 </div>
                 <div class="item-right">
                   ${(n.type==="member_reg" && canManageMembers() && !showingHistory) ? `<button type="button" class="ok sm" data-nf-review="${esc(n.id)}">Review →</button>` : ""}
@@ -1876,7 +2041,10 @@ function applyPayload(p){
   if(Array.isArray(p.audit)) state.audit = p.audit;
   if(Array.isArray(p.notifications)) state.notifications = p.notifications;
   if(Array.isArray(p.loginLogs)) state.loginLogs = p.loginLogs;
-  if(p.telegram && typeof p.telegram === "object") state.telegram = Object.assign({botToken:"", defaultChatId:""}, p.telegram);
+  if(p.telegram && typeof p.telegram === "object") state.telegram = Object.assign({botToken:"", defaultChatId:"", autoGroupUpdates:true}, p.telegram);
+  if(typeof p.appVersion === "string") state.appVersion = p.appVersion;
+  if(typeof p.appUpdateTitle === "string") state.appUpdateTitle = p.appUpdateTitle;
+  if(typeof p.appUpdateNotes === "string") state.appUpdateNotes = p.appUpdateNotes;
   if(p.ai && typeof p.ai === "object") state.ai = Object.assign({configured:false, source:"", geminiApiKey:""}, p.ai);
   if(!state.users.some(u => u.role === "admin")){
     state.users.unshift(JSON.parse(JSON.stringify(DEFAULT_USERS[0])));
@@ -2021,7 +2189,7 @@ function loadRegDraft(){
     if(!raw) return;
     const j = JSON.parse(raw);
     if(j && j.regDraft && typeof j.regDraft === "object"){
-      state.regDraft = Object.assign({name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", line:"both", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false}, j.regDraft);
+      state.regDraft = Object.assign({name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", line:"", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false}, j.regDraft);
     }
     if(j && j.authMode === "register" && !state.user){
       state.authMode = "register";
@@ -2029,7 +2197,7 @@ function loadRegDraft(){
   }catch(e){}
 }
 function clearRegDraft(){
-  state.regDraft = {name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", line:"both", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false};
+  state.regDraft = {name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", line:"", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false};
   try{ sessionStorage.removeItem(REG_DRAFT_KEY); }catch(e){}
 }
 
@@ -2555,12 +2723,17 @@ function openMyProfileModal(){
         <label>Assigned Shop
           <input value="${esc(shopNameByKey(me.shop))}" readonly>
         </label>
-        <label>Working Line
-          <select id="mpLine">
-            <option value="both"${(!me.line || me.line==="both")?" selected":""}>Both Lines (Body + Door)</option>
-            <option value="body"${me.line==="body"?" selected":""}>Body Line Only</option>
-            <option value="door"${me.line==="door"?" selected":""}>Door Line Only</option>
-          </select>
+        <label>Working Line ${(!isAdmin() && !isMgr() && me.line) ? `<span style="font-size:10.5px;font-weight:600;color:var(--teal-dark)">(Saved)</span>` : ""}
+          ${(!isAdmin() && !isMgr() && me.line) ? `
+            <input value="${esc(lineLabel(me.line))}" readonly title="Saved in profile — contact Admin/Manager to change">
+          ` : `
+            <select id="mpLine">
+              <option value=""${!me.line?" selected":""}>-- Select Working Line --</option>
+              <option value="body"${me.line==="body"?" selected":""}>Body Line Only</option>
+              <option value="door"${me.line==="door"?" selected":""}>Door Line Only</option>
+              <option value="both"${me.line==="both"?" selected":""}>Both Lines (Body + Door)</option>
+            </select>
+          `}
         </label>
         <label>Vani Voice Language
           <select id="mpAiLang">
@@ -2894,9 +3067,10 @@ function render(){
                 </label>
                 <label class="span2">Working Line (Body / Door)
                   <select id="regLine">
-                    <option value="both"${(!d.line || d.line==="both")?" selected":""}>Both Lines (Body + Door)</option>
+                    <option value=""${!d.line?" selected":""}>Select After Approval (on Login)</option>
                     <option value="body"${d.line==="body"?" selected":""}>Body Line Only</option>
                     <option value="door"${d.line==="door"?" selected":""}>Door Line Only</option>
+                    <option value="both"${d.line==="both"?" selected":""}>Both Lines (Body + Door)</option>
                   </select>
                 </label>
               </div>
@@ -2966,7 +3140,7 @@ function render(){
         d.regOtp = otpIn ? otpIn.value.trim() : "";
         d.shop = shopEl.value;
         d.role = roleEl.value;
-        d.line = lineEl ? lineEl.value : "both";
+        d.line = lineEl ? lineEl.value : "";
         d.pin = pinEl.value;
         d.pin2 = pin2El.value;
         saveRegDraft();
@@ -3170,7 +3344,7 @@ function render(){
           fetch("/api/auth/register", {
             method: "POST",
             headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({name, mobile, loginId, pin, role, shop, line: d.line || "both", joinedGroup: d.grpJoined})
+            body: JSON.stringify({name, mobile, loginId, pin, role, shop, line: d.line || "", joinedGroup: d.grpJoined})
           })
             .then(r => r.json().then(j => ({ok: r.ok, j})))
             .then(({ok, j}) => {
@@ -3195,7 +3369,7 @@ function render(){
           return;
         }
         state.users.push({
-          id: uid(), loginId, name, mobile, telegramChatId: "", pin, role, shop, line: d.line || "both", shift: "AB",
+          id: uid(), loginId, name, mobile, telegramChatId: "", pin, role, shop, line: d.line || "", shift: "AB",
           responsibility: "Self-Registered (" + role + ")",
           blocked: false, pending: true
         });
@@ -3614,6 +3788,7 @@ function render(){
   else if(state.tab === "members") renderMembersTab(body);
   else if(state.tab === "reports") renderReportsTab(body);
   else if(state.tab === "admin") renderAdminTab(body);
+  maybePromptLineSelection();
 }
 
 /* HOME TAB: LIVE PROCESS FLOW ACROSS ALL SHOPS */
@@ -4015,8 +4190,9 @@ function renderFabricationTab(el){
                   </div>
                   <div style="display:flex;gap:6px;flex-wrap:wrap">
                     ${prevShifts.map(ps => {
-                      const bCap = Math.min(ps.body, fb.remBody);
-                      const dCap = Math.min(ps.door, fb.remDoor);
+                      const al = userAllowedLines();
+                      const bCap = al.body ? Math.min(ps.body, fb.remBody) : 0;
+                      const dCap = al.door ? Math.min(ps.door, fb.remDoor) : 0;
                       if(bCap <= 0 && dCap <= 0) return "";
                       return `<button type="button" class="teal sm" style="flex:1;min-width:170px;height:36px" data-fab-same-shift="${ps.shift}" data-fab-same-b="${bCap}" data-fab-same-d="${dCap}">⚡ Submit Shift ${ps.shift} (B ${bCap} · D ${dCap})</button>`;
                     }).join("")}
@@ -4282,8 +4458,9 @@ function renderDownstreamShopTab(el, shopKey){
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             ${prevShifts.map(ps => {
-              const bCap = Math.min(ps.body, av.remBody);
-              const dCap = Math.min(ps.door, av.remDoor);
+              const al = userAllowedLines();
+              const bCap = al.body ? Math.min(ps.body, av.remBody) : 0;
+              const dCap = al.door ? Math.min(ps.door, av.remDoor) : 0;
               if(bCap <= 0 && dCap <= 0) return "";
               return `<button type="button" class="teal sm" style="flex:1;min-width:170px;height:36px" data-nc-same-shift="${ps.shift}" data-nc-same-b="${bCap}" data-nc-same-d="${dCap}">⚡ Submit Shift ${ps.shift} (B ${bCap} · D ${dCap})</button>`;
             }).join("")}
@@ -4432,7 +4609,7 @@ function wireExtraCard(shopKey, shopName){
     });
     state.showExtraForm = false;
     logAudit("Extra Production", shopName, normModel(model), `Shift ${shift} · B:${bodyQty}/D:${doorQty}`);
-    pushNotification("report", `${shopName} Extra Report`, `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
+    notifyAppUpdate("report", `${shopName} Extra Report`, `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
     saveState(); render();
     showSubmitPopup("Extra Production Saved!", `${shopName} · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`);
   };
@@ -4556,6 +4733,7 @@ function wireSubmissionActions(root){
     if(!confirm(`Delete ${s.shopName} entry (${s.model} · B:${s.bodyQty}/D:${s.doorQty})?`)) return;
     state.submissions = state.submissions.filter(x => x.id !== s.id);
     logAudit("Deleted", s.shopName, s.model, `B:${s.bodyQty}/D:${s.doorQty}`);
+    notifyAppUpdate("update", "Entry Deleted", `${s.shopName} · ${s.model} · B:${s.bodyQty}/D:${s.doorQty}`);
     saveState(true); render();
     showSubmitPopup("Entry Deleted!", `${s.shopName} · ${s.model}`, `Body: ${s.bodyQty} · Door: ${s.doorQty}`, "warn");
   });
@@ -4633,6 +4811,7 @@ function openAdminEditModal(sub){
     sub.doorQty = newD;
     sub.note = bg.querySelector("#edNote").value.trim();
     logAudit("Admin Modified", sub.shopName, sub.lotNo && sub.lotNo !== "—" ? sub.lotNo : newM, `B:${newB}/D:${newD}`);
+    notifyAppUpdate("update", "Report Modified", `${sub.shopName} · ${newM} (Shift ${sub.shift}) · B:${newB}/D:${newD}`);
     close();
     saveState(); render();
     showSubmitPopup("Record Modified!", `${sub.shopName} · ${newM}`, `Body: ${newB} · Door: ${newD}`);
@@ -4958,6 +5137,7 @@ function renderLotRegisterTab(el){
         state.selectedFabLotId = lotObj.id;
         state.selectedLotTargetId = "";
         logAudit("Lot Registered", "Lot Register", calc.lotRangeLabel, `${model} · Qty ${calc.qty}`);
+        notifyAppUpdate("lot", "New Lot Registered", `${calc.lotRangeLabel} · ${model} (${calc.qty} pcs)`);
         saveState(); render();
         showSubmitPopup("Lot Registered!", `${model} · Group ${calc.group}`, `${calc.lotRangeLabel} (${calc.qty} pcs)`, "ok", "mc", "1. Machine Shop →");
       };
@@ -4974,6 +5154,7 @@ function renderLotRegisterTab(el){
     const res = cascadeDeleteLot(lot);
     const summary = `Deleted ${res.removedSubs} production entry(s)` + (res.trimmedSubs ? `, adjusted ${res.trimmedSubs} downstream entry(s)` : "") + (res.removedExtras ? `, ${res.removedExtras} extra entry(s)` : "");
     logAudit("Admin Deleted Lot & Production", "Lot Register", lot.lotRangeLabel, `${lot.model} · ${summary}`);
+    notifyAppUpdate("lot", "Lot Deleted", `${lot.lotRangeLabel} · ${lot.model} (${summary})`);
     saveState(true); render();
     showSubmitPopup("Lot Deleted!", `${lot.lotRangeLabel} · ${lot.model}`, summary, "warn");
   });
@@ -5040,6 +5221,7 @@ function renderLotRegisterTab(el){
         if(s.lotId === lot.id){ s.lotNo = c.lotRangeLabel; s.model = mod; s.group = c.group; }
       });
       logAudit("Admin Modified Lot", "Lot Register", c.lotRangeLabel, `${mod} · Qty ${c.qty}`);
+      notifyAppUpdate("lot", "Lot Modified", `${c.lotRangeLabel} · ${mod} (Qty ${c.qty})`);
       close();
       saveState(); render();
       showSubmitPopup("Lot Modified!", `${mod} · Group ${c.group}`, `${c.lotRangeLabel} (${c.qty} pcs)`);
@@ -5159,6 +5341,7 @@ function renderStockTab(el){
         if(!m){ notify("err", "Enter Model Name."); render(); return; }
         state.bufferStock[`${sk}__${m}`] = {bodyQty:b, doorQty:d};
       }
+      notifyAppUpdate("update", "Buffer Stock Updated", `Shop: ${shopNameByKey(sk)} · B:${b}/D:${d}`);
       saveState(); render();
       showSubmitPopup("Buffer Updated!", `Shop: ${sk.toUpperCase()}`, `Body: ${b} · Door: ${d}`);
     };
@@ -5289,7 +5472,7 @@ function renderTargetsTab(el){
         by: state.user.name
       });
       logAudit("Target Assigned", "Targets", model, `B:${bodyQty}/D:${doorQty} · ${designation}`);
-      pushNotification("target", "New Target Assigned", `${model} · B:${bodyQty}/D:${doorQty} (${designation})`);
+      notifyAppUpdate("target", "New Target Assigned", `${model} · B:${bodyQty}/D:${doorQty} (${designation})`);
       saveState(); render();
       showSubmitPopup("Target Assigned!", `${model} · ${designation}`, `Body: ${bodyQty} · Door: ${doorQty}`);
     };
@@ -5300,6 +5483,7 @@ function renderTargetsTab(el){
     if(!confirm("Delete target?")) return;
     const delT = state.targets.find(t => t.id === b.dataset.deltg);
     state.targets = state.targets.filter(t => t.id !== b.dataset.deltg);
+    if(delT) notifyAppUpdate("target", "Target Deleted", `${delT.model} · B:${delT.bodyQty}/D:${delT.doorQty}`);
     saveState(); render();
     showSubmitPopup("Target Deleted!", delT ? delT.model : "Target removed", delT ? `Body: ${delT.bodyQty} · Door: ${delT.doorQty}` : "", "warn");
   });
@@ -5380,7 +5564,7 @@ function renderMembersTab(el){
           <label>Password * (4+ chars)<input id="mbPin" placeholder="Set password"></label>
           <label>Role<select id="mbRole">${roles.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join("")}</select></label>
           <label>Shop<select id="mbShop"><option value="all">All Shops</option>${SHOPS.map(s=>`<option value="${s.key}">${esc(s.name)}</option>`).join("")}</select></label>
-          <label>Working Line<select id="mbLine"><option value="both">Both Lines</option><option value="body">Body Line</option><option value="door">Door Line</option></select></label>
+          <label>Working Line<select id="mbLine"><option value="">Not Assigned (Select on Login)</option><option value="body">Body Line</option><option value="door">Door Line</option><option value="both">Both Lines</option></select></label>
           <label>Telegram Chat ID<input id="mbTgId" inputmode="numeric" placeholder="Optional"></label>
           <label>Responsibility<input id="mbResp" placeholder="Assigned duty"></label>
         </div>
@@ -5463,6 +5647,7 @@ function renderMembersTab(el){
     if(!u) return;
     u.pending = false;
     logAudit("Member Approved", "Members", u.loginId, `${u.name} (${roleLabel(u.role)})`);
+    notifyAppUpdate("member", "Member Approved", `${u.name} (${roleLabel(u.role)}) · ${shopNameByKey(u.shop)} · ${lineLabel(u.line)}`);
     saveState(); render();
 
     const appUrl = (location.origin && location.origin !== "null") ? location.origin : "https://trivenialmirah.in";
@@ -5527,9 +5712,10 @@ function renderMembersTab(el){
         notify("err", `User ID '${loginId}' is already in use.`); render(); return;
       }
       const telegramChatId = (document.getElementById("mbTgId") ? document.getElementById("mbTgId").value.trim() : "");
-      const line = document.getElementById("mbLine") ? document.getElementById("mbLine").value : "both";
+      const line = document.getElementById("mbLine") ? document.getElementById("mbLine").value : "";
       state.users.push({id:uid(), loginId, name, mobile, telegramChatId, pin, role, shop, line, shift:"AB", responsibility: responsibility || role, blocked:false, pending:false});
       logAudit("Member Added", "Members", loginId, `${name} (${role})`);
+      notifyAppUpdate("member", "New Member Added", `${name} (${roleLabel(role)}) · ${shopNameByKey(shop)} · ${lineLabel(line)}`);
       saveState(); render();
       showSubmitPopup("Member Added!", `${name} (${role.toUpperCase()})`, `Login ID: ${loginId}`);
     };
@@ -5580,9 +5766,10 @@ function renderMembersTab(el){
           </label>
           <label>Working Line
             <select id="umLine">
-              <option value="both"${(!u.line||u.line==="both")?" selected":""}>Both Lines</option>
+              <option value=""${!u.line?" selected":""}>Not Assigned (Select on Login)</option>
               <option value="body"${u.line==="body"?" selected":""}>Body Line</option>
               <option value="door"${u.line==="door"?" selected":""}>Door Line</option>
+              <option value="both"${u.line==="both"?" selected":""}>Both Lines</option>
             </select>
           </label>
           <label>Telegram Chat ID<input id="umTgId" inputmode="numeric" value="${esc(u.telegramChatId||"")}" placeholder="Optional"></label>
@@ -5616,6 +5803,7 @@ function renderMembersTab(el){
       if(bg.querySelector("#umLine")) u.line = bg.querySelector("#umLine").value;
       u.telegramChatId = (bg.querySelector("#umTgId") ? bg.querySelector("#umTgId").value.trim() : "");
       u.responsibility = bg.querySelector("#umResp").value.trim();
+      notifyAppUpdate("member", "Member Updated", `${nm} (${roleLabel(u.role)}) · ${shopNameByKey(u.shop)} · ${lineLabel(u.line)}`);
       close();
       saveState(); render();
       showSubmitPopup("Member Updated!", `${nm} (${u.role.toUpperCase()})`, `ID: ${lid}`);
@@ -6088,14 +6276,39 @@ function renderAdminTab(el){
           <label class="span2">Bot Token (from @BotFather)
             <input id="tgBotToken" type="password" value="${esc((state.telegram && state.telegram.botToken) || "")}" placeholder="${(state.telegram && state.telegram.configured) ? "Saved securely on server (leave blank to keep)" : "123456789:ABCdef..."}">
           </label>
-          <label class="span2">Default / Test Chat ID
-            <input id="tgDefaultChat" value="${esc((state.telegram && state.telegram.defaultChatId) || "")}" placeholder="e.g. -1005955167740 or personal Chat ID">
+          <label class="span2">Plant Telegram Group Chat ID (for Updates)
+            <input id="tgDefaultChat" value="${esc((state.telegram && state.telegram.defaultChatId) || "")}" placeholder="e.g. -1005955167740">
           </label>
         </div>
+        <label class="switch-row" style="margin-top:10px">
+          <span style="color:var(--text);font-size:13px">Auto-push app updates &amp; daily activity to Telegram Group</span>
+          <input type="checkbox" id="tgAutoGroup" ${(!state.telegram || state.telegram.autoGroupUpdates !== false) ? "checked" : ""}>
+        </label>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
           <button class="teal" style="flex:1" id="btnSaveTg">Save Bot</button>
           <button style="flex:1" id="btnTestTg">Send Test</button>
           <button class="primary" style="flex:1 1 100%" id="btnSetWebhook">🔗 Enable Instant DM Webhook</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <h2>📢 Push App Update Announcement</h2>
+          ${state.appVersion ? `<span class="pill teal">v${esc(state.appVersion)}</span>` : ""}
+        </div>
+        <div class="muted" style="margin-bottom:10px">
+          Send a changelog or notice to both the <b>Plant Telegram Group</b> and everyone's <b>in-app Notifications (🔔)</b>.
+        </div>
+        <div class="form-grid">
+          <label class="span2">Update Title *
+            <input id="tgBcastTitle" value="${esc(state.appUpdateTitle || "App Update")}" placeholder="e.g. New Features & Fixes">
+          </label>
+          <label class="span2">What Changed / Message *
+            <textarea id="tgBcastDetail" rows="5" placeholder="Describe the latest updates...">${esc((state.appVersion ? "v" + state.appVersion + "\n" : "") + (state.appUpdateNotes || ""))}</textarea>
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="teal" style="flex:1" id="btnPushBcast">📢 Push to Group + Notifications</button>
         </div>
       </div>`;
   } else if(subTab === "ai"){
@@ -6211,6 +6424,7 @@ function renderAdminTab(el){
     });
     roleObj.perms = newPerms;
     logAudit("Role Permissions Updated", "Admin Control", roleObj.name, Object.keys(newPerms).filter(k => newPerms[k]).join(", ") || "View Only");
+    notifyAppUpdate("update", "Role Permissions Updated", `${roleObj.name} (Level ${roleObj.level})`);
     saveState(); render();
     showSubmitPopup("Permissions Saved!", `${roleObj.name} (Level ${roleObj.level})`, "Updated live");
   });
@@ -6246,6 +6460,7 @@ function renderAdminTab(el){
       state.roles = ensureRoles(state.roles);
       state.showCreateRole = false;
       logAudit("Role Created", "Admin Control", name, `Level ${level}`);
+      notifyAppUpdate("update", "New Role Created", `${name} (Level ${level})`);
       saveState(); render();
       showSubmitPopup("New Role Created!", `${name} (Level ${level})`, "Ready to assign to members");
     };
@@ -6254,6 +6469,7 @@ function renderAdminTab(el){
   if(document.getElementById("btnSaveFt")){
     document.getElementById("btnSaveFt").onclick = () => {
       el.querySelectorAll("[data-ft]").forEach(c => { state.features[c.dataset.ft] = c.checked; });
+      notifyAppUpdate("update", "System Settings Updated", "Admin updated plant feature controls.");
       saveState(); render();
       showSubmitPopup("Settings Saved!", "System feature switches updated.", "Admin Control");
     };
@@ -6297,13 +6513,49 @@ function renderAdminTab(el){
   if(document.getElementById("btnSaveTg")){
     document.getElementById("btnSaveTg").onclick = () => {
       const tok = document.getElementById("tgBotToken").value.trim();
+      const autoEl = document.getElementById("tgAutoGroup");
       state.telegram = {
         botToken: tok,
         configured: !!(tok || (state.telegram && state.telegram.configured)),
-        defaultChatId: document.getElementById("tgDefaultChat").value.trim()
+        defaultChatId: document.getElementById("tgDefaultChat").value.trim(),
+        autoGroupUpdates: autoEl ? autoEl.checked : true
       };
       saveState(); render();
-      showSubmitPopup("Telegram Settings Saved!", state.telegram.configured ? "Bot Token saved securely on server." : "Settings saved.", "Admin Control");
+      showSubmitPopup("Telegram Settings Saved!", state.telegram.configured ? "Bot Token & Group Alert settings saved." : "Settings saved.", "Admin Control");
+    };
+  }
+  if(document.getElementById("btnPushBcast")){
+    document.getElementById("btnPushBcast").onclick = () => {
+      const title = document.getElementById("tgBcastTitle").value.trim();
+      const detail = document.getElementById("tgBcastDetail").value.trim();
+      if(!title || !detail){
+        notify("err", "Enter both Update Title and Message."); render(); return;
+      }
+      const btn = document.getElementById("btnPushBcast");
+      btn.disabled = true; btn.textContent = "Sending...";
+      fetch("/api/telegram/broadcast", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({title, detail, markCurrentVersion: true})
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          btn.disabled = false; btn.textContent = "📢 Push to Group + Notifications";
+          if(!ok){
+            showSubmitPopup("Broadcast Failed", j.error || "Could not send announcement.", "Error", "warn");
+            return;
+          }
+          syncFromServer(true);
+          if(j.telegramSent){
+            showSubmitPopup("Update Pushed!", "Delivered to Telegram Group & all in-app Notifications.", title);
+          }else{
+            showSubmitPopup("Saved in App Notifications!", "Telegram Group note: " + (j.telegramError || "Check Bot Token & Group Chat ID."), title, "warn");
+          }
+        })
+        .catch(() => {
+          btn.disabled = false; btn.textContent = "📢 Push to Group + Notifications";
+          showSubmitPopup("Broadcast Failed", "Server unreachable.", "Error", "warn");
+        });
     };
   }
   if(document.getElementById("btnSetWebhook")){
