@@ -5,6 +5,8 @@ import json
 import secrets
 import sqlite3
 import shutil
+import urllib.request
+import urllib.error
 from datetime import datetime
 from flask import Flask, request, jsonify, send_from_directory, Response
 
@@ -210,7 +212,29 @@ def api_otp_request():
         )
         conn.commit()
 
-    return jsonify({"ok": True, "expiresInSec": OTP_TTL_SECONDS})
+    # Auto-send OTP via Telegram Bot if configured
+    tg_sent = False
+    tg_err = ""
+    token, default_chat = _get_telegram_config()
+    target_chat = str(user.get("telegramChatId", "")).strip() or default_chat
+    if token and target_chat:
+        msg = (
+            f"Triveni Almirah PPC — Password Reset OTP\n\n"
+            f"Member: {user.get('name', '')} ({login_id})\n"
+            f"OTP: {otp_code}\n"
+            f"Valid for 10 minutes. Do not share this code."
+        )
+        ok, err = _send_telegram_message(token, target_chat, msg)
+        tg_sent = ok
+        if not ok:
+            tg_err = err or "Telegram delivery failed"
+
+    return jsonify({
+        "ok": True,
+        "expiresInSec": OTP_TTL_SECONDS,
+        "telegramSent": tg_sent,
+        "telegramError": tg_err
+    })
 
 
 @app.route("/api/otp/pending", methods=["GET"])
@@ -258,7 +282,7 @@ def api_otp_verify():
             conn.commit()
             return jsonify({"error": "OTP expired. Please request a new OTP."}), 400
         if row[0] != otp:
-            return jsonify({"error": "Incorrect OTP. Please check WhatsApp and try again."}), 400
+            return jsonify({"error": "Incorrect OTP. Please check Telegram and try again."}), 400
         conn.execute("DELETE FROM otps WHERE login_id = ?", (login_id,))
         conn.commit()
 
@@ -280,14 +304,93 @@ def api_otp_verify():
     audit.insert(0, {
         "id": f"otp_{now_ts}",
         "at": datetime.now().strftime("%d/%m/%Y, %H:%M:%S"),
-        "by": f"{login_id} (WhatsApp OTP)",
+        "by": f"{login_id} (Telegram OTP)",
         "action": "Password Reset (OTP)",
         "shop": "Account",
         "ref": login_id,
-        "detail": "Password reset via 6-digit WhatsApp OTP"
+        "detail": "Password reset via 6-digit Telegram OTP"
     })
     data["audit"] = audit[:350]
     save_doc("ppc/state", data)
+    return jsonify({"ok": True})
+
+
+
+
+def _get_telegram_config():
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    default_chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    data, _, _ = get_doc("ppc/state")
+    if isinstance(data, dict) and isinstance(data.get("telegram"), dict):
+        tg = data["telegram"]
+        if not token:
+            token = str(tg.get("botToken", "")).strip()
+        if not default_chat:
+            default_chat = str(tg.get("defaultChatId", "")).strip()
+    return token, default_chat
+
+
+def _send_telegram_message(token, chat_id, text):
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    payload = json.dumps({"chat_id": str(chat_id).strip(), "text": text}).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+            if body.get("ok"):
+                return True, None
+            return False, body.get("description", "Telegram API error")
+    except urllib.error.HTTPError as e:
+        try:
+            err_body = json.loads(e.read().decode("utf-8"))
+            return False, err_body.get("description", f"HTTP {e.code}")
+        except Exception:
+            return False, f"HTTP {e.code}"
+    except Exception as e:
+        return False, str(e)
+
+
+@app.route("/api/telegram/send", methods=["POST"])
+def api_telegram_send():
+    body = request.get_json(silent=True) or {}
+    text = str(body.get("text", "")).strip()
+    if not text:
+        return jsonify({"error": "Message text is required."}), 400
+    token, default_chat = _get_telegram_config()
+    if not token:
+        return jsonify({"error": "Telegram Bot Token not configured in Admin Control."}), 400
+    chat_id = str(body.get("chatId", "")).strip() or default_chat
+    if not chat_id:
+        return jsonify({"error": "No Telegram Chat ID provided for member or default group."}), 400
+    ok, err = _send_telegram_message(token, chat_id, text)
+    if not ok:
+        return jsonify({"error": err or "Failed to send Telegram message."}), 502
+    return jsonify({"ok": True, "chatId": chat_id})
+
+
+@app.route("/api/telegram/test", methods=["POST"])
+def api_telegram_test():
+    body = request.get_json(silent=True) or {}
+    token = str(body.get("botToken", "")).strip()
+    chat_id = str(body.get("chatId", "")).strip()
+    if not token or not chat_id:
+        cfg_token, cfg_chat = _get_telegram_config()
+        token = token or cfg_token
+        chat_id = chat_id or cfg_chat
+    if not token or not chat_id:
+        return jsonify({"error": "Enter both Bot Token and Chat ID to test."}), 400
+    ok, err = _send_telegram_message(
+        token,
+        chat_id,
+        "Triveni Almirah PPC — Telegram Bot is connected and working!"
+    )
+    if not ok:
+        return jsonify({"error": err or "Telegram test failed."}), 502
     return jsonify({"ok": True})
 
 
