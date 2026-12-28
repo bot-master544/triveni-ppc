@@ -405,6 +405,21 @@ def api_public_roles():
     return jsonify({"roles": roles})
 
 
+@app.route("/api/telegram/check-link", methods=["GET"])
+def api_telegram_check_link():
+    login_id = re.sub(r"\s+", "", str(request.args.get("loginId", "")).strip().lower())
+    if not login_id:
+        return jsonify({"linked": False})
+    cid = get_tg_link(login_id)
+    if not _is_private_chat_id(cid):
+        tok, _ = _get_telegram_config()
+        if tok:
+            cid = _lookup_private_chat_id(tok, login_id)
+            if cid:
+                save_tg_link(login_id, cid)
+    return jsonify({"linked": bool(_is_private_chat_id(cid))})
+
+
 # ---------------- SERVER-SIDE AUTHENTICATION ----------------
 
 @app.route("/api/auth/me", methods=["GET"])
@@ -483,6 +498,11 @@ def api_auth_register():
 
     if not name or len(mobile) < 10 or not login_id:
         return jsonify({"error": "Enter Full Name, 10-digit Mobile No., and User ID."}), 400
+    tok_cfg, _ = _get_telegram_config()
+    if tok_cfg and not _is_private_chat_id(tg_id):
+        return jsonify({"error": "Link @TriveniUnit5Bot first and tap Start before registering."}), 400
+    if not body.get("joinedGroup"):
+        return jsonify({"error": "Please join the Plant Telegram Group first."}), 400
     if len(pin) < 4:
         return jsonify({"error": "Password must be at least 4 characters."}), 400
     if role == "admin":
