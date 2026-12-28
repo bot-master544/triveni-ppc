@@ -756,6 +756,63 @@ body.dark .bnav-btn.active{
   background:rgba(20,184,166,.18);
   color:#2dd4bf;
 }
+body.dark h2,
+body.dark .item-title,
+body.dark .flow-name,
+body.dark .flow-box b,
+body.dark .kpi b,
+body.dark .qty-chip,
+body.dark .install-banner-title,
+body.dark .submit-pop-title{
+  color:#f8fafc!important;
+}
+body.dark label,
+body.dark .muted,
+body.dark .item-meta,
+body.dark .kpi small,
+body.dark .flow-box small,
+body.dark .menu-sec,
+body.dark .submit-pop-sub{
+  color:#cbd5e1!important;
+}
+body.dark .pill{
+  background:#1e293b;
+  border-color:#334155;
+  color:#f1f5f9;
+}
+body.dark .pill.ok{background:rgba(16,185,129,.22);border-color:#34d399;color:#6ee7b7}
+body.dark .pill.warn{background:rgba(245,158,11,.22);border-color:#fbbf24;color:#fde68a}
+body.dark .pill.bad{background:rgba(239,68,68,.22);border-color:#f87171;color:#fca5a5}
+body.dark .pill.teal,
+body.dark .compact-stat{background:rgba(20,184,166,.22);border-color:#2dd4bf;color:#5eead4}
+body.dark .link-btn{color:#5eead4}
+body.dark .auth-choice-btn.reg{background:rgba(20,184,166,.16);border-color:#2dd4bf;color:#5eead4}
+body.dark .card.extra{background:#0f2027;border-color:#2dd4bf}
+body.dark .toast.ok{background:rgba(16,185,129,.2);border-color:#34d399;color:#6ee7b7}
+body.dark .toast.warn{background:rgba(245,158,11,.2);border-color:#fbbf24;color:#fde68a}
+body.dark .toast.err{background:rgba(239,68,68,.2);border-color:#f87171;color:#fca5a5}
+body.dark table.tbl td{color:#f1f5f9;border-color:#23324a}
+body.dark input::placeholder{color:#94a3b8;opacity:1}
+body.dark select option{background:#0f172a;color:#f1f5f9}
+
+/* Admin / Settings Control Sub-Tabs */
+.subtabs{
+  display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;
+  padding:2px 0 8px;margin-bottom:8px;scrollbar-width:none;
+}
+.subtabs::-webkit-scrollbar{display:none}
+.subtab-btn{
+  flex:0 0 auto;height:36px;padding:0 13px;border-radius:10px;
+  background:var(--card);border:1.5px solid var(--line);
+  color:var(--muted);font-size:12.5px;font-weight:700;cursor:pointer;
+  white-space:nowrap;
+}
+.subtab-btn.active{
+  background:var(--teal);border-color:var(--teal);color:#fff!important;
+  box-shadow:0 3px 10px rgba(13,148,136,.25);
+}
+body.dark .subtab-btn{background:#111c2d;border-color:#2c3e5a;color:#cbd5e1}
+body.dark .subtab-btn.active{background:#0d9488;border-color:#14b8a6;color:#fff!important}
 
 /* === SEARCH, BOTTLENECK, OFFLINE QUEUE & 7-DAY CHART === */
 .search-bar{
@@ -864,7 +921,9 @@ const DEFAULT_FEATURES = {
   enablePowderColorShades: true,
   enableBufferOpeningStock: true,
   strict10CharLotFormat: true,
-  enableCustomShopNotes: true
+  enableCustomShopNotes: true,
+  allowSelfRegistration: true,
+  autoHideAchievedLots: true
 };
 
 const ROLE_PERMS = [
@@ -1018,6 +1077,11 @@ let state = {
   menuOpen: false,
   showExtraForm: false,
   showEntries: false,
+  showLotsList: false,
+  lotListTab: "active",
+  selectedLotTargetId: "",
+  adminSubTab: "features",
+  showCreateRole: false,
   entrySearch: "",
   entryLimit: 20,
   lotSearch: "",
@@ -4217,245 +4281,240 @@ function cascadeDeleteLot(lot){
 function renderLotRegisterTab(el){
   const defMMYY = currentMMYY();
   const defGrp = "7K";
-  const defStartSeq = nextStartSeqForGroup(defGrp, defMMYY);
   const allRegLots = state.lots.filter(l => !l.archived);
   const inProdLots = allRegLots.filter(l => !isLotFullyAchieved(l));
   const achievedLots = allRegLots.filter(l => isLotFullyAchieved(l));
 
-  /* Open targets that still have remaining unallocated quantity (or all targets if none have remaining) */
   const openTargets = state.targets.filter(t => targetRemainingStats(t, null).remQty > 0);
-  const firstTarget = openTargets[0] || null;
-  const firstRem = firstTarget ? targetRemainingStats(firstTarget, null).remQty : 0;
+  const selTarget = openTargets.find(t => t.id === state.selectedLotTargetId) || null;
+  const selRem = selTarget ? targetRemainingStats(selTarget, null) : {remQty:0, remBody:0, remDoor:0};
+  const defStartSeq = nextStartSeqForGroup(defGrp, defMMYY);
+
+  const showingAchieved = state.lotListTab === "achieved";
+  const listRaw = showingAchieved ? achievedLots : inProdLots;
+  const lq = String(state.lotSearch || "").trim().toLowerCase();
+  const listFiltered = lq ? listRaw.filter(l =>
+    String(l.lotRangeLabel || "").toLowerCase().includes(lq) ||
+    String(l.model || "").toLowerCase().includes(lq) ||
+    String(l.group || "").toLowerCase().includes(lq)
+  ) : listRaw;
 
   el.innerHTML = `
-    <div class="card">
-      <div class="card-hd">
-        <h2>Lot Register (${inProdLots.length} Active · ${achievedLots.length} Achieved)</h2>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="teal sm" id="btnPdfLots">📄 Lot Register PDF</button>
-          <button class="sm" id="btnDlLots">⬇ CSV</button>
-        </div>
-      </div>
-
-      ${canRegisterLots() ? (
-        !openTargets.length ? `
-          <div class="muted" style="padding-top:8px;border-top:1px solid var(--line)">
-            No open Target available to create a lot. Assign a Target first so Model can be fetched from Target.
-            ${canAssignTargets() ? `<button class="sm teal" style="margin-left:6px" id="btnGoTargets">Open 6. Targets</button>` : ""}
+    ${canRegisterLots() ? `
+      <div class="card">
+        <div class="card-hd">
+          <h2>Lot Register</h2>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            ${selTarget ? `<span class="compact-stat">Rem ${selRem.remQty} pcs</span>` : ""}
+            <button class="sm" id="btnPdfLots">📄 PDF</button>
+            <button class="sm" id="btnDlLots">⬇ CSV</button>
           </div>
+        </div>
+
+        ${!openTargets.length ? `
+          <div class="muted">No open Target available. ${canAssignTargets() ? `<button class="sm teal" style="margin-left:6px" id="btnGoTargets">Open 6. Targets</button>` : ""}</div>
         ` : `
-          <div class="form-grid" style="margin-top:8px;padding-top:10px;border-top:1px solid var(--line)">
-            <label class="span2">Select Assigned Target * (Fetches Model)
+          <div class="form-grid">
+            <label class="span2 step-box">1. Select Target *
               <select id="lrTargetSel">
+                <option value="">-- Select Target --</option>
                 ${openTargets.map(t => {
                   const tr = targetRemainingStats(t, null);
-                  return `<option value="${esc(t.id)}">${esc(t.model)} — Rem Target: ${tr.remQty} pcs (${esc(t.member)})</option>`;
+                  return `<option value="${esc(t.id)}"${selTarget && t.id===selTarget.id?" selected":""}>${esc(t.model)} (Rem ${tr.remQty} pcs · ${esc(t.member)})</option>`;
                 }).join("")}
               </select>
             </label>
-            <label>Model Name (From Target)
-              <input id="lrModel" value="${firstTarget ? esc(firstTarget.model) : ""}" readonly>
-            </label>
-            <label>Target Remaining Qty
-              <input id="lrTargetRem" value="${firstRem} pcs" readonly>
-            </label>
-          </div>
-          <div class="form-grid3" style="margin-top:10px">
-            <label>Group *
-              <select id="lrGroup">
-                ${LOT_GROUPS.map(g => `<option value="${g}">${g}</option>`).join("")}
-              </select>
-            </label>
-            <label>Lot Quantity *
-              <input type="number" inputmode="numeric" id="lrQty" min="1" max="${Math.max(1, firstRem)}" value="${Math.min(300, Math.max(1, firstRem))}">
-            </label>
-            <label>MMYY *
-              <input id="lrMMYY" maxlength="4" value="${esc(defMMYY)}" placeholder="1226">
-            </label>
-          </div>
-          <div class="form-grid" style="margin-top:10px">
-            <label>Start Serial (Auto)
-              <input type="number" inputmode="numeric" id="lrStartSeq" min="1" max="9999" value="${defStartSeq}" ${canModifyOrDelete()?"":"readonly"}>
-            </label>
-            <label>Auto Lot No. Preview
-              <input id="lrAutoPreview" readonly>
-            </label>
+
+            <div class="span2 form-grid3 step-box ${selTarget ? "" : "step-hidden"}" id="lrStep2">
+              <label>Group *
+                <select id="lrGroup">
+                  ${LOT_GROUPS.map(g => `<option value="${g}">${g}</option>`).join("")}
+                </select>
+              </label>
+              <label>Lot Qty *
+                <input type="number" inputmode="numeric" id="lrQty" min="1" max="${Math.max(1, selRem.remQty)}" value="${selTarget ? Math.min(300, Math.max(1, selRem.remQty)) : 0}">
+              </label>
+              <label>MMYY *
+                <input id="lrMMYY" maxlength="4" value="${esc(defMMYY)}" placeholder="1226">
+              </label>
+            </div>
+
+            <div class="span2 form-grid step-box ${selTarget ? "" : "step-hidden"}" id="lrStep3">
+              <label>Start Serial (Auto)
+                <input type="number" inputmode="numeric" id="lrStartSeq" min="1" max="9999" value="${defStartSeq}" ${canModifyOrDelete()?"":"readonly"}>
+              </label>
+              <label>Auto Lot No.
+                <input id="lrAutoPreview" readonly>
+              </label>
+            </div>
           </div>
           <div id="lrHint" class="muted" style="margin-top:6px;font-weight:600"></div>
-          <button class="teal btn-block" style="margin-top:10px" id="btnAddLot">+ Register Auto Lot</button>
-        `
-      ) : ""}
-    </div>
+          <button class="teal btn-block step-box ${selTarget ? "" : "step-hidden"}" style="margin-top:10px" id="btnAddLot">+ Register Auto Lot</button>
+        `}
+      </div>
+    ` : `
+      <div class="card">
+        <div class="card-hd" style="margin-bottom:0">
+          <h2>Lot Register</h2>
+          <div style="display:flex;gap:6px">
+            <button class="teal sm" id="btnPdfLots">📄 PDF</button>
+            <button class="sm" id="btnDlLots">⬇ CSV</button>
+          </div>
+        </div>
+      </div>
+    `}
 
     <div class="card">
-      <div class="card-hd">
-        <h2>In-Production Lots (${inProdLots.length})</h2>
-        <span class="pill teal">Active in Plant</span>
+      <div class="card-hd" style="margin-bottom:${state.showLotsList ? "10px" : "0"}">
+        <h2>Lots (${inProdLots.length} Active · ${achievedLots.length} Achieved)</h2>
+        <button class="sm" id="btnToggleLots">${state.showLotsList ? "Hide" : "Show"}</button>
       </div>
-      ${inProdLots.length ? `
-        <div class="item-list">
-          ${inProdLots.map(l => {
-            const mc = mcLotStats(l, null);
-            const fb = fabLotStats(l, null);
-            const mcDone = isMcLotAchieved(l);
-            return `
-              <div class="item-row">
-                <div class="item-main">
-                  <div class="item-title">
-                    <span class="pill teal">${esc(l.group)}</span>
-                    <span>${esc(l.lotRangeLabel)}</span>
-                    <span class="pill">${esc(l.model)}</span>
-                    ${mcDone ? `<span class="pill warn">MC Achieved · In Fab</span>` : ""}
-                  </div>
-                  <div class="item-meta">
-                    Lot Target: B ${l.bodyQty}/D ${l.doorQty} · MC Rem: <b>B ${mc.remBody}/D ${mc.remDoor}</b> · Fab Rem: <b>B ${fb.remBody}/D ${fb.remDoor}</b>
-                  </div>
-                </div>
-                ${canModifyOrDelete() ? `
-                  <div class="item-right">
-                    <button class="sm" data-edlot="${esc(l.id)}">Modify</button>
-                    <button class="bad sm" data-dellot="${esc(l.id)}">Delete</button>
-                  </div>
-                ` : ""}
-              </div>`;
-          }).join("")}
+      ${state.showLotsList ? `
+        <div style="display:flex;gap:6px;margin-bottom:10px">
+          <button type="button" class="${!showingAchieved?"teal":""} sm" style="flex:1" id="tabLotsActive">Active (${inProdLots.length})</button>
+          <button type="button" class="${showingAchieved?"teal":""} sm" style="flex:1" id="tabLotsAchieved">Achieved (${achievedLots.length})</button>
         </div>
-      ` : `<div class="muted">No active lots in plant production.</div>`}
-    </div>
-
-    <div class="card">
-      <div class="card-hd">
-        <h2>Achieved Lot Register Reports (${achievedLots.length})</h2>
-        <span class="pill ok">Target Achieved · Report Only</span>
-      </div>
-      ${achievedLots.length ? `
-        <div class="item-list">
-          ${achievedLots.map(l => {
-            const mc = mcLotStats(l, null);
-            const fb = fabLotStats(l, null);
-            return `
-              <div class="item-row">
-                <div class="item-main">
-                  <div class="item-title">
-                    <span class="pill ok">Achieved</span>
-                    <span>${esc(l.lotRangeLabel)}</span>
-                    <span class="pill">${esc(l.model)}</span>
+        <input type="search" class="search-bar no-print" id="lotSearchIn" value="${esc(state.lotSearch || "")}" placeholder="🔍 Search Lot No., Model, or Group...">
+        ${listFiltered.length ? `
+          <div class="item-list">
+            ${listFiltered.map(l => {
+              const mc = mcLotStats(l, null);
+              const fb = fabLotStats(l, null);
+              const mcDone = isMcLotAchieved(l);
+              return `
+                <div class="item-row">
+                  <div class="item-main">
+                    <div class="item-title">
+                      <span class="pill ${showingAchieved?"ok":"teal"}">${showingAchieved ? "Achieved" : esc(l.group)}</span>
+                      <span>${esc(l.lotRangeLabel)}</span>
+                      <span class="pill">${esc(l.model)}</span>
+                      ${(!showingAchieved && mcDone) ? `<span class="pill warn">MC Done</span>` : ""}
+                    </div>
+                    <div class="item-meta">
+                      ${showingAchieved
+                        ? `MC B ${mc.madeBody}/D ${mc.madeDoor} · Fab B ${fb.madeBody}/D ${fb.madeDoor}`
+                        : `Qty B ${l.bodyQty}/D ${l.doorQty} · MC Rem <b>B ${mc.remBody}/D ${mc.remDoor}</b> · Fab Rem <b>B ${fb.remBody}/D ${fb.remDoor}</b>`}
+                    </div>
                   </div>
-                  <div class="item-meta">
-                    Completed: MC B ${mc.madeBody}/D ${mc.madeDoor} · Fab B ${fb.madeBody}/D ${fb.madeDoor} (Hidden from Plant Production)
-                  </div>
-                </div>
-                ${canModifyOrDelete() ? `
-                  <div class="item-right">
-                    <button class="bad sm" data-dellot="${esc(l.id)}">Delete</button>
-                  </div>
-                ` : ""}
-              </div>`;
-          }).join("")}
-        </div>
-      ` : `<div class="muted">Completed lots appear here automatically once lot target is achieved.</div>`}
+                  ${canModifyOrDelete() ? `
+                    <div class="item-right">
+                      ${!showingAchieved ? `<button class="sm" data-edlot="${esc(l.id)}">Modify</button>` : ""}
+                      <button class="bad sm" data-dellot="${esc(l.id)}">Delete</button>
+                    </div>
+                  ` : ""}
+                </div>`;
+            }).join("")}
+          </div>
+        ` : `<div class="muted">No ${showingAchieved ? "achieved" : "active"} lots found.</div>`}
+      ` : ""}
     </div>`;
 
-  document.getElementById("btnPdfLots").onclick = openLotRegisterPdf;
-  document.getElementById("btnDlLots").onclick = downloadLotRegisterCsv;
+  if(document.getElementById("btnPdfLots")) document.getElementById("btnPdfLots").onclick = openLotRegisterPdf;
+  if(document.getElementById("btnDlLots")) document.getElementById("btnDlLots").onclick = downloadLotRegisterCsv;
   if(document.getElementById("btnGoTargets")){
     document.getElementById("btnGoTargets").onclick = () => { state.tab = "targets"; render(); };
   }
+  if(document.getElementById("btnToggleLots")){
+    document.getElementById("btnToggleLots").onclick = () => { state.showLotsList = !state.showLotsList; render(); };
+  }
+  if(document.getElementById("tabLotsActive")){
+    document.getElementById("tabLotsActive").onclick = () => { state.lotListTab = "active"; render(); };
+  }
+  if(document.getElementById("tabLotsAchieved")){
+    document.getElementById("tabLotsAchieved").onclick = () => { state.lotListTab = "achieved"; render(); };
+  }
+  if(document.getElementById("lotSearchIn")){
+    document.getElementById("lotSearchIn").oninput = e => {
+      state.lotSearch = e.target.value;
+      const pos = e.target.selectionStart;
+      render();
+      const again = document.getElementById("lotSearchIn");
+      if(again){ again.focus(); try{ again.setSelectionRange(pos, pos); }catch(err){} }
+    };
+  }
 
-  if(document.getElementById("btnAddLot")){
+  if(document.getElementById("lrTargetSel")){
     const tgEl  = document.getElementById("lrTargetSel");
-    const modEl = document.getElementById("lrModel");
-    const remEl = document.getElementById("lrTargetRem");
     const grpEl = document.getElementById("lrGroup");
     const qtyEl = document.getElementById("lrQty");
     const myEl  = document.getElementById("lrMMYY");
     const seqEl = document.getElementById("lrStartSeq");
     const pvOut = document.getElementById("lrAutoPreview");
     const hint  = document.getElementById("lrHint");
+    const btnAdd = document.getElementById("btnAddLot");
 
-    const currentTarget = () => openTargets.find(t => t.id === tgEl.value) || null;
-
-    const syncFromTarget = () => {
-      const t = currentTarget();
-      if(!t) return;
-      const tr = targetRemainingStats(t, null);
-      modEl.value = t.model;
-      remEl.value = `${tr.remQty} pcs (B:${tr.remBody} / D:${tr.remDoor})`;
-      qtyEl.max = String(Math.max(1, tr.remQty));
-      if(whole(qtyEl.value) > tr.remQty || whole(qtyEl.value) <= 0){
-        qtyEl.value = Math.min(300, Math.max(1, tr.remQty));
-      }
-      recalcSeqAndRange(false);
+    tgEl.onchange = e => {
+      state.selectedLotTargetId = e.target.value;
+      render();
     };
 
-    const recalcSeqAndRange = (resetSeq) => {
-      if(resetSeq){
-        seqEl.value = nextStartSeqForGroup(grpEl.value, myEl.value.trim());
-      }
-      const calc = buildAutoLotRange(grpEl.value, seqEl.value, qtyEl.value, myEl.value.trim());
-      const t = currentTarget();
-      const tr = targetRemainingStats(t, null);
-      if(!calc.valid){
-        pvOut.value = "—";
-        hint.style.color = "var(--bad)";
-        hint.textContent = calc.err;
-        return null;
-      }
-      if(t && calc.qty > tr.remQty){
+    if(selTarget){
+      const recalcSeqAndRange = (resetSeq) => {
+        if(resetSeq){
+          seqEl.value = nextStartSeqForGroup(grpEl.value, myEl.value.trim());
+        }
+        const calc = buildAutoLotRange(grpEl.value, seqEl.value, qtyEl.value, myEl.value.trim());
+        if(!calc.valid){
+          pvOut.value = "—";
+          hint.style.color = "var(--bad)";
+          hint.textContent = calc.err;
+          btnAdd.disabled = true;
+          return null;
+        }
+        if(calc.qty > selRem.remQty){
+          pvOut.value = calc.lotRangeLabel;
+          hint.style.color = "var(--bad)";
+          hint.textContent = `Lot Qty (${calc.qty}) exceeds remaining Target Qty (${selRem.remQty}).`;
+          btnAdd.disabled = true;
+          return null;
+        }
         pvOut.value = calc.lotRangeLabel;
-        hint.style.color = "var(--bad)";
-        hint.textContent = `Lot Qty (${calc.qty}) exceeds remaining Target Qty (${tr.remQty}).`;
-        return null;
-      }
-      pvOut.value = calc.lotRangeLabel;
-      hint.style.color = "var(--teal-dark)";
-      hint.textContent = `Auto Lot: ${calc.lotRangeLabel} · Model: ${t ? t.model : ""} (${calc.qty} pcs)`;
-      return calc;
-    };
-
-    tgEl.onchange  = syncFromTarget;
-    grpEl.onchange = () => recalcSeqAndRange(true);
-    myEl.oninput   = () => recalcSeqAndRange(true);
-    qtyEl.oninput  = () => recalcSeqAndRange(false);
-    seqEl.oninput  = () => recalcSeqAndRange(false);
-    recalcSeqAndRange(true);
-
-    document.getElementById("btnAddLot").onclick = () => {
-      const t = currentTarget();
-      if(!t){ notify("err", "Select an assigned Target first."); render(); return; }
-      const tr = targetRemainingStats(t, null);
-      const calc = recalcSeqAndRange(false);
-      if(!calc || !calc.valid){ notify("err", "Check lot quantity against Target remaining quantity."); render(); return; }
-      if(calc.qty > tr.remQty){ notify("err", `Lot Qty cannot exceed Target remaining (${tr.remQty}).`); render(); return; }
-      const model = normModel(t.model);
-      if(allRegLots.some(l => l.lotRangeLabel === calc.lotRangeLabel)){
-        notify("err", `Lot ${calc.lotRangeLabel} already exists.`); render(); return;
-      }
-      const bQty = tr.remBody > 0 ? Math.min(calc.qty, tr.remBody) : calc.qty;
-      const dQty = tr.remDoor > 0 ? Math.min(calc.qty, tr.remDoor) : calc.qty;
-      const lotObj = {
-        id: uid(),
-        targetId: t.id,
-        lotStart: calc.lotStart,
-        lotEnd: calc.lotEnd,
-        lotRangeLabel: calc.lotRangeLabel,
-        group: calc.group,
-        seqLabel: calc.seqLabel,
-        mmyy: calc.mmyy,
-        model,
-        bodyQty: bQty,
-        doorQty: dQty,
-        createdBy: state.user.name,
-        createdAt: new Date().toLocaleString("en-IN"),
-        archived: false
+        hint.style.color = "var(--teal-dark)";
+        hint.textContent = `${calc.lotRangeLabel} · ${selTarget.model} (${calc.qty} pcs)`;
+        btnAdd.disabled = false;
+        return calc;
       };
-      state.lots.unshift(lotObj);
-      state.selectedMcLotId = lotObj.id;
-      state.selectedFabLotId = lotObj.id;
-      logAudit("Lot Registered", "Lot Register", calc.lotRangeLabel, `${model} (from Target) · Qty ${calc.qty}`);
-      saveState(); render();
-      showSubmitPopup("Lot Registered!", `${model} · Group ${calc.group}`, `${calc.lotRangeLabel} (${calc.qty} pcs)`);
-    };
+
+      grpEl.onchange = () => recalcSeqAndRange(true);
+      myEl.oninput   = () => recalcSeqAndRange(true);
+      qtyEl.oninput  = () => recalcSeqAndRange(false);
+      seqEl.oninput  = () => recalcSeqAndRange(false);
+      recalcSeqAndRange(true);
+
+      btnAdd.onclick = () => {
+        const calc = recalcSeqAndRange(false);
+        if(!calc || !calc.valid){ notify("err", "Check lot quantity against Target remaining."); render(); return; }
+        const model = normModel(selTarget.model);
+        if(allRegLots.some(l => l.lotRangeLabel === calc.lotRangeLabel)){
+          notify("err", `Lot ${calc.lotRangeLabel} already exists.`); render(); return;
+        }
+        const bQty = selRem.remBody > 0 ? Math.min(calc.qty, selRem.remBody) : calc.qty;
+        const dQty = selRem.remDoor > 0 ? Math.min(calc.qty, selRem.remDoor) : calc.qty;
+        const lotObj = {
+          id: uid(),
+          targetId: selTarget.id,
+          lotStart: calc.lotStart,
+          lotEnd: calc.lotEnd,
+          lotRangeLabel: calc.lotRangeLabel,
+          group: calc.group,
+          seqLabel: calc.seqLabel,
+          mmyy: calc.mmyy,
+          model,
+          bodyQty: bQty,
+          doorQty: dQty,
+          createdBy: state.user.name,
+          createdAt: new Date().toLocaleString("en-IN"),
+          archived: false
+        };
+        state.lots.unshift(lotObj);
+        state.selectedMcLotId = lotObj.id;
+        state.selectedFabLotId = lotObj.id;
+        state.selectedLotTargetId = "";
+        logAudit("Lot Registered", "Lot Register", calc.lotRangeLabel, `${model} · Qty ${calc.qty}`);
+        saveState(); render();
+        showSubmitPopup("Lot Registered!", `${model} · Group ${calc.group}`, `${calc.lotRangeLabel} (${calc.qty} pcs)`, "ok", "mc", "1. Machine Shop →");
+      };
+    }
   }
 
   /* Admin-Only Modify / Delete Lot (Cascades to all related production across shops) */
@@ -4464,9 +4523,7 @@ function renderLotRegisterTab(el){
     const lot = state.lots.find(x => x.id === btn.dataset.dellot);
     if(!lot) return;
     const linkedCount = state.submissions.filter(s => !s.reverted && (s.lotId === lot.id || s.lotNo === lot.lotRangeLabel)).length;
-    if(!confirm(`Delete Lot ${lot.lotRangeLabel} (${lot.model})?
-
-All related production across Machine Shop, Fabrication, Powder Coating, and Fitting (${linkedCount}+ linked entries) will also be deleted.`)) return;
+    if(!confirm(`Delete Lot ${lot.lotRangeLabel} (${lot.model})?\n\nAll related production across Machine Shop, Fabrication, Powder Coating, and Fitting (${linkedCount}+ linked entries) will also be deleted.`)) return;
     const res = cascadeDeleteLot(lot);
     const summary = `Deleted ${res.removedSubs} production entry(s)` + (res.trimmedSubs ? `, adjusted ${res.trimmedSubs} downstream entry(s)` : "") + (res.removedExtras ? `, ${res.removedExtras} extra entry(s)` : "");
     logAudit("Admin Deleted Lot & Production", "Lot Register", lot.lotRangeLabel, `${lot.model} · ${summary}`);
@@ -5424,9 +5481,10 @@ function openPeriodPrint(mode){
   w.document.close();
 }
 
-/* ADMIN CONTROL TAB */
+/* ADMIN CONTROL & SETTINGS TAB (Clean Tabbed Control Center) */
 function renderAdminTab(el){
   if(!isAdmin()) return;
+  const subTab = state.adminSubTab || "features";
   const rolesList = ensureRoles(state.roles);
   const switches = [
     ["strictOverProductionBlock",    "Block Over-Production (All Shops)"],
@@ -5435,138 +5493,198 @@ function renderAdminTab(el){
     ["strict10CharLotFormat",        "Strict 10-Char Lot Format (7K00011226)"],
     ["enablePowderColorShades",      "Enable Paint Shade Selectors"],
     ["enableBufferOpeningStock",     "Enable Carryover / Opening Buffer"],
-    ["enableCustomShopNotes",        "Show Remark Field on Forms"]
+    ["enableCustomShopNotes",        "Show Remark Field on Forms"],
+    ["allowSelfRegistration",        "Allow New Member Self-Registration"],
+    ["autoHideAchievedLots",         "Auto-Hide Achieved Lots from Shop Forms"]
   ];
 
-  el.innerHTML = `
-    <div class="card">
-      <div class="card-hd">
-        <h2>Roles &amp; Hierarchy Permissions</h2>
-        <span class="pill teal">${rolesList.length} Posts</span>
-      </div>
-      <div class="item-list">
-        ${rolesList.map(r => {
-          const isAdmRole = r.key === "admin";
-          const countUsers = state.users.filter(u => u.role === r.key).length;
-          return `
-            <div style="border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#fafcfe">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-                <div class="item-title">
-                  <span class="pill teal">Level ${r.level}</span>
-                  <span>${esc(r.name)}</span>
-                  <span class="muted">(${countUsers} member${countUsers===1?"":"s"})</span>
-                </div>
-                <div style="display:flex;gap:6px;align-items:center">
-                  ${isAdmRole ? `<span class="pill ok">Full Control</span>` : `
-                    <button class="teal sm" data-saverole="${esc(r.key)}">Save</button>
-                    ${!r.system ? `<button class="bad sm" data-delrole="${esc(r.key)}">Delete</button>` : ""}
-                  `}
-                </div>
-              </div>
-              ${isAdmRole ? `<div class="muted">Admin always has all permissions enabled.</div>` : `
-                <div class="form-grid" style="gap:6px">
-                  ${ROLE_PERMS.map(([pk, plbl]) => `
-                    <label style="display:flex;align-items:center;gap:8px;margin:0;padding:6px 8px;background:#fff;border:1px solid var(--line);border-radius:8px;cursor:pointer;color:var(--text);font-size:12.5px">
-                      <input type="checkbox" data-rp-role="${esc(r.key)}" data-rp-key="${pk}" ${r.perms && r.perms[pk] ? "checked" : ""} style="width:18px;height:18px;margin:0;accent-color:var(--teal);flex:0 0 auto">
-                      <span>${esc(plbl)}</span>
-                    </label>
-                  `).join("")}
-                </div>
-              `}
-            </div>`;
-        }).join("")}
-      </div>
-    </div>
+  const tabs = [
+    ["features", "⚙ Features"],
+    ["roles",    "🛡 Roles"],
+    ["fields",   "🧩 Fields"],
+    ["telegram", "📲 Telegram"],
+    ["logs",     "📋 Logs"],
+    ["data",     "💾 Data"]
+  ];
 
-    <div class="card">
-      <div class="card-hd"><h2>+ Create New Role / Post</h2></div>
-      <div class="form-grid">
-        <label>Role / Post Name *<input id="nrName" placeholder="e.g. Shift Lead, QC Inspector"></label>
-        <label>Hierarchy Level (2–10) *<input type="number" inputmode="numeric" id="nrLevel" min="2" max="10" value="5"></label>
-      </div>
-      <div class="form-grid" style="gap:6px;margin-top:10px">
-        ${ROLE_PERMS.map(([pk, plbl]) => `
-          <label style="display:flex;align-items:center;gap:8px;margin:0;padding:7px 9px;background:#fafcfe;border:1px solid var(--line);border-radius:8px;cursor:pointer;color:var(--text);font-size:12.5px">
-            <input type="checkbox" data-nr-perm="${pk}" ${pk==="viewReports"?"checked":""} style="width:18px;height:18px;margin:0;accent-color:var(--teal);flex:0 0 auto">
-            <span>${esc(plbl)}</span>
+  let contentHtml = "";
+
+  if(subTab === "features"){
+    contentHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <h2>System Features &amp; Plant Controls</h2>
+          <span class="pill teal">${switches.filter(([k]) => state.features[k]).length}/${switches.length} ON</span>
+        </div>
+        ${switches.map(([k, lbl]) => `
+          <label class="switch-row">
+            <span style="color:var(--text);font-size:13.5px">${esc(lbl)}</span>
+            <input type="checkbox" data-ft="${k}" ${state.features[k]?"checked":""}>
           </label>
         `).join("")}
-      </div>
-      <button class="primary btn-block" style="margin-top:10px" id="btnCreateRole">+ Create Role</button>
-    </div>
-
-    <div class="card">
-      <div class="card-hd"><h2>Admin — System Features</h2></div>
-      ${switches.map(([k, lbl]) => `
-        <label class="switch-row">
-          <span style="color:var(--text);font-size:13.5px">${esc(lbl)}</span>
-          <input type="checkbox" data-ft="${k}" ${state.features[k]?"checked":""}>
-        </label>
-      `).join("")}
-      <button class="teal btn-block" style="margin-top:8px" id="btnSaveFt">Save Settings</button>
-    </div>
-
-    <div class="card">
-      <div class="card-hd"><h2>Custom Form Fields (${state.customFields.length})</h2></div>
-      <div class="form-grid">
-        <label>Field Label<input id="cfLbl" placeholder="e.g. Machine No."></label>
-        <label>Shop<select id="cfShop"><option value="all">All Shops</option>${SHOPS.map(s=>`<option value="${s.key}">${esc(s.name)}</option>`).join("")}</select></label>
-      </div>
-      <button class="primary btn-block" style="margin-top:10px" id="btnAddCf">+ Add Field</button>
-      ${state.customFields.length ? `<div class="item-list" style="margin-top:10px">${state.customFields.map(f=>`<div class="item-row"><b>${esc(f.label)} (${esc(f.shop)})</b><button class="bad sm" data-delcf="${esc(f.id)}">Delete</button></div>`).join("")}</div>` : ""}
-    </div>
-
-    <div class="card">
-      <div class="card-hd">
-        <h2>Telegram Bot (Private Approvals &amp; OTPs)</h2>
-        <span class="pill ${(state.telegram && (state.telegram.configured || state.telegram.botToken)) ? "ok" : "warn"}">${(state.telegram && (state.telegram.configured || state.telegram.botToken)) ? "Connected" : "Not Set"}</span>
-      </div>
-      <div class="form-grid">
-        <label class="span2">Telegram Bot Token (from @BotFather)
-          <input id="tgBotToken" type="password" value="${esc((state.telegram && state.telegram.botToken) || "")}" placeholder="${(state.telegram && state.telegram.configured) ? "Saved securely on server (leave blank to keep)" : "123456789:ABCdef..."}">
-        </label>
-        <label class="span2">Default / Test Chat ID
-          <input id="tgDefaultChat" value="${esc((state.telegram && state.telegram.defaultChatId) || "")}" placeholder="e.g. -1005955167740 or personal Chat ID">
-        </label>
-      </div>
-      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-        <button class="teal" style="flex:1" id="btnSaveTg">Save Telegram</button>
-        <button style="flex:1" id="btnTestTg">Send Test</button>
-        <button class="primary" style="flex:1 1 100%" id="btnSetWebhook">🔗 Enable Instant DM Webhook</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-hd">
-        <h2>Login Activity &amp; Info (${(state.loginLogs || []).length})</h2>
-        ${(state.loginLogs && state.loginLogs.length) ? `<button class="bad sm" id="btnClearLogs">Clear Logs</button>` : ""}
-      </div>
-      ${(state.loginLogs && state.loginLogs.length) ? `
-        <div class="item-list" style="max-height:260px;overflow-y:auto">
-          ${state.loginLogs.slice(0, 30).map(lg => `
-            <div class="item-row">
-              <div class="item-main">
-                <div class="item-title">
-                  <span>${esc(lg.name)}</span>
-                  <span class="pill teal">${esc(roleLabel(lg.role))}</span>
-                  <span class="pill">${esc(lg.device || "Web")}</span>
-                </div>
-                <div class="item-meta">ID: <b>${esc(lg.loginId)}</b> · ${esc(lg.at)}</div>
-              </div>
-            </div>
-          `).join("")}
+        <button class="teal btn-block" style="margin-top:10px" id="btnSaveFt">Save Settings</button>
+      </div>`;
+  } else if(subTab === "roles"){
+    contentHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <h2>Roles &amp; Permissions (${rolesList.length})</h2>
+          <button class="teal sm" id="btnToggleNewRole">${state.showCreateRole ? "Close" : "+ New Role"}</button>
         </div>
-      ` : `<div class="muted">No login records yet.</div>`}
-    </div>
 
-    <div class="card">
-      <div class="card-hd"><h2>Backup &amp; Delete Data (Admin Only)</h2></div>
-      <div class="form-grid">
-        <button id="btnJsonOut">⬇ Backup JSON</button>
-        <label style="margin:0"><span style="display:flex;align-items:center;justify-content:center;height:40px;border:1px solid var(--line);border-radius:10px;cursor:pointer;color:var(--text);font-size:13.5px">⬆ Restore JSON<input type="file" id="inpJsonIn" accept="application/json" style="display:none"></span></label>
+        ${state.showCreateRole ? `
+          <div style="border:1.5px dashed var(--teal);border-radius:12px;padding:12px;margin-bottom:12px;background:var(--input)">
+            <div class="form-grid">
+              <label>Role Name *<input id="nrName" placeholder="e.g. Shift Lead"></label>
+              <label>Level (2–10) *<input type="number" inputmode="numeric" id="nrLevel" min="2" max="10" value="5"></label>
+            </div>
+            <div class="form-grid" style="gap:6px;margin-top:10px">
+              ${ROLE_PERMS.map(([pk, plbl]) => `
+                <label style="display:flex;align-items:center;gap:8px;margin:0;padding:7px 9px;background:var(--card);border:1px solid var(--line);border-radius:8px;cursor:pointer;color:var(--text);font-size:12.5px">
+                  <input type="checkbox" data-nr-perm="${pk}" ${pk==="viewReports"?"checked":""} style="width:18px;height:18px;margin:0;accent-color:var(--teal);flex:0 0 auto">
+                  <span>${esc(plbl)}</span>
+                </label>
+              `).join("")}
+            </div>
+            <button class="primary btn-block" style="margin-top:10px" id="btnCreateRole">+ Create Role</button>
+          </div>
+        ` : ""}
+
+        <div class="item-list">
+          ${rolesList.map(r => {
+            const isAdmRole = r.key === "admin";
+            const countUsers = state.users.filter(u => u.role === r.key).length;
+            return `
+              <div style="border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:var(--input)">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                  <div class="item-title">
+                    <span class="pill teal">L${r.level}</span>
+                    <span>${esc(r.name)}</span>
+                    <span class="muted">(${countUsers})</span>
+                  </div>
+                  <div style="display:flex;gap:6px;align-items:center">
+                    ${isAdmRole ? `<span class="pill ok">Full Control</span>` : `
+                      <button class="teal sm" data-saverole="${esc(r.key)}">Save</button>
+                      ${!r.system ? `<button class="bad sm" data-delrole="${esc(r.key)}">Delete</button>` : ""}
+                    `}
+                  </div>
+                </div>
+                ${isAdmRole ? `<div class="muted">Admin always has all permissions enabled.</div>` : `
+                  <div class="form-grid" style="gap:6px">
+                    ${ROLE_PERMS.map(([pk, plbl]) => `
+                      <label style="display:flex;align-items:center;gap:8px;margin:0;padding:6px 8px;background:var(--card);border:1px solid var(--line);border-radius:8px;cursor:pointer;color:var(--text);font-size:12.5px">
+                        <input type="checkbox" data-rp-role="${esc(r.key)}" data-rp-key="${pk}" ${r.perms && r.perms[pk] ? "checked" : ""} style="width:18px;height:18px;margin:0;accent-color:var(--teal);flex:0 0 auto">
+                        <span>${esc(plbl)}</span>
+                      </label>
+                    `).join("")}
+                  </div>
+                `}
+              </div>`;
+          }).join("")}
+        </div>
+      </div>`;
+  } else if(subTab === "fields"){
+    contentHtml = `
+      <div class="card">
+        <div class="card-hd"><h2>Custom Form Fields (${state.customFields.length})</h2></div>
+        <div class="form-grid">
+          <label>Field Label<input id="cfLbl" placeholder="e.g. Machine No."></label>
+          <label>Shop<select id="cfShop"><option value="all">All Shops</option>${SHOPS.map(s=>`<option value="${s.key}">${esc(s.name)}</option>`).join("")}</select></label>
+        </div>
+        <button class="primary btn-block" style="margin-top:10px" id="btnAddCf">+ Add Field</button>
+        ${state.customFields.length ? `<div class="item-list" style="margin-top:12px">${state.customFields.map(f=>`<div class="item-row"><b>${esc(f.label)} <span class="pill">${esc(f.shop)}</span></b><button class="bad sm" data-delcf="${esc(f.id)}">Delete</button></div>`).join("")}</div>` : `<div class="muted" style="margin-top:10px">No custom fields added yet.</div>`}
+      </div>`;
+  } else if(subTab === "telegram"){
+    contentHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <h2>Telegram Bot Control</h2>
+          <span class="pill ${(state.telegram && (state.telegram.configured || state.telegram.botToken)) ? "ok" : "warn"}">${(state.telegram && (state.telegram.configured || state.telegram.botToken)) ? "Connected" : "Not Set"}</span>
+        </div>
+        <div class="form-grid">
+          <label class="span2">Bot Token (from @BotFather)
+            <input id="tgBotToken" type="password" value="${esc((state.telegram && state.telegram.botToken) || "")}" placeholder="${(state.telegram && state.telegram.configured) ? "Saved securely on server (leave blank to keep)" : "123456789:ABCdef..."}">
+          </label>
+          <label class="span2">Default / Test Chat ID
+            <input id="tgDefaultChat" value="${esc((state.telegram && state.telegram.defaultChatId) || "")}" placeholder="e.g. -1005955167740 or personal Chat ID">
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="teal" style="flex:1" id="btnSaveTg">Save Bot</button>
+          <button style="flex:1" id="btnTestTg">Send Test</button>
+          <button class="primary" style="flex:1 1 100%" id="btnSetWebhook">🔗 Enable Instant DM Webhook</button>
+        </div>
+      </div>`;
+  } else if(subTab === "logs"){
+    contentHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <h2>Login Activity (${(state.loginLogs || []).length})</h2>
+          ${(state.loginLogs && state.loginLogs.length) ? `<button class="bad sm" id="btnClearLogs">Clear Logs</button>` : ""}
+        </div>
+        ${(state.loginLogs && state.loginLogs.length) ? `
+          <div class="item-list" style="max-height:300px;overflow-y:auto">
+            ${state.loginLogs.slice(0, 30).map(lg => `
+              <div class="item-row">
+                <div class="item-main">
+                  <div class="item-title">
+                    <span>${esc(lg.name)}</span>
+                    <span class="pill teal">${esc(roleLabel(lg.role))}</span>
+                    <span class="pill">${esc(lg.device || "Web")}</span>
+                  </div>
+                  <div class="item-meta">ID: <b>${esc(lg.loginId)}</b> · ${esc(lg.at)}</div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        ` : `<div class="muted">No login records yet.</div>`}
       </div>
-      <button class="bad btn-block" style="margin-top:10px" id="btnWipe">Delete All Production Records</button>
-    </div>`;
+
+      <div class="card">
+        <div class="card-hd"><h2>Recent Audit Trail (${(state.audit || []).length})</h2></div>
+        ${(state.audit && state.audit.length) ? `
+          <div class="item-list" style="max-height:260px;overflow-y:auto">
+            ${state.audit.slice(0, 25).map(a => `
+              <div class="item-row">
+                <div class="item-main">
+                  <div class="item-title"><span class="pill">${esc(a.action)}</span> <span>${esc(a.ref || a.shop)}</span></div>
+                  <div class="item-meta">${esc(a.detail)} · ${esc(a.by)} · ${esc(a.at)}</div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        ` : `<div class="muted">No audit events yet.</div>`}
+      </div>`;
+  } else if(subTab === "data"){
+    contentHtml = `
+      <div class="card">
+        <div class="card-hd"><h2>Backup &amp; Restore</h2></div>
+        <div class="form-grid">
+          <button class="teal" id="btnJsonOut">⬇ Backup JSON</button>
+          <label style="margin:0"><span style="display:flex;align-items:center;justify-content:center;height:40px;border:1.5px solid var(--line);border-radius:10px;cursor:pointer;color:var(--text);font-size:13.5px;font-weight:700;background:var(--input)">⬆ Restore JSON<input type="file" id="inpJsonIn" accept="application/json" style="display:none"></span></label>
+        </div>
+        ${location.protocol !== "file:" ? `<a href="/api/backup" style="text-decoration:none;display:block;margin-top:10px"><button type="button" class="btn-block">🗄 Download Server Database Backup</button></a>` : ""}
+      </div>
+
+      <div class="card" style="border-color:var(--bad)">
+        <div class="card-hd"><h2>Danger Zone</h2><span class="pill bad">Admin Only</span></div>
+        <button class="bad btn-block" id="btnWipe">Delete All Production Records</button>
+      </div>`;
+  }
+
+  el.innerHTML = `
+    <div class="subtabs no-print">
+      ${tabs.map(([k, lbl]) => `<button type="button" class="subtab-btn ${subTab===k?"active":""}" data-admtab="${k}">${esc(lbl)}</button>`).join("")}
+    </div>
+    ${contentHtml}`;
+
+  el.querySelectorAll("[data-admtab]").forEach(b => {
+    b.onclick = () => { state.adminSubTab = b.dataset.admtab; render(); };
+  });
+
+  if(document.getElementById("btnToggleNewRole")){
+    document.getElementById("btnToggleNewRole").onclick = () => { state.showCreateRole = !state.showCreateRole; render(); };
+  }
 
   el.querySelectorAll("[data-saverole]").forEach(btn => btn.onclick = () => {
     const rKey = btn.dataset.saverole;
@@ -5598,58 +5716,69 @@ function renderAdminTab(el){
     showSubmitPopup("Role Deleted!", roleObj.name, "Removed from hierarchy", "warn");
   });
 
-  document.getElementById("btnCreateRole").onclick = () => {
-    const name = document.getElementById("nrName").value.trim();
-    const level = Math.max(2, Math.min(10, whole(document.getElementById("nrLevel").value) || 5));
-    if(!name){ notify("err", "Enter Role / Post Name."); render(); return; }
-    const key = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-    if(!key || state.roles.some(r => r.key === key || r.name.toLowerCase() === name.toLowerCase())){
-      notify("err", `Role "${name}" already exists.`); render(); return;
-    }
-    const perms = {};
-    el.querySelectorAll("[data-nr-perm]").forEach(cb => { perms[cb.dataset.nrPerm] = cb.checked; });
-    state.roles.push({key, name, level, system:false, perms});
-    state.roles = ensureRoles(state.roles);
-    logAudit("Role Created", "Admin Control", name, `Level ${level}`);
-    saveState(); render();
-    showSubmitPopup("New Role Created!", `${name} (Level ${level})`, "Ready to assign to members");
-  };
+  if(document.getElementById("btnCreateRole")){
+    document.getElementById("btnCreateRole").onclick = () => {
+      const name = document.getElementById("nrName").value.trim();
+      const level = Math.max(2, Math.min(10, whole(document.getElementById("nrLevel").value) || 5));
+      if(!name){ notify("err", "Enter Role / Post Name."); render(); return; }
+      const key = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+      if(!key || state.roles.some(r => r.key === key || r.name.toLowerCase() === name.toLowerCase())){
+        notify("err", `Role "${name}" already exists.`); render(); return;
+      }
+      const perms = {};
+      el.querySelectorAll("[data-nr-perm]").forEach(cb => { perms[cb.dataset.nrPerm] = cb.checked; });
+      state.roles.push({key, name, level, system:false, perms});
+      state.roles = ensureRoles(state.roles);
+      state.showCreateRole = false;
+      logAudit("Role Created", "Admin Control", name, `Level ${level}`);
+      saveState(); render();
+      showSubmitPopup("New Role Created!", `${name} (Level ${level})`, "Ready to assign to members");
+    };
+  }
 
-  document.getElementById("btnSaveFt").onclick = () => {
-    el.querySelectorAll("[data-ft]").forEach(c => { state.features[c.dataset.ft] = c.checked; });
-    saveState(); render();
-    showSubmitPopup("Settings Saved!", "System feature switches updated.", "Admin Control");
-  };
-  document.getElementById("btnAddCf").onclick = () => {
-    const label = document.getElementById("cfLbl").value.trim();
-    const shop = document.getElementById("cfShop").value;
-    if(!label) return;
-    state.customFields.push({id:uid(), label, shop, placeholder:""});
-    saveState(); render();
-    showSubmitPopup("Field Added!", label, `Shop: ${shop}`);
-  };
+  if(document.getElementById("btnSaveFt")){
+    document.getElementById("btnSaveFt").onclick = () => {
+      el.querySelectorAll("[data-ft]").forEach(c => { state.features[c.dataset.ft] = c.checked; });
+      saveState(); render();
+      showSubmitPopup("Settings Saved!", "System feature switches updated.", "Admin Control");
+    };
+  }
+  if(document.getElementById("btnAddCf")){
+    document.getElementById("btnAddCf").onclick = () => {
+      const label = document.getElementById("cfLbl").value.trim();
+      const shop = document.getElementById("cfShop").value;
+      if(!label) return;
+      state.customFields.push({id:uid(), label, shop, placeholder:""});
+      saveState(); render();
+      showSubmitPopup("Field Added!", label, `Shop: ${shop}`);
+    };
+  }
   el.querySelectorAll("[data-delcf]").forEach(b => b.onclick = () => {
     state.customFields = state.customFields.filter(x => x.id !== b.dataset.delcf);
     saveState(); render();
     showSubmitPopup("Field Deleted!", "Custom form field removed.", "", "warn");
   });
-  document.getElementById("btnJsonOut").onclick = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(state,null,2)], {type:"application/json"}));
-    const a = document.createElement("a");
-    a.href = url; a.download = `triveni-ppc-${todayISO()}.json`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-  };
-  document.getElementById("inpJsonIn").onchange = e => {
-    const f = e.target.files && e.target.files[0];
-    if(!f) return;
-    const fr = new FileReader();
-    fr.onload = () => {
-      try{ applyPayload(JSON.parse(fr.result)); saveState(); render(); showSubmitPopup("Backup Restored!", "All factory records loaded.", "JSON Restore"); }
-      catch(err){ notify("err", "Invalid file."); render(); }
+  if(document.getElementById("btnJsonOut")){
+    document.getElementById("btnJsonOut").onclick = () => {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(state,null,2)], {type:"application/json"}));
+      const a = document.createElement("a");
+      a.href = url; a.download = `triveni-ppc-${todayISO()}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
     };
-    fr.readAsText(f);
-  };
+  }
+  if(document.getElementById("inpJsonIn")){
+    document.getElementById("inpJsonIn").onchange = e => {
+      const f = e.target.files && e.target.files[0];
+      if(!f) return;
+      const fr = new FileReader();
+      fr.onload = () => {
+        try{ applyPayload(JSON.parse(fr.result)); saveState(); render(); showSubmitPopup("Backup Restored!", "All factory records loaded.", "JSON Restore"); }
+        catch(err){ notify("err", "Invalid file."); render(); }
+      };
+      fr.readAsText(f);
+    };
+  }
   if(document.getElementById("btnSaveTg")){
     document.getElementById("btnSaveTg").onclick = () => {
       const tok = document.getElementById("tgBotToken").value.trim();
@@ -5705,13 +5834,15 @@ function renderAdminTab(el){
       showSubmitPopup("Login Logs Cleared!", "All login activity records removed.", "Admin Control", "warn");
     };
   }
-  document.getElementById("btnWipe").onclick = () => {
-    if(!canModifyOrDelete()) return;
-    if(!confirm("Delete all lots, targets, submissions, and extra records?")) return;
-    state.targets = []; state.lots = []; state.submissions = []; state.extraProductions = []; state.bufferStock = {}; state.audit = [];
-    saveState(true); render();
-    showSubmitPopup("All Data Deleted!", "All lots, targets & submissions wiped.", "Admin Reset", "warn");
-  };
+  if(document.getElementById("btnWipe")){
+    document.getElementById("btnWipe").onclick = () => {
+      if(!canModifyOrDelete()) return;
+      if(!confirm("Delete all lots, targets, submissions, and extra records?")) return;
+      state.targets = []; state.lots = []; state.submissions = []; state.extraProductions = []; state.bufferStock = {}; state.audit = [];
+      saveState(true); render();
+      showSubmitPopup("All Data Deleted!", "All lots, targets & submissions wiped.", "Admin Reset", "warn");
+    };
+  }
 }
 
 loadState();
