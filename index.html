@@ -966,6 +966,185 @@ body.dark .ai-mic-btn{background:#0c1524;border-color:#2c3e5a;color:#f1f5f9}
 body.dark .ai-mini-btn{background:#0c1524;border-color:#2c3e5a;color:#cbd5e1}
 @media print{.ai-fab,.tour-bar{display:none!important}}
 
+/* === PROFESSIONAL INTERACTIVE VECTOR ICONS === */
+.ui-ic{
+  display:inline-flex;align-items:center;justify-content:center;
+  flex:0 0 auto;line-height:0;
+  transition:transform .24s cubic-bezier(.34,1.56,.64,1),color .18s ease,opacity .18s ease;
+}
+.ui-ic svg{display:block;overflow:visible}
+.ui-ic .ic-fill{fill:currentColor;fill-opacity:.14;transition:fill-opacity .2s ease}
+.active .ui-ic .ic-fill,
+.bnav-btn:hover .ui-ic .ic-fill,
+.menu-item:hover .ui-ic .ic-fill,
+.subtab-btn:hover .ui-ic .ic-fill,
+.flow-step:hover .ui-ic .ic-fill,
+.kpi:hover .ui-ic .ic-fill{fill-opacity:.28}
+
+@keyframes icPop{
+  0%{transform:scale(.8)}
+  58%{transform:scale(1.13)}
+  100%{transform:scale(1)}
+}
+@keyframes icBellRing{
+  0%,62%,100%{transform:rotate(0deg)}
+  10%{transform:rotate(14deg)}
+  20%{transform:rotate(-12deg)}
+  30%{transform:rotate(9deg)}
+  40%{transform:rotate(-6deg)}
+  50%{transform:rotate(3deg)}
+}
+@keyframes icWaveBar{
+  0%,100%{transform:scaleY(.62)}
+  50%{transform:scaleY(1.18)}
+}
+
+.ic-ring svg{animation:icBellRing 2.8s ease-in-out infinite;transform-origin:12px 3px}
+.ic-gear svg{transition:transform .42s cubic-bezier(.34,1.56,.64,1);transform-origin:center}
+.menu-item:hover .ic-gear svg,
+.menu-item.active .ic-gear svg,
+.subtab-btn:hover .ic-gear svg,
+.subtab-btn.active .ic-gear svg,
+.bnav-btn:hover .ic-gear svg,
+.bnav-btn.active .ic-gear svg,
+.flow-step:hover .ic-gear svg{transform:rotate(52deg)}
+
+.ic-theme svg{transition:transform .34s cubic-bezier(.34,1.56,.64,1)}
+button:hover .ic-theme svg{transform:rotate(-18deg) scale(1.1)}
+button:active .ic-theme svg{transform:rotate(25deg) scale(.92)}
+
+.ic-wave .wv1,.ic-wave .wv2,.ic-wave .wv3{transform-origin:center;animation:icWaveBar 1.5s ease-in-out infinite}
+.ic-wave .wv2{animation-delay:.22s}
+.ic-wave .wv3{animation-delay:.44s}
+
+/* Enhanced Bottom Navigation with Animated Pill & Top Indicator */
+.bnav-btn{
+  padding:5px 2px 6px;gap:3px;border-radius:14px;overflow:visible;
+}
+.bnav-btn::before{
+  content:"";position:absolute;top:-6px;left:50%;width:24px;height:3px;
+  border-radius:999px;background:var(--teal);
+  transform:translateX(-50%) scaleX(0);opacity:0;
+  transition:transform .24s cubic-bezier(.34,1.56,.64,1),opacity .18s ease;
+}
+.bnav-btn.active::before{transform:translateX(-50%) scaleX(1);opacity:1}
+.bnav-btn .bn-ic-pill{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:46px;height:28px;border-radius:999px;
+  transition:background .2s ease,transform .22s cubic-bezier(.34,1.56,.64,1),box-shadow .2s ease,color .18s ease;
+}
+.bnav-btn:hover .bn-ic-pill{background:rgba(13,148,136,.09);transform:translateY(-1px)}
+.bnav-btn:active .bn-ic-pill{transform:scale(.88)}
+.bnav-btn.active{background:transparent!important;color:var(--teal-dark)}
+.bnav-btn.active .bn-ic-pill{
+  background:var(--teal-soft);color:var(--teal-dark);
+  box-shadow:0 3px 10px rgba(13,148,136,.2);
+  animation:icPop .34s cubic-bezier(.34,1.56,.64,1);
+}
+body.dark .bnav-btn:hover .bn-ic-pill{background:rgba(20,184,166,.12)}
+body.dark .bnav-btn.active{background:transparent!important;color:#2dd4bf}
+body.dark .bnav-btn.active .bn-ic-pill{
+  background:rgba(20,184,166,.22);color:#5eead4;
+  box-shadow:0 3px 12px rgba(20,184,166,.24);
+}
+.bnav-btn .bn-badge{top:1px;right:calc(50% - 21px)}
+
+/* Header Active Tab Icon */
+.bar-screen-row{display:flex;align-items:center;gap:7px;min-width:0}
+.bar-ic{
+  width:24px;height:24px;border-radius:7px;
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);
+  color:#5eead4;display:inline-flex;align-items:center;justify-content:center;
+  flex:0 0 auto;animation:icPop .3s cubic-bezier(.34,1.56,.64,1);
+}
+.notif-btn:hover .ui-ic,.home-btn:hover .ui-ic,.menu-trigger:hover .ui-ic{transform:scale(1.1)}
+
+/* Drawer Menu Interactive Icon Badges */
+.menu-item-l{display:flex;align-items:center;gap:10px;min-width:0}
+.menu-ic{
+  width:32px;height:32px;border-radius:10px;
+  background:var(--input);border:1px solid var(--line);color:var(--muted);
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  transition:all .22s cubic-bezier(.34,1.56,.64,1);
+}
+.menu-item:hover .menu-ic{
+  transform:scale(1.08);border-color:var(--teal);
+  color:var(--teal-dark);background:var(--teal-soft);
+}
+.menu-item.active .menu-ic{
+  background:linear-gradient(135deg,#0d9488,#0f766e);border-color:transparent;
+  color:#fff;box-shadow:0 3px 10px rgba(13,148,136,.32);
+  animation:icPop .32s cubic-bezier(.34,1.56,.64,1);
+}
+.menu-item.active .menu-ic .ic-fill{fill-opacity:.24}
+.menu-item.danger .menu-ic{color:var(--bad);background:var(--bad-bg);border-color:rgba(196,43,28,.22)}
+.menu-item.danger:hover .menu-ic{background:var(--bad);color:#fff;border-color:var(--bad)}
+body.dark .menu-ic{background:#0c1524;border-color:#2c3e5a;color:#94a3b8}
+body.dark .menu-item:hover .menu-ic{background:rgba(20,184,166,.18);border-color:#2dd4bf;color:#5eead4}
+body.dark .menu-item.active .menu-ic{background:linear-gradient(135deg,#14b8a6,#0d9488);color:#fff;border-color:transparent}
+
+/* Interactive Sub-Tabs & 4-Shop Quick Switcher */
+.subtab-btn{display:inline-flex;align-items:center;gap:6px}
+.subtab-btn:hover .ui-ic{transform:scale(1.14) translateY(-1px)}
+.subtab-btn.active .ui-ic{animation:icPop .32s cubic-bezier(.34,1.56,.64,1)}
+.shop-tabs{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px;
+}
+.shop-tab-btn{
+  height:auto;padding:8px 6px;border-radius:12px;
+  background:var(--card);border:1.5px solid var(--line);
+  color:var(--muted);font-size:11px;font-weight:700;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  cursor:pointer;transition:all .18s ease;text-align:center;line-height:1.15;
+}
+.shop-tab-btn:hover{border-color:var(--teal);color:var(--teal-dark);transform:translateY(-1px)}
+.shop-tab-btn:hover .ui-ic{transform:scale(1.12)}
+.shop-tab-btn.active{
+  background:linear-gradient(135deg,#0d9488 0%,#0f766e 100%);
+  border-color:transparent;color:#fff!important;
+  box-shadow:0 4px 12px rgba(13,148,136,.28);
+}
+.shop-tab-btn.active .ui-ic{animation:icPop .32s cubic-bezier(.34,1.56,.64,1)}
+body.dark .shop-tab-btn{background:#111c2d;border-color:#2c3e5a;color:#cbd5e1}
+body.dark .shop-tab-btn:hover{border-color:#2dd4bf;color:#5eead4}
+body.dark .shop-tab-btn.active{background:linear-gradient(135deg,#14b8a6 0%,#0d9488 100%);color:#fff!important;border-color:transparent}
+
+/* Home Flow Stage Icon Emblem & KPI Icon */
+.flow-ic{
+  width:36px;height:36px;border-radius:11px;
+  background:linear-gradient(135deg,#0a192f,#1e3a5f);color:#fff;
+  display:inline-flex;align-items:center;justify-content:center;
+  position:relative;flex:0 0 auto;
+  box-shadow:0 4px 10px rgba(10,25,47,.2);
+  transition:transform .24s cubic-bezier(.34,1.56,.64,1);
+}
+.flow-step.ready .flow-ic{
+  background:linear-gradient(135deg,#0d9488,#0f766e);
+  box-shadow:0 4px 12px rgba(13,148,136,.28);
+}
+.flow-step.bottleneck .flow-ic{
+  background:linear-gradient(135deg,#dc2626,#b91c1c);
+  box-shadow:0 4px 12px rgba(220,38,38,.28);
+}
+.flow-step:hover .flow-ic{transform:scale(1.09) rotate(-3deg)}
+.flow-ic-num{
+  position:absolute;right:-4px;bottom:-4px;
+  width:16px;height:16px;border-radius:999px;
+  background:var(--card);color:var(--brand);border:1.5px solid var(--line);
+  font-size:9.5px;font-weight:800;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 1px 3px rgba(0,0,0,.16);
+}
+body.dark .flow-ic-num{background:#0b1220;color:#f8fafc;border-color:#334155}
+.kpi-hd{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:3px}
+.kpi-ic{
+  width:24px;height:24px;border-radius:7px;
+  background:var(--teal-soft);color:var(--teal-dark);
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  transition:transform .22s cubic-bezier(.34,1.56,.64,1);
+}
+.kpi:hover .kpi-ic{transform:scale(1.12)}
+body.dark .kpi-ic{background:rgba(20,184,166,.2);color:#5eead4}
+
 </style>
 </head>
 <body>
@@ -1202,6 +1381,82 @@ const LOGO_DATA_URI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAABeCAI
 function logoSvg(size=30){
   const h = Math.max(26, Number(size) || 30);
   return `<img src="${LOGO_DATA_URI}" alt="Triveni Almirah" style="height:${h}px;width:auto;max-width:${Math.round(h*2.6)}px;object-fit:contain;background:#fff;padding:3px 6px;border-radius:8px;flex:0 0 auto;display:block;box-shadow:0 1px 4px rgba(0,0,0,.15)">`;
+}
+
+/* Interactive Vector SVG Icon System (Offline-Ready, Duotone, Micro-Animated) */
+const APP_ICONS = {
+  home: `<path class="ic-fill" d="M4 10.5L12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/>`,
+  shops: `<path class="ic-fill" d="M3 20V10l5 3V10l5 3V7h8v13z"/><path d="M3 20V10l5 3V10l5 3V7h8v13H3z"/><path d="M17 7V3h2v4"/><path d="M8 16h2"/><path d="M14 16h2"/>`,
+  mc: `<circle class="ic-fill" cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.6"/>`,
+  fab: `<path class="ic-fill" d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.1-3.1a5.5 5.5 0 0 1-7.4 7.4l-6.6 6.6a2.1 2.1 0 1 1-3-3l6.6-6.6a5.5 5.5 0 0 1 7.4-7.4z"/><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.1-3.1a5.5 5.5 0 0 1-7.4 7.4l-6.6 6.6a2.1 2.1 0 1 1-3-3l6.6-6.6a5.5 5.5 0 0 1 7.4-7.4z"/>`,
+  nc: `<path class="ic-fill" d="M12 3.2C12 3.2 6 10 6 14.2a6 6 0 0 0 12 0C18 10 12 3.2 12 3.2z"/><path d="M12 3.2C12 3.2 6 10 6 14.2a6 6 0 0 0 12 0C18 10 12 3.2 12 3.2z"/><path d="M9.5 14.8a2.6 2.6 0 0 0 2.5 2.4"/>`,
+  fit: `<rect class="ic-fill" x="4" y="3" width="16" height="18" rx="2"/><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18"/><path d="M9.2 10.5v3"/><path d="M14.8 10.5v3"/>`,
+  lots: `<rect class="ic-fill" x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v2a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V4z"/><path d="M9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3"/><path d="M9 12h6M9 16h4"/>`,
+  stock: `<path class="ic-fill" d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/><path d="M8 5.25l8 4.5"/>`,
+  targets: `<circle class="ic-fill" cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>`,
+  members: `<circle class="ic-fill" cx="9" cy="8" r="3.5"/><circle cx="9" cy="8" r="3.5"/><path d="M3 19.5c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="16.8" cy="9.2" r="2.5"/><path d="M16.8 14.5c2.2.2 4.2 1.6 4.2 4.5"/>`,
+  reports: `<rect class="ic-fill" x="4" y="13" width="3.5" height="7" rx="1"/><rect class="ic-fill" x="10.2" y="9" width="3.5" height="11" rx="1"/><rect class="ic-fill" x="16.5" y="5" width="3.5" height="15" rx="1"/><path d="M4 20h16"/><rect x="4" y="13" width="3.5" height="7" rx="1"/><rect x="10.2" y="9" width="3.5" height="11" rx="1"/><rect x="16.5" y="5" width="3.5" height="15" rx="1"/>`,
+  admin: `<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle class="ic-fill" cx="9" cy="6" r="2.2"/><circle cx="9" cy="6" r="2.2"/><circle class="ic-fill" cx="15" cy="12" r="2.2"/><circle cx="15" cy="12" r="2.2"/><circle class="ic-fill" cx="10" cy="18" r="2.2"/><circle cx="10" cy="18" r="2.2"/>`,
+  features: `<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle class="ic-fill" cx="15" cy="7" r="2.6"/><circle cx="15" cy="7" r="2.6"/><circle class="ic-fill" cx="9" cy="17" r="2.6"/><circle cx="9" cy="17" r="2.6"/>`,
+  roles: `<path class="ic-fill" d="M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6z"/><path d="M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6l7-3z"/><path d="M9 12l2 2 4-4"/>`,
+  fields: `<rect class="ic-fill" x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect class="ic-fill" x="13.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>`,
+  telegram: `<path class="ic-fill" d="M21 4L3 11.2l6.5 2.4L19 6.5l-7 8.8v4.7l3.2-3.2 4.3 2.7z"/><path d="M21 4L3 11.2l6.5 2.4L19 6.5l-7 8.8v4.7l3.2-3.2 4.3 2.7L21 4z"/>`,
+  ai: `<line class="wv1" x1="5" y1="9" x2="5" y2="15" stroke-width="2.4"/><line class="wv2" x1="9.5" y1="5" x2="9.5" y2="19" stroke-width="2.4"/><line class="wv3" x1="14.5" y1="7" x2="14.5" y2="17" stroke-width="2.4"/><line class="wv1" x1="19" y1="10" x2="19" y2="14" stroke-width="2.4"/>`,
+  logs: `<circle class="ic-fill" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3.2 2"/>`,
+  data: `<ellipse class="ic-fill" cx="12" cy="6" rx="7.5" ry="3"/><ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V6"/><path d="M4.5 12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3"/>`,
+  bell: `<path class="ic-fill" d="M18 8a6 6 0 1 0-12 0c0 6-2.5 8-2.5 8h17S18 14 18 8z"/><path d="M18 8a6 6 0 1 0-12 0c0 6-2.5 8-2.5 8h17S18 14 18 8z"/><path d="M10.3 19.5a2 2 0 0 0 3.4 0"/>`,
+  sun: `<circle class="ic-fill" cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/>`,
+  moon: `<path class="ic-fill" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>`,
+  menu: `<line x1="4" y1="6.5" x2="20" y2="6.5"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17.5" x2="15.5" y2="17.5"/>`,
+  pdf: `<path class="ic-fill" d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/><path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M9 13h6M9 17h4"/>`,
+  download: `<path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M4.5 19.5h15"/>`,
+  printer: `<path class="ic-fill" d="M7 15h10v6H7z"/><path d="M7 8V4h10v4"/><path d="M6 17H4.5A1.5 1.5 0 0 1 3 15.5v-5A2.5 2.5 0 0 1 5.5 8h13A2.5 2.5 0 0 1 21 10.5v5a1.5 1.5 0 0 1-1.5 1.5H17"/><rect x="7" y="14" width="10" height="7" rx="1"/>`,
+  install: `<rect class="ic-fill" x="6" y="2.5" width="12" height="19" rx="2.5"/><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 8v6"/><path d="M9.5 11.5L12 14l2.5-2.5"/><path d="M10.5 18.5h3"/>`,
+  profile: `<circle class="ic-fill" cx="12" cy="8.5" r="3.8"/><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c0-3.4 3.4-5.5 7.5-5.5s7.5 2.1 7.5 5.5"/>`,
+  key: `<circle class="ic-fill" cx="8" cy="14" r="4"/><circle cx="8" cy="14" r="4"/><path d="M11 11l8.5-8.5"/><path d="M16.5 5.5l2.5 2.5"/><path d="M14 8l2 2"/>`,
+  logout: `<path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10"/><path d="M15 8l4 4-4 4"/><path d="M9 12h10"/>`,
+  check: `<circle class="ic-fill" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.8-4.8"/>`,
+  pending: `<circle class="ic-fill" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 1.8"/>`,
+  active: `<path class="ic-fill" d="M13 2L4.5 13.5H12L11 22l8.5-11.5H12z"/><path d="M13 2L4.5 13.5H12L11 22l8.5-11.5H12L13 2z"/>`,
+  inbox: `<path class="ic-fill" d="M4 13l2-8h12l2 8v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13l2-8h12l2 8v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-6z"/><path d="M4 13h5l1.5 2.5h3L15 13h5"/>`
+};
+
+function appIcon(name, size=18, cls=""){
+  const path = APP_ICONS[name] || APP_ICONS.home;
+  const autoCls = (name === "mc" ? "ic-gear" : (name === "ai" ? "ic-wave" : (name === "sun" || name === "moon" ? "ic-theme" : "")));
+  const fullCls = ["ui-ic", autoCls, cls].filter(Boolean).join(" ");
+  return `<span class="${fullCls}" aria-hidden="true"><svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg></span>`;
+}
+
+function renderShopSubtabs(activeShopKey){
+  const items = [
+    ["mc",  "mc",  "1. Machine"],
+    ["fab", "fab", "2. Fabrication"],
+    ["nc",  "nc",  "3. Coating"],
+    ["fit", "fit", "4. Fitting"]
+  ];
+  return `
+    <div class="shop-tabs no-print" role="tablist" aria-label="Production Shops">
+      ${items.map(([k, ic, lbl]) => `
+        <button type="button" role="tab" aria-selected="${activeShopKey===k}" class="shop-tab-btn ${activeShopKey===k?"active":""}" data-shoptab="${k}">
+          ${appIcon(ic, 20)}
+          <span>${esc(lbl)}</span>
+        </button>
+      `).join("")}
+    </div>`;
+}
+
+function wireShopSubtabs(root){
+  root.querySelectorAll("[data-shoptab]").forEach(btn => {
+    btn.onclick = () => {
+      if(state.tab === btn.dataset.shoptab) return;
+      state.tab = btn.dataset.shoptab;
+      state.showEntries = false;
+      state.showExtraForm = false;
+      state.toast = null;
+      render();
+    };
+  });
 }
 
 /* 10-Char Lot Parser & Auto-Calculator: GG + NNNN + MMYY (e.g. 7K00011226) */
@@ -1936,12 +2191,12 @@ function openNotificationsModal(activeTab="active"){
   bg.innerHTML = `
     <div class="modal-box" style="max-height:84vh;display:flex;flex-direction:column">
       <div class="card-hd">
-        <h2>🔔 Notifications</h2>
+        <h2 style="display:flex;align-items:center;gap:7px">${appIcon("bell", 18)}<span>Notifications</span></h2>
         <button class="sm" id="nfX">✕</button>
       </div>
       <div style="display:flex;gap:6px;margin-bottom:10px">
-        <button type="button" class="${!showingHistory?"teal":""} sm" style="flex:1" id="nfTabActive">New (${unread.length})</button>
-        <button type="button" class="${showingHistory?"teal":""} sm" style="flex:1" id="nfTabHistory">History (${history.length})</button>
+        <button type="button" class="${!showingHistory?"teal":""} sm" style="flex:1" id="nfTabActive">${appIcon("inbox", 14)}<span>New (${unread.length})</span></button>
+        <button type="button" class="${showingHistory?"teal":""} sm" style="flex:1" id="nfTabHistory">${appIcon("logs", 14)}<span>History (${history.length})</span></button>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap">
         ${canSysNotif
@@ -2979,11 +3234,11 @@ function render(){
       <div class="app-bar">
         <div class="bar-left">${logoSvg(30)}<div class="bar-titles"><div class="bar-screen">${esc(COMPANY)}</div><div class="bar-sub">${location.protocol==="file:" ? "⚠ Offline File Mode" : "Production Planning &amp; Control"}</div></div></div>
         <div class="bar-right">
-          <button class="notif-btn" id="btnAuthTheme" title="Toggle Dark Mode"><span>${isDarkMode() ? "☀️" : "🌙"}</span></button>
-          <button class="home-btn" id="btnAuthAiHelp" title="Registration &amp; Login Help (Vani AI)">🦉 ${state.aiLang==="hi"?"मदद":"Help"}</button>
+          <button class="notif-btn" id="btnAuthTheme" title="Toggle Dark Mode">${appIcon(isDarkMode() ? "sun" : "moon", 18)}</button>
+          <button class="home-btn" id="btnAuthAiHelp" title="Registration &amp; Login Help (Vani AI)">${appIcon("ai", 17)}<span>${state.aiLang==="hi"?"मदद":"Help"}</span></button>
         </div>
       </div>`;
-    const authAiFabHtml = `<button type="button" class="ai-fab pulse no-print" id="btnAiFab" title="Vani — Registration &amp; Login AI Guide" aria-label="Open Vani Registration Assistant"><span style="font-size:17px;line-height:1">🦉</span><span>${state.aiLang==="hi"?"वाणी मदद":"Vani Help"}</span></button>`;
+    const authAiFabHtml = `<button type="button" class="ai-fab pulse no-print" id="btnAiFab" title="Vani — Registration &amp; Login AI Guide" aria-label="Open Vani Registration Assistant">${appIcon("ai", 19)}<span>${state.aiLang==="hi"?"वाणी मदद":"Vani Help"}</span></button>`;
     const wireAuthAiControls = () => {
       const thBtn = document.getElementById("btnAuthTheme");
       if(thBtn) thBtn.onclick = toggleDarkMode;
@@ -3656,40 +3911,47 @@ function render(){
   const openProdLotsCount = plantProductionLots().length;
   const pendingCount = state.submissions.filter(s => !s.reverted && !s.verified).length;
   const navItems = [
-    ["home",    "Home (Process Flow)", ""],
-    ["mc",      "1. Machine Shop",     ""],
-    ["fab",     "2. Fabrication",      ""],
-    ["nc",      "3. Powder Coating",   ""],
-    ["fit",     "4. Fitting Shop",     ""],
-    ["lots",    "Lot Register",        `${openProdLotsCount}/${totalLotsCount}`],
-    ["stock",   "5. Shop Stock",       ""],
-    ["targets", "6. Targets",          String(state.targets.length)],
-    ...(canManageMembers() ? [["members", "7. Members", String(state.users.length)]] : []),
-    ...(canViewReports() ? [["reports", "Reports", pendingCount ? String(pendingCount) : ""]] : []),
-    ...(isAdmin() ? [["admin", "Admin Control", "⚙"]] : [])
+    ["home",    "Home (Process Flow)", "",                                     "home"],
+    ["mc",      "1. Machine Shop",     "",                                     "mc"],
+    ["fab",     "2. Fabrication",      "",                                     "fab"],
+    ["nc",      "3. Powder Coating",   "",                                     "nc"],
+    ["fit",     "4. Fitting Shop",     "",                                     "fit"],
+    ["lots",    "Lot Register",        `${openProdLotsCount}/${totalLotsCount}`,"lots"],
+    ["stock",   "5. Shop Stock",       "",                                     "stock"],
+    ["targets", "6. Targets",          String(state.targets.length),           "targets"],
+    ...(canManageMembers() ? [["members", "7. Members", String(state.users.length), "members"]] : []),
+    ...(canViewReports() ? [["reports", "Reports", pendingCount ? String(pendingCount) : "", "reports"]] : []),
+    ...(isAdmin() ? [["admin", "Admin Control", "Admin", "admin"]] : [])
   ];
   if(!navItems.some(x => x[0] === state.tab)) state.tab = "home";
-  const activeTitle = (navItems.find(x => x[0] === state.tab) || ["","Home"])[1];
+  const activeNav = navItems.find(x => x[0] === state.tab) || ["home","Home","","home"];
+  const activeTitle = activeNav[1];
+  const activeIcon = activeNav[3] || "home";
+  const unreadNotifs = getUnreadNotifCount();
+  const isShopTab = ["mc","fab","nc","fit"].includes(state.tab);
+  const lastBnavKey = canViewReports() ? "reports" : "targets";
 
   shell.innerHTML = `
     <header class="app-bar no-print">
       <div class="bar-left">
         ${logoSvg(28)}
         <div class="bar-titles">
-          <div class="bar-screen">${esc(activeTitle)}</div>
-          
+          <div class="bar-screen-row">
+            <span class="bar-ic">${appIcon(activeIcon, 14)}</span>
+            <div class="bar-screen">${esc(activeTitle)}</div>
+          </div>
         </div>
       </div>
       <div class="bar-right">
         <span class="sync-dot ${state.online?"":"off"}" title="${state.online?"Synced":"Local"}"></span>
-        <button class="notif-btn" id="btnTheme" title="Toggle Dark Mode"><span>${isDarkMode() ? "☀️" : "🌙"}</span></button>
+        <button class="notif-btn" id="btnTheme" title="Toggle Dark Mode">${appIcon(isDarkMode() ? "sun" : "moon", 18)}</button>
         <button class="notif-btn" id="btnNotifs" title="Notifications">
-          <span>🔔</span>
-          ${getUnreadNotifCount() ? `<span class="badge-dot">${getUnreadNotifCount()}</span>` : ""}
+          ${appIcon("bell", 18, unreadNotifs ? "ic-ring" : "")}
+          ${unreadNotifs ? `<span class="badge-dot">${unreadNotifs}</span>` : ""}
         </button>
-        ${state.tab !== "home" ? `<button class="home-btn" id="btnGoHome">⌂ Home</button>` : ""}
+        ${state.tab !== "home" ? `<button class="home-btn" id="btnGoHome">${appIcon("home", 16)}<span>Home</span></button>` : ""}
         <button class="menu-trigger" id="btnMenu">
-          <span>☰ Menu</span>
+          ${appIcon("menu", 17)}<span>Menu</span>
           ${(canVerifyReports() && pendingCount) ? `<span class="badge-dot">${pendingCount}</span>` : ""}
         </button>
       </div>
@@ -3709,32 +3971,32 @@ function render(){
             <button class="drawer-close" id="btnCloseMenu">✕</button>
           </div>
           <div class="drawer-body">
-            <div class="menu-sec">Menu</div>
-            ${navItems.map(([k, lbl, bdg]) => `
+            <div class="menu-sec">Navigation</div>
+            ${navItems.map(([k, lbl, bdg, ic]) => `
               <button class="menu-item ${state.tab===k?"active":""}" data-nav="${k}">
-                <span>${esc(lbl)}</span>
-                ${bdg ? `<span class="pill ${k==="reports"?"warn":""}">${esc(bdg)}</span>` : ""}
+                <span class="menu-item-l"><span class="menu-ic">${appIcon(ic, 17)}</span><span>${esc(lbl)}</span></span>
+                ${bdg ? `<span class="pill ${k==="reports"?"warn":(k==="admin"?"teal":"")}">${esc(bdg)}</span>` : ""}
               </button>
             `).join("")}
 
             <div class="menu-sec" style="margin-top:8px">Quick Export</div>
-            <button class="menu-item" id="mnuPdfLots"><span>📄 Lot Register PDF</span><span class="muted">PDF</span></button>
-            <button class="menu-item" id="mnuDlLots"><span>⬇ Lot Register CSV</span><span class="muted">CSV</span></button>
-            <button class="menu-item" id="mnuPrintWeekly"><span>🖨 Weekly Report</span><span class="muted">PDF</span></button>
-            <button class="menu-item" id="mnuPrintMonthly"><span>🖨 Monthly Report</span><span class="muted">PDF</span></button>
+            <button class="menu-item" id="mnuPdfLots"><span class="menu-item-l"><span class="menu-ic">${appIcon("pdf", 17)}</span><span>Lot Register PDF</span></span><span class="muted">PDF</span></button>
+            <button class="menu-item" id="mnuDlLots"><span class="menu-item-l"><span class="menu-ic">${appIcon("download", 17)}</span><span>Lot Register CSV</span></span><span class="muted">CSV</span></button>
+            <button class="menu-item" id="mnuPrintWeekly"><span class="menu-item-l"><span class="menu-ic">${appIcon("printer", 17)}</span><span>Weekly Report</span></span><span class="muted">PDF</span></button>
+            <button class="menu-item" id="mnuPrintMonthly"><span class="menu-item-l"><span class="menu-ic">${appIcon("printer", 17)}</span><span>Monthly Report</span></span><span class="muted">PDF</span></button>
 
             <div class="menu-sec" style="margin-top:8px">Help &amp; Demo</div>
-            <button class="menu-item" id="mnuAiGuide"><span>🦉 ${state.aiLang==="hi"?"वाणी — वॉइस असिस्टेंट":(state.aiLang==="en"?"Vani — Voice Assistant":"Vani / वाणी — Voice")}</span><span class="pill teal">Demo</span></button>
+            <button class="menu-item" id="mnuAiGuide"><span class="menu-item-l"><span class="menu-ic">${appIcon("ai", 17)}</span><span>${state.aiLang==="hi"?"वाणी — वॉइस असिस्टेंट":(state.aiLang==="en"?"Vani — Voice Assistant":"Vani / वाणी — Voice")}</span></span><span class="pill teal">Demo</span></button>
 
             <div class="menu-sec" style="margin-top:8px">Account</div>
-            ${!isStandaloneApp() ? `<button class="menu-item" id="mnuInstallApp"><span>📲 Install App</span><span class="pill teal">Home Screen</span></button>` : ""}
+            ${!isStandaloneApp() ? `<button class="menu-item" id="mnuInstallApp"><span class="menu-item-l"><span class="menu-ic">${appIcon("install", 17)}</span><span>Install App</span></span><span class="pill teal">Home Screen</span></button>` : ""}
             <a href="${TELEGRAM_GROUP_URL}" target="_blank" rel="noopener" style="text-decoration:none;display:block">
-              <button type="button" class="menu-item"><span>📲 Plant Telegram Group</span><span class="pill teal">Join</span></button>
+              <button type="button" class="menu-item"><span class="menu-item-l"><span class="menu-ic">${appIcon("telegram", 17)}</span><span>Plant Telegram Group</span></span><span class="pill teal">Join</span></button>
             </a>
-            <button class="menu-item" id="mnuTheme"><span>${isDarkMode() ? "☀️ Light Mode" : "🌙 Dark Mode"}</span><span class="pill">${isDarkMode() ? "ON" : "OFF"}</span></button>
-            <button class="menu-item" id="mnuMyProfile"><span>👤 My Profile</span><span class="muted">Edit</span></button>
-            <button class="menu-item" id="mnuChangePwd"><span>🔑 Change Password</span></button>
-            <button class="menu-item danger" id="mnuLogout"><span>Sign Out</span></button>
+            <button class="menu-item" id="mnuTheme"><span class="menu-item-l"><span class="menu-ic">${appIcon(isDarkMode() ? "sun" : "moon", 17)}</span><span>${isDarkMode() ? "Light Mode" : "Dark Mode"}</span></span><span class="pill">${isDarkMode() ? "ON" : "OFF"}</span></button>
+            <button class="menu-item" id="mnuMyProfile"><span class="menu-item-l"><span class="menu-ic">${appIcon("profile", 17)}</span><span>My Profile</span></span><span class="muted">Edit</span></button>
+            <button class="menu-item" id="mnuChangePwd"><span class="menu-item-l"><span class="menu-ic">${appIcon("key", 17)}</span><span>Change Password</span></span></button>
+            <button class="menu-item danger" id="mnuLogout"><span class="menu-item-l"><span class="menu-ic">${appIcon("logout", 17)}</span><span>Sign Out</span></span></button>
           </div>
         </nav>
       </div>
@@ -3752,23 +4014,23 @@ function render(){
 
     <nav class="bottom-nav no-print" aria-label="Quick Navigation">
       <button type="button" class="bnav-btn ${state.tab==="home"?"active":""}" data-bnav="home">
-        <span class="bn-ic">🏠</span><span>Home</span>
+        <span class="bn-ic-pill">${appIcon("home", 20)}</span><span>Home</span>
       </button>
-      <button type="button" class="bnav-btn ${["mc","fab","nc","fit"].includes(state.tab)?"active":""}" data-bnav="mc">
-        <span class="bn-ic">🏭</span><span>Shops</span>
+      <button type="button" class="bnav-btn ${isShopTab?"active":""}" data-bnav="mc">
+        <span class="bn-ic-pill">${appIcon(isShopTab ? state.tab : "shops", 20)}</span><span>Shops</span>
       </button>
       <button type="button" class="bnav-btn ${state.tab==="lots"?"active":""}" data-bnav="lots">
-        <span class="bn-ic">📋</span><span>Lots</span>
+        <span class="bn-ic-pill">${appIcon("lots", 20)}</span><span>Lots</span>
       </button>
       <button type="button" class="bnav-btn ${state.tab==="stock"?"active":""}" data-bnav="stock">
-        <span class="bn-ic">📦</span><span>Stock</span>
+        <span class="bn-ic-pill">${appIcon("stock", 20)}</span><span>Stock</span>
       </button>
-      <button type="button" class="bnav-btn ${state.tab==="reports"?"active":""}" data-bnav="${canViewReports() ? "reports" : "targets"}">
-        <span class="bn-ic">📊</span><span>${canViewReports() ? "Reports" : "Targets"}</span>
+      <button type="button" class="bnav-btn ${state.tab===lastBnavKey?"active":""}" data-bnav="${lastBnavKey}">
+        <span class="bn-ic-pill">${appIcon(lastBnavKey, 20)}</span><span>${canViewReports() ? "Reports" : "Targets"}</span>
         ${(canVerifyReports() && pendingCount) ? `<span class="bn-badge">${pendingCount}</span>` : ""}
       </button>
     </nav>
-    <button type="button" class="ai-fab ${!hasUserSeenTour() ? "pulse" : ""} no-print" id="btnAiFab" title="Vani — Hindi &amp; English Voice Assistant" aria-label="Open Vani AI Voice Assistant"><span style="font-size:17px;line-height:1">🦉</span><span>${state.aiLang==="hi"?"वाणी":"Vani"}</span></button>`;
+    <button type="button" class="ai-fab ${!hasUserSeenTour() ? "pulse" : ""} no-print" id="btnAiFab" title="Vani — Hindi &amp; English Voice Assistant" aria-label="Open Vani AI Voice Assistant">${appIcon("ai", 19)}<span>${state.aiLang==="hi"?"वाणी":"Vani"}</span></button>`;
 
   document.getElementById("btnMenu").onclick = () => { state.menuOpen = true; render(); };
   if(document.getElementById("btnAiFab")){
@@ -3929,9 +4191,9 @@ function renderHomeTab(el){
     ` : ""}
 
     <div class="kpis">
-      <div class="kpi" style="cursor:pointer" data-go="lots"><small>In Production Lots</small><b>${prodLots.length}</b></div>
-      <div class="kpi" style="cursor:pointer" data-go="fit"><small>Fitted Ready</small><b style="color:var(--ok)">B ${fitAv.madeBody} · D ${fitAv.madeDoor}</b></div>
-      <div class="kpi" style="cursor:pointer" data-go="reports"><small>Unverified</small><b style="color:${pendingVer?"var(--warn)":"var(--teal-dark)"}">${pendingVer}</b></div>
+      <div class="kpi" style="cursor:pointer" data-go="lots"><div class="kpi-hd"><small>In Production Lots</small><span class="kpi-ic">${appIcon("lots", 14)}</span></div><b>${prodLots.length}</b></div>
+      <div class="kpi" style="cursor:pointer" data-go="fit"><div class="kpi-hd"><small>Fitted Ready</small><span class="kpi-ic" style="background:var(--ok-bg);color:var(--ok)">${appIcon("fit", 14)}</span></div><b style="color:var(--ok)">B ${fitAv.madeBody} · D ${fitAv.madeDoor}</b></div>
+      <div class="kpi" style="cursor:pointer" data-go="reports"><div class="kpi-hd"><small>Unverified</small><span class="kpi-ic" style="background:${pendingVer?"var(--warn-bg)":"var(--teal-soft)"};color:${pendingVer?"var(--warn)":"var(--teal-dark)"}">${appIcon("pending", 14)}</span></div><b style="color:${pendingVer?"var(--warn)":"var(--teal-dark)"}">${pendingVer}</b></div>
     </div>
 
     <div class="card-hd" style="margin:2px 2px 8px">
@@ -3955,7 +4217,7 @@ function renderHomeTab(el){
         return `
         <div class="flow-step ${isBottleneck ? "bottleneck" : (s.hasStock ? "ready" : "empty")}" data-go="${s.key}">
           <div class="flow-top">
-            <div class="flow-name"><span class="flow-num">${s.num}</span><span>${esc(s.name)}</span></div>
+            <div class="flow-name"><span class="flow-ic">${appIcon(s.key, 19)}<span class="flow-ic-num">${s.num}</span></span><span>${esc(s.name)}</span></div>
             <div style="display:flex;align-items:center;gap:5px">
               ${isBottleneck ? `<span class="pill bad">⚠ Bottleneck</span>` : ""}
               <span class="compact-stat">Avail B ${s.avB} · D ${s.avD}</span>
@@ -4046,10 +4308,11 @@ function renderMachineShopTab(el){
   const extras = state.extraProductions.filter(x => x.shop === "mc" && (!x.lotId || openLotIds.has(x.lotId)));
 
   el.innerHTML = `
+    ${renderShopSubtabs("mc")}
     ${canSubmitForShop("mc") ? `
       <div class="card" id="mcCard">
         <div class="card-hd">
-          <h2>1. Machine Shop</h2>
+          <h2 style="display:flex;align-items:center;gap:7px">${appIcon("mc", 18)}<span>1. Machine Shop</span></h2>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
             ${selLot ? `<span class="compact-stat">Rem B ${st.remBody} · D ${st.remDoor}</span>` : ""}
             ${state.features.enableExtraProductionSection ? `<button class="ghost sm" id="btnToggleExtra">${state.showExtraForm ? "Hide Extra" : "+ Extra"}</button>` : ""}
@@ -4170,6 +4433,7 @@ function renderMachineShopTab(el){
       showSubmitPopup("Report Submitted!", `Machine Shop · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`, "ok", "fab", "2. Fabrication →");
     };
   }
+  wireShopSubtabs(el);
   wireExtraCard("mc", "Machine Shop");
   wireSubmissionActions(el);
 }
@@ -4208,10 +4472,11 @@ function renderFabricationTab(el){
   const extras = state.extraProductions.filter(x => x.shop === "fab" && (!x.lotId || openLotIds.has(x.lotId)));
 
   el.innerHTML = `
+    ${renderShopSubtabs("fab")}
     ${canSubmitForShop("fab") ? `
       <div class="card" id="fabCard">
         <div class="card-hd">
-          <h2>2. Fabrication</h2>
+          <h2 style="display:flex;align-items:center;gap:7px">${appIcon("fab", 18)}<span>2. Fabrication</span></h2>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
             ${selLot ? `<span class="compact-stat">Avail B ${fb.remBody} · D ${fb.remDoor}</span>` : ""}
             ${state.features.enableExtraProductionSection ? `<button class="ghost sm" id="btnToggleExtra">${state.showExtraForm ? "Hide Extra" : "+ Extra"}</button>` : ""}
@@ -4391,6 +4656,7 @@ Body: ${bodyQty} · Door: ${doorQty}`)) return;
       showSubmitPopup("Report Submitted!", `Fabrication · ${normModel(selLot.model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`, "ok", "nc", "3. Powder Coating →");
     };
   });
+  wireShopSubtabs(el);
   wireExtraCard("fab", "Fabrication");
   wireSubmissionActions(el);
 }
@@ -4406,10 +4672,11 @@ function renderDownstreamShopTab(el, shopKey){
   const nextTabLbl = shopKey === "nc" ? "4. Fitting Shop →" : "View Reports →";
 
   el.innerHTML = `
+    ${renderShopSubtabs(shopKey)}
     ${canSubmitForShop(shopKey) ? `
       <div class="card" id="dsCard_${shopKey}">
         <div class="card-hd">
-          <h2>${meta.num}. ${esc(meta.name)}</h2>
+          <h2 style="display:flex;align-items:center;gap:7px">${appIcon(shopKey, 18)}<span>${meta.num}. ${esc(meta.name)}</span></h2>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
             <span class="compact-stat">Avail B ${avAll.remBody} · D ${avAll.remDoor}</span>
             ${state.features.enableExtraProductionSection ? `<button class="ghost sm" id="btnToggleExtra">${state.showExtraForm ? "Hide Extra" : "+ Extra"}</button>` : ""}
@@ -4611,6 +4878,7 @@ Shades: B ${bodyColor} / D ${doorColor}`)) return;
       showSubmitPopup("Report Submitted!", `${meta.name} · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`, "ok", nextTabKey, nextTabLbl);
     };
   }
+  wireShopSubtabs(el);
   wireExtraCard(shopKey, meta.name);
   wireSubmissionActions(el);
 }
@@ -5052,8 +5320,8 @@ function renderLotRegisterTab(el){
       </div>
       ${state.showLotsList ? `
         <div style="display:flex;gap:6px;margin-bottom:10px">
-          <button type="button" class="${!showingAchieved?"teal":""} sm" style="flex:1" id="tabLotsActive">Active (${inProdLots.length})</button>
-          <button type="button" class="${showingAchieved?"teal":""} sm" style="flex:1" id="tabLotsAchieved">Achieved (${achievedLots.length})</button>
+          <button type="button" class="${!showingAchieved?"teal":""} sm" style="flex:1" id="tabLotsActive">${appIcon("active", 14)}<span>Active (${inProdLots.length})</span></button>
+          <button type="button" class="${showingAchieved?"teal":""} sm" style="flex:1" id="tabLotsAchieved">${appIcon("check", 14)}<span>Achieved (${achievedLots.length})</span></button>
         </div>
         <input type="search" class="search-bar no-print" id="lotSearchIn" value="${esc(state.lotSearch || "")}" placeholder="🔍 Search Lot No., Model, or Group...">
         ${listFiltered.length ? `
@@ -6227,13 +6495,13 @@ function renderAdminTab(el){
   ];
 
   const tabs = [
-    ["features", "⚙ Features"],
-    ["roles",    "🛡 Roles"],
-    ["fields",   "🧩 Fields"],
-    ["telegram", "📲 Telegram"],
-    ["ai",       "🦉 AI"],
-    ["logs",     "📋 Logs"],
-    ["data",     "💾 Data"]
+    ["features", "Features", "features"],
+    ["roles",    "Roles",    "roles"],
+    ["fields",   "Fields",   "fields"],
+    ["telegram", "Telegram", "telegram"],
+    ["ai",       "Vani AI",  "ai"],
+    ["logs",     "Logs",     "logs"],
+    ["data",     "Data",     "data"]
   ];
 
   let contentHtml = "";
@@ -6460,7 +6728,7 @@ function renderAdminTab(el){
 
   el.innerHTML = `
     <div class="subtabs no-print">
-      ${tabs.map(([k, lbl]) => `<button type="button" class="subtab-btn ${subTab===k?"active":""}" data-admtab="${k}">${esc(lbl)}</button>`).join("")}
+      ${tabs.map(([k, lbl, ic]) => `<button type="button" class="subtab-btn ${subTab===k?"active":""}" data-admtab="${k}">${appIcon(ic, 16)}<span>${esc(lbl)}</span></button>`).join("")}
     </div>
     ${contentHtml}`;
 
