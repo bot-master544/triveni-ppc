@@ -509,7 +509,7 @@ button.teal:hover{background:var(--teal-dark)}
 <script>
 const COMPANY = "Triveni Almirah Pvt Ltd";
 const TELEGRAM_GROUP_URL = "https://t.me/+KrJy-8yd7WVkZDY1";
-const TELEGRAM_BOT_URL = "https://t.me/TriveniUnit5Bot";
+const TELEGRAM_BOT_USERNAME = "TriveniUnit5Bot";
 const SHOPS = [
   {key:"mc",  num:1, name:"Machine Shop",   prevName:"Lot Register",   lotRequired:true,  verb:"Produced"},
   {key:"fab", num:2, name:"Fabrication",    prevName:"Machine Shop",   lotRequired:true,  verb:"Fabricated"},
@@ -1769,10 +1769,7 @@ function openMyProfileModal(){
           <input id="mpPlant" value="${esc(me.plant || "")}" placeholder="e.g. Plant 1, Lucknow Unit">
         </label>
         <label>Mobile No. (10 digits)
-          <input type="tel" inputmode="numeric" id="mpMobile" maxlength="15" value="${esc(me.mobile || "")}" placeholder="10-digit mobile">
-        </label>
-        <label class="span2">Personal Telegram Chat ID (for private OTPs &amp; alerts)
-          <input type="text" inputmode="numeric" id="mpTgId" value="${esc(me.telegramChatId || "")}" placeholder="e.g. 7242901866 (from @userinfobot)">
+          <input type="tel" inputmode="numeric" id="mpMobile" maxlength="15" value="${esc(me.mobile || "")}" placeholder="For WhatsApp OTP">
         </label>
         <label>Shift
           <select id="mpShift">
@@ -1786,8 +1783,8 @@ function openMyProfileModal(){
       <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:14px;flex-wrap:wrap">
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button type="button" class="ghost sm" id="mpGoPwd">🔑 Change Password</button>
-          <a href="${TELEGRAM_GROUP_URL}" target="_blank" rel="noopener" style="text-decoration:none">
-            <button type="button" class="ghost sm" style="border-color:#0088cc;color:#0088cc">📲 Telegram Group</button>
+          <a href="https://t.me/${TELEGRAM_BOT_USERNAME}?start=${encodeURIComponent(me.loginId)}" target="_blank" rel="noopener" style="text-decoration:none">
+            <button type="button" class="ghost sm" style="border-color:#0088cc;color:#0088cc">🔒 Link Private Telegram</button>
           </a>
         </div>
         <div style="display:flex;gap:8px">
@@ -1850,9 +1847,6 @@ function openMyProfileModal(){
     me.plant = plant;
     me.responsibility = desig || me.responsibility || me.role;
     me.mobile = mob;
-    const tgVal = (bg.querySelector("#mpTgId") ? bg.querySelector("#mpTgId").value.trim() : "");
-    if(tgVal.startsWith("-")){ errEl.textContent = "Enter your personal Telegram Chat ID, not a group ID."; return; }
-    me.telegramChatId = tgVal;
     me.shift = shf;
     me.avatar = draftAvatar;
     state.user = me;
@@ -2001,16 +1995,11 @@ function render(){
               <h2 style="font-size:16px">New Registration</h2>
             </div>
             <div style="background:#eef7fc;border:1.5px solid #0088cc;border-radius:12px;padding:10px 12px;margin-bottom:14px">
-              <div style="font-size:13px;font-weight:800;color:#0c233c">1. Setup Private Telegram Alerts</div>
-              <div class="muted" style="margin:2px 0 8px">Tap <b>Start Bot</b> so approvals &amp; OTPs come privately to you (not in group).</div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap">
-                <a href="${TELEGRAM_BOT_URL}" target="_blank" rel="noopener" style="text-decoration:none;flex:1">
-                  <button type="button" class="teal btn-block" style="background:#0088cc;border-color:#0088cc;height:36px;font-size:12.5px">🤖 Start Bot</button>
-                </a>
-                <a href="https://t.me/userinfobot" target="_blank" rel="noopener" style="text-decoration:none;flex:1">
-                  <button type="button" class="btn-block" style="height:36px;font-size:12.5px;border-color:#0088cc;color:#0088cc">🆔 Get My Chat ID</button>
-                </a>
-              </div>
+              <div style="font-size:13px;font-weight:800;color:#0c233c">🔒 Private Telegram Alerts (Approval &amp; OTP)</div>
+              <div class="muted" style="margin:2px 0 8px">After entering your User ID below, tap the button to start <b>@${TELEGRAM_BOT_USERNAME}</b> so approvals &amp; OTPs come privately to your personal chat.</div>
+              <a id="regBotLink" href="https://t.me/${TELEGRAM_BOT_USERNAME}" target="_blank" rel="noopener" style="text-decoration:none;display:block">
+                <button type="button" class="teal btn-block" style="background:#0088cc;border-color:#0088cc;height:38px;font-size:13.5px">📲 Start @${TELEGRAM_BOT_USERNAME} (Private Chat) →</button>
+              </a>
             </div>
             <div class="form-grid">
               <label class="span2 step-box">Full Name *
@@ -2074,6 +2063,9 @@ function render(){
         const hasMob = hasName && cleanPhone(mobEl.value).length >= 10;
         s3El.classList.toggle("step-hidden", !hasMob);
 
+        const curUidVal = uidEl.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+        const botLinkEl = document.getElementById("regBotLink");
+        if(botLinkEl) botLinkEl.href = curUidVal ? `https://t.me/${TELEGRAM_BOT_USERNAME}?start=${encodeURIComponent(curUidVal)}` : `https://t.me/${TELEGRAM_BOT_USERNAME}`;
         const hasUid = hasMob && uidEl.value.trim().length >= 2;
         s4El.classList.toggle("step-hidden", !hasUid);
         s5El.classList.toggle("step-hidden", !hasUid);
@@ -2181,7 +2173,7 @@ function render(){
             <div id="fpErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
             <div class="auth-links">
               <button type="button" class="link-btn" id="goBackLoginFp">← Back to Sign In</button>
-              <a href="${TELEGRAM_GROUP_URL}" target="_blank" rel="noopener" class="link-btn" style="text-decoration:none;color:#0088cc">📲 Join Telegram Group</a>
+              <a id="fpBotLink" href="https://t.me/${TELEGRAM_BOT_USERNAME}" target="_blank" rel="noopener" class="link-btn" style="text-decoration:none;color:#0088cc">🔒 Start @${TELEGRAM_BOT_USERNAME} (Private)</a>
             </div>
           </div>
         </div>`;
@@ -2215,7 +2207,7 @@ function render(){
               }
               state.otpLoginId = uidRaw;
               state.otpResetStep = 2;
-              notify("ok", j.telegramSent ? "6-digit OTP sent privately to your Telegram!" : "No personal Telegram Chat ID linked. Ask Admin to add your Chat ID or share the OTP.");
+              notify(j.telegramSent ? "ok" : "warn", j.telegramSent ? "6-digit OTP sent privately to your Telegram chat!" : (j.telegramError || "Private Telegram not linked. Tap Start @TriveniUnit5Bot below, then request OTP again."));
               render();
             })
             .catch(() => {
@@ -4071,16 +4063,12 @@ function renderMembersTab(el){
         const nm = btn.dataset.tgOtpName;
         const uObj = state.users.find(x => String(x.loginId || "").toLowerCase() === lid.toLowerCase());
         const chatId = (uObj && uObj.telegramChatId ? uObj.telegramChatId.trim() : "");
-        if(!chatId || chatId.startsWith("-")){
-          notify("err", `No personal Telegram Chat ID set for ${nm}. Add it in Modify Member first (group blocked for privacy).`);
-          render(); return;
-        }
         btn.disabled = true; btn.textContent = "Sending...";
         const txt = `Triveni Almirah PPC — Private Password Reset OTP\n\nMember: ${nm} (${lid})\nOTP: ${code}\nValid for 10 minutes. Do not share this code.`;
         fetch("/api/telegram/send", {
           method: "POST",
           headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({chatId, text: txt, privateOnly: true})
+          body: JSON.stringify({chatId, loginId: lid, privateOnly: true, text: txt})
         })
           .then(r => r.json().then(j => ({ok: r.ok, j})))
           .then(({ok, j}) => {
@@ -4107,27 +4095,27 @@ function renderMembersTab(el){
 
     const appUrl = (location.origin && location.origin !== "null") ? location.origin : "https://trivenialmirah.in";
     const msgText = `Hello ${u.name}, your ${COMPANY} PPC account has been APPROVED!\n\nUser ID: ${u.loginId}\nRole: ${roleLabel(u.role)}\nSign in: ${appUrl}`;
-    const personalChatId = (u.telegramChatId || "").trim();
+    const targetChatId = (u.telegramChatId || "").trim();
 
-    if(location.protocol !== "file:" && state.telegram && state.telegram.botToken && personalChatId && !personalChatId.startsWith("-")){
+    if(location.protocol !== "file:" && state.telegram && state.telegram.botToken){
       fetch("/api/telegram/send", {
         method: "POST",
         headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({chatId: personalChatId, text: msgText, privateOnly: true})
+        body: JSON.stringify({chatId: targetChatId, loginId: u.loginId, privateOnly: true, text: msgText})
       })
         .then(r => r.json().then(j => ({ok: r.ok, j})))
         .then(({ok, j}) => {
           if(ok){
-            showSubmitPopup("Approved & Sent Privately!", `${u.name} (${roleLabel(u.role)})`, `ID: ${u.loginId} · Sent to personal Telegram`);
+            showSubmitPopup("Approved & Sent Privately!", `${u.name} (${roleLabel(u.role)})`, `ID: ${u.loginId} · Private Telegram DM`);
           }else{
-            showSubmitPopup("Member Approved!", `${u.name} (${roleLabel(u.role)})`, `Telegram failed: ${j.error || "Check Bot settings"}`, "warn");
+            showSubmitPopup("Member Approved!", `${u.name} (${roleLabel(u.role)})`, `DM not sent: ${j.error || "User has not started bot"}`, "warn");
           }
         })
         .catch(() => {
           showSubmitPopup("Member Approved!", `${u.name} (${roleLabel(u.role)})`, "Telegram send failed (offline)", "warn");
         });
     }else{
-      showSubmitPopup("Member Approved!", `${u.name} (${roleLabel(u.role)}) can now sign in.`, personalChatId ? `ID: ${u.loginId}` : `ID: ${u.loginId} (No personal Telegram ID set)`);
+      showSubmitPopup("Member Approved!", `${u.name} (${roleLabel(u.role)}) can now sign in.`, `ID: ${u.loginId}`);
     }
   });
 
