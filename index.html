@@ -1008,6 +1008,7 @@ function buildAutoLotRange(group, startSeq, qty, mmyy){
 let state = {
   user: null,
   authMode: "choice",
+  regDraft: {name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", pin:"", pin2:"", botLinked:false, grpJoined:false, uidTouched:false},
   otpResetStep: 1,
   otpLoginId: "",
   pendingOtps: [],
@@ -1703,11 +1704,39 @@ function submitShopReportAtomic(subObj, auditAction, auditShop, auditRef, auditD
     });
 }
 
+const REG_DRAFT_KEY = "triveni.ppc.regDraft";
+function saveRegDraft(){
+  try{
+    sessionStorage.setItem(REG_DRAFT_KEY, JSON.stringify({
+      authMode: state.authMode,
+      regDraft: state.regDraft
+    }));
+  }catch(e){}
+}
+function loadRegDraft(){
+  try{
+    const raw = sessionStorage.getItem(REG_DRAFT_KEY);
+    if(!raw) return;
+    const j = JSON.parse(raw);
+    if(j && j.regDraft && typeof j.regDraft === "object"){
+      state.regDraft = Object.assign({name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", pin:"", pin2:"", botLinked:false, grpJoined:false, uidTouched:false}, j.regDraft);
+    }
+    if(j && j.authMode === "register" && !state.user){
+      state.authMode = "register";
+    }
+  }catch(e){}
+}
+function clearRegDraft(){
+  state.regDraft = {name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", pin:"", pin2:"", botLinked:false, grpJoined:false, uidTouched:false};
+  try{ sessionStorage.removeItem(REG_DRAFT_KEY); }catch(e){}
+}
+
 function syncFromServer(forceFull){
   if(!window.fetch || location.protocol === "file:"){
     state.online = false;
     return;
   }
+  if(!state.user) return;
   const vParam = forceFull ? -1 : state.serverVer;
   fetch("/api/data?v=" + vParam, {cache:"no-store"})
     .then(r => r.ok ? r.json() : null)
@@ -1769,6 +1798,7 @@ function syncFromServer(forceFull){
 
 function loadState(){
   loadOfflineQueue();
+  loadRegDraft();
   try{
     const raw = localStorage.getItem(LS_KEY) || localStorage.getItem("triveni.ppc.v8") || localStorage.getItem("triveni.ppc.v7") || localStorage.getItem("triveni.ppc.v6");
     if(raw) applyPayload(JSON.parse(raw));
@@ -1791,15 +1821,14 @@ function loadState(){
         }else{
           state.user = null;
           fetchPublicRoles();
-          syncFromServer(true);
         }
-        render();
+        if(!isUserTyping()) render();
       })
       .catch(() => syncFromServer(true));
   }
-  setInterval(() => syncFromServer(false), 6000);
+  setInterval(() => { if(state.user) syncFromServer(false); }, 6000);
   document.addEventListener("visibilitychange", () => {
-    if(!document.hidden) syncFromServer(false);
+    if(!document.hidden && state.user) syncFromServer(false);
   });
   window.addEventListener("online", () => {
     flushOfflineQueue();
@@ -2471,6 +2500,7 @@ function render(){
     }
 
     if(state.authMode === "register"){
+      const d = state.regDraft;
       shell.innerHTML = `${authHeader}
         <div class="login-wrap" style="max-width:430px;margin:5vh auto">
           ${toastHtml}
@@ -2481,15 +2511,15 @@ function render(){
             </div>
             <div class="form-grid">
               <label class="span2 step-box">Full Name *
-                <input type="text" id="regName" placeholder="Full Name">
+                <input type="text" id="regName" value="${esc(d.name)}" placeholder="Full Name">
               </label>
 
               <label class="span2 step-box step-hidden" id="regStep2">Mobile No. *
-                <input type="tel" inputmode="numeric" id="regMobile" maxlength="10" placeholder="Mobile No.">
+                <input type="tel" inputmode="numeric" id="regMobile" maxlength="10" value="${esc(d.mobile)}" placeholder="Mobile No.">
               </label>
 
               <label class="span2 step-box step-hidden" id="regStep3">User ID *
-                <input type="text" id="regUid" autocapitalize="none" spellcheck="false" placeholder="User ID">
+                <input type="text" id="regUid" autocapitalize="none" spellcheck="false" value="${esc(d.loginId)}" placeholder="User ID">
               </label>
 
               <div class="span2 step-box step-hidden" id="regTgBox" style="background:var(--input);border:1.5px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px">
@@ -2510,21 +2540,21 @@ function render(){
 
               <div class="span2 form-grid step-box step-hidden" id="regStep4">
                 <label>Shop
-                  <select id="regShop"><option value="all">All Shops</option>${SHOPS.map(s=>`<option value="${s.key}">${esc(s.name)}</option>`).join("")}</select>
+                  <select id="regShop"><option value="all"${d.shop==="all"?" selected":""}>All Shops</option>${SHOPS.map(s=>`<option value="${s.key}"${d.shop===s.key?" selected":""}>${esc(s.name)}</option>`).join("")}</select>
                 </label>
                 <label>Role
                   <select id="regRole">
-                    ${(state.roles || DEFAULT_ROLES).filter(r => r.key !== "admin").map(r => `<option value="${esc(r.key)}"${r.key==="supervisor"?" selected":""}>${esc(r.name)}</option>`).join("")}
+                    ${(state.roles || DEFAULT_ROLES).filter(r => r.key !== "admin").map(r => `<option value="${esc(r.key)}"${(d.role || "supervisor")===r.key?" selected":""}>${esc(r.name)}</option>`).join("")}
                   </select>
                 </label>
               </div>
 
               <div class="span2 form-grid step-box step-hidden" id="regStep5">
                 <label>Password *
-                  <input type="password" id="regPin" placeholder="Password">
+                  <input type="password" id="regPin" value="${esc(d.pin)}" placeholder="Password">
                 </label>
                 <label>Confirm Password *
-                  <input type="password" id="regPin2" placeholder="Confirm Password">
+                  <input type="password" id="regPin2" value="${esc(d.pin2)}" placeholder="Confirm Password">
                 </label>
               </div>
             </div>
@@ -2536,58 +2566,64 @@ function render(){
           </div>
         </div>`;
 
-      const nmEl  = document.getElementById("regName");
-      const mobEl = document.getElementById("regMobile");
-      const uidEl = document.getElementById("regUid");
-      const pinEl = document.getElementById("regPin");
+      const nmEl   = document.getElementById("regName");
+      const mobEl  = document.getElementById("regMobile");
+      const uidEl  = document.getElementById("regUid");
+      const shopEl = document.getElementById("regShop");
+      const roleEl = document.getElementById("regRole");
+      const pinEl  = document.getElementById("regPin");
       const pin2El = document.getElementById("regPin2");
-      const s2El  = document.getElementById("regStep2");
-      const s3El  = document.getElementById("regStep3");
-      const s4El  = document.getElementById("regStep4");
-      const s5El  = document.getElementById("regStep5");
-      const tgBox = document.getElementById("regTgBox");
+      const s2El   = document.getElementById("regStep2");
+      const s3El   = document.getElementById("regStep3");
+      const s4El   = document.getElementById("regStep4");
+      const s5El   = document.getElementById("regStep5");
+      const tgBox  = document.getElementById("regTgBox");
       const tgStatus = document.getElementById("regTgStatus");
       const btnOpenBot = document.getElementById("btnOpenBot");
       const btnCheckBot = document.getElementById("btnCheckBot");
       const btnJoinGrp = document.getElementById("btnJoinGrp");
-      const btnEl = document.getElementById("btnDoReg");
-      const errEl = document.getElementById("regErr");
-
-      let botLinked = false;
-      let grpJoined = false;
-      let checkedUid = "";
+      const btnEl  = document.getElementById("btnDoReg");
+      const errEl  = document.getElementById("regErr");
 
       const syncRegSteps = () => {
-        const hasName = nmEl.value.trim().length >= 2;
+        d.name = nmEl.value;
+        d.mobile = mobEl.value;
+        const curUidVal = uidEl.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+        if(curUidVal !== d.loginId){
+          d.botLinked = false;
+          d.loginId = curUidVal;
+        }
+        d.shop = shopEl.value;
+        d.role = roleEl.value;
+        d.pin = pinEl.value;
+        d.pin2 = pin2El.value;
+        saveRegDraft();
+
+        const hasName = d.name.trim().length >= 2;
         s2El.classList.toggle("step-hidden", !hasName);
 
-        const hasMob = hasName && cleanPhone(mobEl.value).length >= 10;
+        const hasMob = hasName && cleanPhone(d.mobile).length >= 10;
         s3El.classList.toggle("step-hidden", !hasMob);
 
-        const curUidVal = uidEl.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
-        if(curUidVal !== checkedUid){
-          botLinked = false;
-          checkedUid = curUidVal;
-        }
         const botLinkEl = document.getElementById("regBotLink");
         if(botLinkEl) botLinkEl.href = curUidVal ? `https://t.me/${TELEGRAM_BOT_USERNAME}?start=${encodeURIComponent(curUidVal)}` : `https://t.me/${TELEGRAM_BOT_USERNAME}`;
         const hasUid = hasMob && curUidVal.length >= 2;
         tgBox.classList.toggle("step-hidden", !hasUid);
 
-        btnOpenBot.textContent = botLinked ? "✓ 1. Bot Linked" : `1. Link @${TELEGRAM_BOT_USERNAME}`;
-        btnOpenBot.style.background = botLinked ? "var(--ok)" : "#0088cc";
-        btnJoinGrp.textContent = grpJoined ? "✓ 2. Group Joined" : "2. Join Plant Telegram Group";
-        btnJoinGrp.className = grpJoined ? "ok btn-block" : "btn-block";
+        btnOpenBot.textContent = d.botLinked ? "✓ 1. Bot Linked" : `1. Link @${TELEGRAM_BOT_USERNAME}`;
+        btnOpenBot.style.background = d.botLinked ? "var(--ok)" : "#0088cc";
+        btnJoinGrp.textContent = d.grpJoined ? "✓ 2. Group Joined" : "2. Join Plant Telegram Group";
+        btnJoinGrp.className = d.grpJoined ? "ok btn-block" : "btn-block";
 
-        const tgReady = hasUid && botLinked && grpJoined;
-        tgStatus.textContent = tgReady ? "✓ Verified" : (botLinked ? "Join Group" : "Link Bot");
+        const tgReady = hasUid && d.botLinked && d.grpJoined;
+        tgStatus.textContent = tgReady ? "✓ Verified" : (d.botLinked ? "Join Group" : "Link Bot");
         tgStatus.className = "pill " + (tgReady ? "ok" : "warn");
 
         s4El.classList.toggle("step-hidden", !tgReady);
         s5El.classList.toggle("step-hidden", !tgReady);
 
-        const p1 = pinEl.value.trim();
-        const p2 = pin2El.value.trim();
+        const p1 = d.pin.trim();
+        const p2 = d.pin2.trim();
         const hasPin = tgReady && p1.length >= 4 && p1 === p2;
         btnEl.classList.toggle("step-hidden", !hasPin);
       };
@@ -2596,7 +2632,7 @@ function render(){
         const lid = uidEl.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
         if(lid.length < 2) return;
         if(location.protocol === "file:"){
-          botLinked = true;
+          d.botLinked = true;
           syncRegSteps();
           return;
         }
@@ -2606,7 +2642,7 @@ function render(){
           .then(j => {
             btnCheckBot.disabled = false; btnCheckBot.textContent = "Verify";
             if(j && j.linked){
-              botLinked = true;
+              d.botLinked = true;
               errEl.textContent = "";
               syncRegSteps();
             }else if(!silent){
@@ -2618,6 +2654,7 @@ function render(){
 
       btnCheckBot.onclick = () => checkBotLink(false);
       document.getElementById("regBotLink").onclick = () => {
+        saveRegDraft();
         errEl.textContent = "";
         const onReturn = () => {
           if(!document.hidden && state.authMode === "register"){
@@ -2627,29 +2664,34 @@ function render(){
         document.addEventListener("visibilitychange", onReturn, {once: true});
       };
       document.getElementById("regGrpLink").onclick = () => {
-        grpJoined = true;
+        d.grpJoined = true;
         errEl.textContent = "";
         syncRegSteps();
       };
 
       nmEl.oninput = () => {
-        if(!uidEl.dataset.touched) uidEl.value = nmEl.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+        if(!d.uidTouched) uidEl.value = nmEl.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
         syncRegSteps();
       };
       mobEl.oninput = syncRegSteps;
-      uidEl.oninput = () => { uidEl.dataset.touched = "1"; syncRegSteps(); };
+      uidEl.oninput = () => { d.uidTouched = true; syncRegSteps(); };
+      shopEl.onchange = syncRegSteps;
+      roleEl.onchange = syncRegSteps;
       pinEl.oninput = syncRegSteps;
       pin2El.oninput = syncRegSteps;
 
-      document.getElementById("goBackLogin").onclick = () => { state.authMode = "choice"; state.toast = null; render(); };
+      syncRegSteps();
+      if(d.loginId && !d.botLinked) checkBotLink(true);
+
+      document.getElementById("goBackLogin").onclick = () => { clearRegDraft(); state.authMode = "choice"; state.toast = null; render(); };
       if(document.getElementById("btnAuthToastX")) document.getElementById("btnAuthToastX").onclick = () => { state.toast = null; render(); };
 
       btnEl.onclick = () => {
         const name = nmEl.value.trim();
         const mobile = cleanPhone(mobEl.value);
         const loginId = uidEl.value.trim().toLowerCase().replace(/\s+/g, "");
-        const shop = document.getElementById("regShop").value;
-        const role = document.getElementById("regRole").value;
+        const shop = shopEl.value;
+        const role = roleEl.value;
         const pin = pinEl.value.trim();
         const pin2 = pin2El.value.trim();
 
@@ -2657,7 +2699,7 @@ function render(){
           errEl.textContent = "Enter Full Name, 10-digit Mobile No., and User ID.";
           return;
         }
-        if(!botLinked || !grpJoined){
+        if(!d.botLinked || !d.grpJoined){
           errEl.textContent = "Link @TriveniUnit5Bot and join the Plant Telegram Group first.";
           return;
         }
@@ -2674,7 +2716,7 @@ function render(){
           fetch("/api/auth/register", {
             method: "POST",
             headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({name, mobile, loginId, pin, role, shop, joinedGroup: grpJoined})
+            body: JSON.stringify({name, mobile, loginId, pin, role, shop, joinedGroup: d.grpJoined})
           })
             .then(r => r.json().then(j => ({ok: r.ok, j})))
             .then(({ok, j}) => {
@@ -2683,6 +2725,7 @@ function render(){
                 errEl.textContent = j.error || "Registration failed.";
                 return;
               }
+              clearRegDraft();
               state.authMode = "login";
               render();
               showSubmitPopup("Registration Submitted!", `${name} (${role})`, "Pending Admin/Manager Approval");
@@ -2704,6 +2747,7 @@ function render(){
         });
         logAudit("Self-Registered", "Members", loginId, `${name} · Mob ${mobile} (Pending Approval)`);
         pushNotification("member_reg", "Approve Member Registration", `${name} (${role.toUpperCase()}) · ID: ${loginId} · Mob: ${mobile}`, ["admin", "manager"], name);
+        clearRegDraft();
         saveState();
         state.authMode = "login";
         render();
