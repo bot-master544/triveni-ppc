@@ -2479,11 +2479,6 @@ function render(){
               ${logoSvg(34)}
               <h2 style="font-size:16px">New Registration</h2>
             </div>
-            <div class="step-box step-hidden" id="regTgBox" style="margin-bottom:12px">
-              <a id="regBotLink" href="https://t.me/${TELEGRAM_BOT_USERNAME}" target="_blank" rel="noopener" style="text-decoration:none;display:block">
-                <button type="button" class="teal btn-block" style="background:#0088cc;border-color:#0088cc;height:38px;font-size:13px">📲 Link Private Telegram (@${TELEGRAM_BOT_USERNAME})</button>
-              </a>
-            </div>
             <div class="form-grid">
               <label class="span2 step-box">Full Name *
                 <input type="text" id="regName" placeholder="Full Name">
@@ -2497,6 +2492,22 @@ function render(){
                 <input type="text" id="regUid" autocapitalize="none" spellcheck="false" placeholder="User ID">
               </label>
 
+              <div class="span2 step-box step-hidden" id="regTgBox" style="background:var(--input);border:1.5px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <span style="font-size:12.5px;font-weight:800;color:var(--brand)">Required: Telegram Setup</span>
+                  <span class="pill warn" id="regTgStatus">Pending</span>
+                </div>
+                <div style="display:flex;gap:6px">
+                  <a id="regBotLink" href="https://t.me/${TELEGRAM_BOT_USERNAME}" target="_blank" rel="noopener" style="text-decoration:none;flex:1">
+                    <button type="button" class="teal btn-block" id="btnOpenBot" style="background:#0088cc;height:38px;font-size:12.5px">1. Link @${TELEGRAM_BOT_USERNAME}</button>
+                  </a>
+                  <button type="button" class="sm" id="btnCheckBot" style="height:38px;padding:0 12px">Verify</button>
+                </div>
+                <a id="regGrpLink" href="${TELEGRAM_GROUP_URL}" target="_blank" rel="noopener" style="text-decoration:none;display:block">
+                  <button type="button" class="btn-block" id="btnJoinGrp" style="height:38px;font-size:12.5px">2. Join Plant Telegram Group</button>
+                </a>
+              </div>
+
               <div class="span2 form-grid step-box step-hidden" id="regStep4">
                 <label>Shop
                   <select id="regShop"><option value="all">All Shops</option>${SHOPS.map(s=>`<option value="${s.key}">${esc(s.name)}</option>`).join("")}</select>
@@ -2505,9 +2516,6 @@ function render(){
                   <select id="regRole">
                     ${(state.roles || DEFAULT_ROLES).filter(r => r.key !== "admin").map(r => `<option value="${esc(r.key)}"${r.key==="supervisor"?" selected":""}>${esc(r.name)}</option>`).join("")}
                   </select>
-                </label>
-                <label class="span2">Telegram Chat ID (Optional — for instant approval alert)
-                  <input type="text" inputmode="numeric" id="regTgId" placeholder="Telegram Chat ID">
                 </label>
               </div>
 
@@ -2537,7 +2545,17 @@ function render(){
       const s3El  = document.getElementById("regStep3");
       const s4El  = document.getElementById("regStep4");
       const s5El  = document.getElementById("regStep5");
+      const tgBox = document.getElementById("regTgBox");
+      const tgStatus = document.getElementById("regTgStatus");
+      const btnOpenBot = document.getElementById("btnOpenBot");
+      const btnCheckBot = document.getElementById("btnCheckBot");
+      const btnJoinGrp = document.getElementById("btnJoinGrp");
       const btnEl = document.getElementById("btnDoReg");
+      const errEl = document.getElementById("regErr");
+
+      let botLinked = false;
+      let grpJoined = false;
+      let checkedUid = "";
 
       const syncRegSteps = () => {
         const hasName = nmEl.value.trim().length >= 2;
@@ -2547,18 +2565,71 @@ function render(){
         s3El.classList.toggle("step-hidden", !hasMob);
 
         const curUidVal = uidEl.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+        if(curUidVal !== checkedUid){
+          botLinked = false;
+          checkedUid = curUidVal;
+        }
         const botLinkEl = document.getElementById("regBotLink");
         if(botLinkEl) botLinkEl.href = curUidVal ? `https://t.me/${TELEGRAM_BOT_USERNAME}?start=${encodeURIComponent(curUidVal)}` : `https://t.me/${TELEGRAM_BOT_USERNAME}`;
-        const hasUid = hasMob && uidEl.value.trim().length >= 2;
-        const tgBox = document.getElementById("regTgBox");
-        if(tgBox) tgBox.classList.toggle("step-hidden", !hasUid);
-        s4El.classList.toggle("step-hidden", !hasUid);
-        s5El.classList.toggle("step-hidden", !hasUid);
+        const hasUid = hasMob && curUidVal.length >= 2;
+        tgBox.classList.toggle("step-hidden", !hasUid);
+
+        btnOpenBot.textContent = botLinked ? "✓ 1. Bot Linked" : `1. Link @${TELEGRAM_BOT_USERNAME}`;
+        btnOpenBot.style.background = botLinked ? "var(--ok)" : "#0088cc";
+        btnJoinGrp.textContent = grpJoined ? "✓ 2. Group Joined" : "2. Join Plant Telegram Group";
+        btnJoinGrp.className = grpJoined ? "ok btn-block" : "btn-block";
+
+        const tgReady = hasUid && botLinked && grpJoined;
+        tgStatus.textContent = tgReady ? "✓ Verified" : (botLinked ? "Join Group" : "Link Bot");
+        tgStatus.className = "pill " + (tgReady ? "ok" : "warn");
+
+        s4El.classList.toggle("step-hidden", !tgReady);
+        s5El.classList.toggle("step-hidden", !tgReady);
 
         const p1 = pinEl.value.trim();
         const p2 = pin2El.value.trim();
-        const hasPin = hasUid && p1.length >= 4 && p1 === p2;
+        const hasPin = tgReady && p1.length >= 4 && p1 === p2;
         btnEl.classList.toggle("step-hidden", !hasPin);
+      };
+
+      const checkBotLink = (silent=false) => {
+        const lid = uidEl.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+        if(lid.length < 2) return;
+        if(location.protocol === "file:"){
+          botLinked = true;
+          syncRegSteps();
+          return;
+        }
+        if(!silent){ btnCheckBot.disabled = true; btnCheckBot.textContent = "..."; }
+        fetch("/api/telegram/check-link?loginId=" + encodeURIComponent(lid), {cache:"no-store"})
+          .then(r => r.ok ? r.json() : null)
+          .then(j => {
+            btnCheckBot.disabled = false; btnCheckBot.textContent = "Verify";
+            if(j && j.linked){
+              botLinked = true;
+              errEl.textContent = "";
+              syncRegSteps();
+            }else if(!silent){
+              errEl.textContent = "Open @TriveniUnit5Bot and tap Start, then tap Verify.";
+            }
+          })
+          .catch(() => { btnCheckBot.disabled = false; btnCheckBot.textContent = "Verify"; });
+      };
+
+      btnCheckBot.onclick = () => checkBotLink(false);
+      document.getElementById("regBotLink").onclick = () => {
+        errEl.textContent = "";
+        const onReturn = () => {
+          if(!document.hidden && state.authMode === "register"){
+            setTimeout(() => checkBotLink(true), 600);
+          }
+        };
+        document.addEventListener("visibilitychange", onReturn, {once: true});
+      };
+      document.getElementById("regGrpLink").onclick = () => {
+        grpJoined = true;
+        errEl.textContent = "";
+        syncRegSteps();
       };
 
       nmEl.oninput = () => {
@@ -2581,10 +2652,13 @@ function render(){
         const role = document.getElementById("regRole").value;
         const pin = pinEl.value.trim();
         const pin2 = pin2El.value.trim();
-        const errEl = document.getElementById("regErr");
 
         if(!name || mobile.length < 10 || !loginId){
           errEl.textContent = "Enter Full Name, 10-digit Mobile No., and User ID.";
+          return;
+        }
+        if(!botLinked || !grpJoined){
+          errEl.textContent = "Link @TriveniUnit5Bot and join the Plant Telegram Group first.";
           return;
         }
         if(pin.length < 4){
@@ -2595,13 +2669,12 @@ function render(){
           errEl.textContent = "Passwords do not match.";
           return;
         }
-        const telegramChatId = (document.getElementById("regTgId") ? document.getElementById("regTgId").value.trim() : "");
         if(location.protocol !== "file:"){
           btnEl.disabled = true; btnEl.textContent = "Submitting...";
           fetch("/api/auth/register", {
             method: "POST",
             headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({name, mobile, loginId, pin, role, shop, telegramChatId})
+            body: JSON.stringify({name, mobile, loginId, pin, role, shop, joinedGroup: grpJoined})
           })
             .then(r => r.json().then(j => ({ok: r.ok, j})))
             .then(({ok, j}) => {
@@ -2625,7 +2698,7 @@ function render(){
           return;
         }
         state.users.push({
-          id: uid(), loginId, name, mobile, telegramChatId, pin, role, shop, shift: "AB",
+          id: uid(), loginId, name, mobile, telegramChatId: "", pin, role, shop, shift: "AB",
           responsibility: "Self-Registered (" + role + ")",
           blocked: false, pending: true
         });
