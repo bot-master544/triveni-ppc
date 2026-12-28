@@ -57,12 +57,15 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-s4"
-APP_UPDATE_TITLE = "Geolocation Staff Attendance Tracker"
+APP_VERSION = "2026.12.29-s5"
+APP_UPDATE_TITLE = "Staff Leave Application & Approval"
 APP_UPDATE_NOTES = (
-    "• Added Geolocation Staff Attendance (Plant Staff only) with Haversine GPS geofencing and auto-absent cutoff.\n"
-    "• Added Admin Attendance Settings, Exception Override with audit trail, Staff On-Duty directory, and Monthly CSV export."
+    "• Added Staff Leave Application & Approval (Plant Staff only) with mobile apply form and Manager/Admin approval queue.\n"
+    "• Auto-syncs approved leave dates to Staff Attendance as 'On Leave' (when enabled) and sends in-app + Telegram alerts."
 )
+
+LEAVE_TYPES = ("Casual", "Sick", "Emergency", "Half-Day")
+LEAVE_STATUSES = ("Pending", "Approved", "Rejected")
 
 ATTENDANCE_STATUSES = ("Present", "Absent", "Late", "Half-Day", "On Leave")
 SHOP_DEPT_LABELS = {
@@ -349,6 +352,24 @@ def init_db():
                     "UPDATE module_settings SET config_json = ? WHERE module_key = 'staff_attendance'",
                     (json.dumps(sa_cfg, separators=(",", ":")),),
                 )
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS staff_leaves (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                staff_id TEXT NOT NULL,
+                staff_name TEXT NOT NULL,
+                department TEXT NOT NULL DEFAULT 'Plant Management',
+                leave_type TEXT NOT NULL,
+                from_date TEXT NOT NULL,
+                to_date TEXT NOT NULL,
+                total_days REAL NOT NULL DEFAULT 1,
+                reason TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'Pending',
+                reviewed_by TEXT NOT NULL DEFAULT '',
+                review_remarks TEXT NOT NULL DEFAULT '',
+                created_at_ist TEXT NOT NULL,
+                reviewed_at_ist TEXT NOT NULL DEFAULT ''
+            )
+        """)
         conn.commit()
 
 
@@ -2720,10 +2741,14 @@ def api_active_modules():
     att_on_duty, att_total = (0, 0)
     if flags.get("staff_attendance"):
         att_on_duty, att_total = _get_attendance_quick_counts(data)
+    pending_leaves = 0
+    if flags.get("staff_leave") and _can_review_leaves(data, actor):
+        pending_leaves = _get_pending_leaves_count()
     counts = {
         "activeComplaints": _get_active_complaints_count() if flags.get("plant_complaints") else 0,
         "onDutyToday": att_on_duty,
         "totalStaff": att_total,
+        "pendingLeaves": pending_leaves,
     }
     return jsonify({"ok": True, "modules": flags, "configs": configs, "counts": counts})
 
@@ -3989,6 +4014,441 @@ def api_attendance_export_csv():
         mimetype="text/csv; charset=utf-8",
         headers={"Content-Disposition": f"attachment; filename=triveni-staff-attendance-{month_str}.csv"},
     )
+
+
+# ---------------- STAFF LEAVE APPLICATION & APPROVAL (PLANT STAFF ONLY) ----------------
+
+def _can_review_leaves(data, actor):
+    if not actor:
+        return False
+    return actor.get("role") in ("admin", "manager") or _user_has_perm(data, actor, "approveMembers")
+
+
+def _get_pending_leaves_count():
+    with get_conn() as conn:
+        row = conn.execute("SELECT COUNT(*) FROM staff_leaves WHERE status = 'Pending'").fetchone()
+    return int(row[0]) if row else 0
+
+
+def _leave_require_reason():
+    cfg = get_module_config("staff_leave")
+    return bool(cfg.get("requireReason", True))
+
+
+def _row_to_leave(r):
+    td = float(r[7] or 0)
+    td_fmt = int(td) if abs(td - int(td)) < 1e-6 else round(td, 1)
+    return {
+        "id": r[0],
+        "staff_id": r[1],
+        "staff_name": r[2],
+        "department": r[3] or "Plant Management",
+        "leave_type": r[4],
+        "from_date": r[5],
+        "to_date": r[6],
+        "total_days": td_fmt,
+        "reason": r[8] or "",
+        "status": r[9],
+        "reviewed_by": r[10] or "",
+        "review_remarks": r[11] or "",
+        "created_at_ist": r[12] or "",
+        "reviewed_at_ist": r[13] or "",
+    }
+
+
+def _send_applicant_telegram_leave_alert(data, staff_id, title, detail, actor_name=""):
+    """Send Telegram alert to applicant's private chat (if linked) when telegram_module_alerts is ON."""
+    if not is_module_enabled("telegram_module_alerts"):
+        return False
+    cfg = get_module_config("telegram_module_alerts")
+    if cfg.get("notifyLeave", True) is False:
+        return False
+    token, _ = _get_telegram_config()
+    if not token:
+        return False
+    applicant = next(
+        (u for u in (data.get("users") or []) if isinstance(u, dict) and str(u.get("id", "")) == str(staff_id)),
+        None,
+    )
+    if not applicant:
+        return False
+    chat_id = str(applicant.get("telegramChatId", "")).strip()
+    lid = str(applicant.get("loginId", "")).strip().lower()
+    if not _is_private_chat_id(chat_id) and lid:
+        chat_id = get_tg_link(lid)
+    if not _is_private_chat_id(chat_id):
+        return False
+    msg = _format_group_msg(title, detail, actor_name, "update")
+    _send_telegram_async(token, chat_id, msg)
+    return True
+
+
+def _sync_approved_leave_to_attendance(data, leave_rec, reviewer_name):
+    """Safely mark approved leave dates as 'On Leave' in staff_attendance ONLY if staff_attendance is enabled."""
+    if not is_module_enabled("staff_attendance"):
+        return False, []
+
+    try:
+        d_from = datetime.strptime(leave_rec["from_date"], "%Y-%m-%d").date()
+        d_to = datetime.strptime(leave_rec["to_date"], "%Y-%m-%d").date()
+    except Exception:
+        return False, []
+
+    if d_to < d_from:
+        return False, []
+
+    staff_list = _get_plant_staff_list(data)
+    st_u = next((s for s in staff_list if s["user_id"] == leave_rec["staff_id"]), None)
+    login_id = st_u["login_id"] if st_u else ""
+    role_val = st_u["role"] if st_u else ""
+    dept_val = st_u["department"] if st_u else (leave_rec.get("department") or "Plant Management")
+    staff_name = st_u["staff_name"] if st_u else leave_rec["staff_name"]
+
+    ts_ist = now_ist().strftime("%d/%m/%Y, %I:%M:%S %p IST")
+    remark = f"Approved {leave_rec['leave_type']} Leave (#{leave_rec['id']})"
+    if leave_rec.get("review_remarks"):
+        remark = f"{remark} — {leave_rec['review_remarks']}"[:280]
+
+    synced_dates = []
+    cur_d = d_from
+    try:
+        with get_conn() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            while cur_d <= d_to and len(synced_dates) < 90:
+                iso = cur_d.strftime("%Y-%m-%d")
+                existing = conn.execute(
+                    "SELECT id FROM staff_attendance WHERE user_id = ? AND work_date = ?",
+                    (leave_rec["staff_id"], iso),
+                ).fetchone()
+                if existing:
+                    conn.execute(
+                        """
+                        UPDATE staff_attendance
+                        SET staff_name = ?, role = ?, department = ?, status = 'On Leave',
+                            override_remark = ?, override_by = ?, override_at_ist = ?, updated_at_ist = ?
+                        WHERE id = ?
+                        """,
+                        (staff_name, role_val, dept_val, remark, reviewer_name, ts_ist, ts_ist, existing[0]),
+                    )
+                else:
+                    conn.execute(
+                        """
+                        INSERT INTO staff_attendance (
+                            user_id, login_id, staff_name, role, department, work_date, status,
+                            is_override, override_remark, override_by, override_at_ist, updated_at_ist
+                        ) VALUES (?, ?, ?, ?, ?, ?, 'On Leave', 0, ?, ?, ?, ?)
+                        """,
+                        (leave_rec["staff_id"], login_id, staff_name, role_val, dept_val, iso,
+                         remark, reviewer_name, ts_ist, ts_ist),
+                    )
+                synced_dates.append(iso)
+                cur_d += timedelta(days=1)
+            conn.commit()
+    except Exception:
+        return False, []
+    return True, synced_dates
+
+
+@app.route("/api/leaves", methods=["GET"])
+@require_module("staff_leave")
+def api_list_leaves():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    my_uid = str(actor.get("id", "")).strip()
+    can_review = _can_review_leaves(data, actor)
+
+    with get_conn() as conn:
+        my_rows = conn.execute(
+            """
+            SELECT id, staff_id, staff_name, department, leave_type, from_date, to_date,
+                   total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist
+            FROM staff_leaves
+            WHERE staff_id = ?
+            ORDER BY id DESC LIMIT 120
+            """,
+            (my_uid,),
+        ).fetchall()
+        all_rows = []
+        if can_review:
+            all_rows = conn.execute(
+                """
+                SELECT id, staff_id, staff_name, department, leave_type, from_date, to_date,
+                       total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist
+                FROM staff_leaves
+                ORDER BY CASE status WHEN 'Pending' THEN 0 ELSE 1 END, id DESC LIMIT 250
+                """
+            ).fetchall()
+
+    my_leaves = [_row_to_leave(r) for r in my_rows]
+    all_leaves = [_row_to_leave(r) for r in all_rows] if can_review else []
+    pending_leaves = [lv for lv in all_leaves if lv["status"] == "Pending"]
+
+    return jsonify({
+        "ok": True,
+        "canApprove": can_review,
+        "requireReason": _leave_require_reason(),
+        "attendanceEnabled": is_module_enabled("staff_attendance"),
+        "pendingCount": len(pending_leaves),
+        "myLeaves": my_leaves,
+        "pendingLeaves": pending_leaves,
+        "allLeaves": all_leaves,
+    })
+
+
+@app.route("/api/leaves", methods=["POST"])
+@require_module("staff_leave")
+def api_apply_leave():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    body = request.get_json(silent=True) or {}
+    leave_type = str(body.get("leave_type", "Casual")).strip()
+    from_date = str(body.get("from_date", "")).strip()
+    to_date = str(body.get("to_date", "")).strip()
+    reason = str(body.get("reason", "")).strip()[:500]
+
+    if leave_type not in LEAVE_TYPES:
+        return jsonify({"error": f"Leave type must be one of: {', '.join(LEAVE_TYPES)}."}), 400
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", from_date):
+        return jsonify({"error": "Select a valid From Date (YYYY-MM-DD)."}), 400
+
+    if leave_type == "Half-Day":
+        to_date = from_date
+        total_days = 0.5
+    else:
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", to_date):
+            return jsonify({"error": "Select a valid To Date (YYYY-MM-DD)."}), 400
+        try:
+            d1 = datetime.strptime(from_date, "%Y-%m-%d").date()
+            d2 = datetime.strptime(to_date, "%Y-%m-%d").date()
+        except Exception:
+            return jsonify({"error": "Invalid calendar date selected."}), 400
+        if d2 < d1:
+            return jsonify({"error": "To Date cannot be earlier than From Date."}), 400
+        span = (d2 - d1).days + 1
+        if span > 60:
+            return jsonify({"error": "Single leave application cannot exceed 60 days."}), 400
+        total_days = float(span)
+
+    if _leave_require_reason() and len(reason) < 3:
+        return jsonify({"error": "Please enter a brief reason for your leave (min 3 characters)."}), 400
+
+    staff_id = str(actor.get("id", "")).strip()
+    staff_name = str(actor.get("name") or actor.get("loginId") or "Staff").strip()
+    department = _staff_department_label(actor)
+    now_dt = now_ist()
+    created_at_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+
+    with get_conn() as conn:
+        overlap = conn.execute(
+            """
+            SELECT id, status, from_date, to_date
+            FROM staff_leaves
+            WHERE staff_id = ? AND status IN ('Pending', 'Approved')
+              AND NOT (to_date < ? OR from_date > ?)
+            LIMIT 1
+            """,
+            (staff_id, from_date, to_date),
+        ).fetchone()
+        if overlap:
+            return jsonify({
+                "error": f"You already have a {overlap[1]} leave (#{overlap[0]}: {overlap[2]} to {overlap[3]}) overlapping these dates."
+            }), 400
+
+        cur = conn.execute(
+            """
+            INSERT INTO staff_leaves (
+                staff_id, staff_name, department, leave_type, from_date, to_date,
+                total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending', '', '', ?, '')
+            """,
+            (staff_id, staff_name, department, leave_type, from_date, to_date, total_days, reason, created_at_ist),
+        )
+        new_id = cur.lastrowid
+        row = conn.execute(
+            """
+            SELECT id, staff_id, staff_name, department, leave_type, from_date, to_date,
+                   total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist
+            FROM staff_leaves WHERE id = ?
+            """,
+            (new_id,),
+        ).fetchone()
+        conn.commit()
+
+    leave_rec = _row_to_leave(row)
+    date_lbl = from_date if from_date == to_date else f"{from_date} to {to_date}"
+    days_lbl = "0.5 day" if leave_rec["total_days"] == 0.5 else f"{leave_rec['total_days']} day{'s' if leave_rec['total_days'] != 1 else ''}"
+
+    data.setdefault("audit", []).insert(0, {
+        "id": f"lv_{int(time.time()*1000)}",
+        "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+        "by": f"{staff_name} ({actor.get('role', '')})",
+        "action": "Leave Applied",
+        "shop": department,
+        "ref": f"#{new_id} · {leave_type}",
+        "detail": f"{date_lbl} ({days_lbl})",
+    })
+    data["audit"] = data["audit"][:350]
+    data.setdefault("notifications", []).insert(0, {
+        "id": f"nf_lv_{int(time.time()*1000)}",
+        "type": "leave_req",
+        "title": f"Leave Request #{new_id} ({leave_type})",
+        "detail": f"{staff_name} ({department}) · {date_lbl} ({days_lbl})\nReason: {reason or '—'}",
+        "roles": ["admin", "manager"],
+        "by": staff_name,
+        "byId": staff_id,
+        "at": now_dt.strftime("%I:%M %p"),
+        "date": now_dt.strftime("%Y-%m-%d"),
+        "readBy": [staff_id],
+    })
+    data["notifications"] = data["notifications"][:80]
+    save_doc("ppc/state", data)
+
+    tg_detail = (
+        f"Leave #{new_id} | {leave_type} ({days_lbl})\n"
+        f"Staff: {staff_name} ({department})\n"
+        f"Dates: {date_lbl}\n"
+        f"Reason: {reason or '—'}"
+    )
+    tg_sent = _send_module_telegram_alert(
+        "New Staff Leave Request",
+        tg_detail,
+        actor_name=staff_name,
+        category="update",
+        alert_flag_key="notifyLeave",
+    )
+
+    return jsonify({
+        "ok": True,
+        "leave": leave_rec,
+        "pendingCount": _get_pending_leaves_count(),
+        "telegramSent": tg_sent,
+    }), 201
+
+
+@app.route("/api/leaves/<int:leave_id>/review", methods=["POST"])
+@require_module("staff_leave")
+def api_review_leave(leave_id):
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or not _can_review_leaves(data, actor):
+        return jsonify({"error": "Only Manager or Admin can approve or reject staff leaves."}), 403
+
+    body = request.get_json(silent=True) or {}
+    raw_dec = str(body.get("status") or body.get("decision") or "").strip().lower()
+    if raw_dec in ("approve", "approved"):
+        new_status = "Approved"
+    elif raw_dec in ("reject", "rejected"):
+        new_status = "Rejected"
+    else:
+        return jsonify({"error": "Decision must be Approved or Rejected."}), 400
+
+    remarks = str(body.get("review_remarks", "")).strip()[:400]
+    if new_status == "Rejected" and len(remarks) < 3:
+        return jsonify({"error": "Remarks (at least 3 characters) are required when rejecting a leave."}), 400
+
+    now_dt = now_ist()
+    reviewed_at_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+    reviewer_name = str(actor.get("name") or actor.get("loginId") or "Manager").strip()
+
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            """
+            SELECT id, staff_id, staff_name, department, leave_type, from_date, to_date,
+                   total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist
+            FROM staff_leaves WHERE id = ?
+            """,
+            (leave_id,),
+        ).fetchone()
+        if not row:
+            conn.rollback()
+            return jsonify({"error": "Leave application not found."}), 404
+        if row[9] != "Pending":
+            conn.rollback()
+            return jsonify({"error": f"Leave #{leave_id} is already {row[9]}."}), 400
+
+        conn.execute(
+            """
+            UPDATE staff_leaves
+            SET status = ?, reviewed_by = ?, review_remarks = ?, reviewed_at_ist = ?
+            WHERE id = ?
+            """,
+            (new_status, reviewer_name, remarks, reviewed_at_ist, leave_id),
+        )
+        updated_row = conn.execute(
+            """
+            SELECT id, staff_id, staff_name, department, leave_type, from_date, to_date,
+                   total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist
+            FROM staff_leaves WHERE id = ?
+            """,
+            (leave_id,),
+        ).fetchone()
+        conn.commit()
+
+    leave_rec = _row_to_leave(updated_row)
+
+    att_synced = False
+    synced_dates = []
+    if new_status == "Approved":
+        att_synced, synced_dates = _sync_approved_leave_to_attendance(data, leave_rec, reviewer_name)
+
+    date_lbl = leave_rec["from_date"] if leave_rec["from_date"] == leave_rec["to_date"] else f"{leave_rec['from_date']} to {leave_rec['to_date']}"
+    days_lbl = "0.5 day" if leave_rec["total_days"] == 0.5 else f"{leave_rec['total_days']} day{'s' if leave_rec['total_days'] != 1 else ''}"
+
+    data.setdefault("audit", []).insert(0, {
+        "id": f"lvr_{int(time.time()*1000)}",
+        "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+        "by": f"{reviewer_name} ({actor.get('role', '')})",
+        "action": f"Leave {new_status}",
+        "shop": leave_rec["department"],
+        "ref": f"#{leave_id} · {leave_rec['staff_name']}",
+        "detail": f"{leave_rec['leave_type']} ({date_lbl}){' · Attendance synced' if att_synced else ''}",
+    })
+    data["audit"] = data["audit"][:350]
+
+    notif_detail = f"Your {leave_rec['leave_type']} leave ({date_lbl} · {days_lbl}) was {new_status} by {reviewer_name}."
+    if remarks:
+        notif_detail += f"\nRemarks: {remarks}"
+    if att_synced:
+        notif_detail += "\nAttendance automatically marked as On Leave."
+    data.setdefault("notifications", []).insert(0, {
+        "id": f"nf_lvr_{int(time.time()*1000)}",
+        "type": "verify" if new_status == "Approved" else "update",
+        "title": f"Leave #{leave_id} {new_status}",
+        "detail": notif_detail,
+        "roles": None,
+        "targetUserId": leave_rec["staff_id"],
+        "by": reviewer_name,
+        "byId": actor.get("id", ""),
+        "at": now_dt.strftime("%I:%M %p"),
+        "date": now_dt.strftime("%Y-%m-%d"),
+        "readBy": [] if leave_rec["staff_id"] != actor.get("id", "") else [actor.get("id", "")],
+    })
+    data["notifications"] = data["notifications"][:80]
+    save_doc("ppc/state", data)
+
+    tg_applicant_sent = _send_applicant_telegram_leave_alert(
+        data,
+        leave_rec["staff_id"],
+        f"Leave #{leave_id} {new_status}",
+        notif_detail,
+        actor_name=reviewer_name,
+    )
+
+    return jsonify({
+        "ok": True,
+        "leave": leave_rec,
+        "attendanceSynced": att_synced,
+        "syncedDates": synced_dates,
+        "telegramSent": tg_applicant_sent,
+        "pendingCount": _get_pending_leaves_count(),
+    })
 
 
 @app.route("/api/backup", methods=["GET"])
