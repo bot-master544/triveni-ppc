@@ -84,7 +84,7 @@ DEFAULT_ROLES = [
     {"key": "admin",      "name": "Admin",          "level": 1, "system": True, "perms": {"submitReports": True,  "registerLots": True,  "verifyReports": True,  "assignTargets": True,  "manageMembers": True,  "modifyDelete": True,  "viewReports": True}},
     {"key": "manager",    "name": "Manager",        "level": 2, "system": True, "perms": {"submitReports": False, "registerLots": True,  "verifyReports": True,  "assignTargets": True,  "manageMembers": True,  "modifyDelete": False, "viewReports": True}},
     {"key": "incharge",   "name": "Plant Incharge", "level": 3, "system": True, "perms": {"submitReports": True,  "registerLots": True,  "verifyReports": False, "assignTargets": False, "manageMembers": False, "modifyDelete": False, "viewReports": True}},
-    {"key": "supervisor", "name": "Supervisor",     "level": 4, "system": True, "perms": {"submitReports": False, "registerLots": False, "verifyReports": False, "assignTargets": False, "manageMembers": False, "modifyDelete": False, "viewReports": True}},
+    {"key": "supervisor", "name": "Supervisor",     "level": 4, "system": True, "perms": {"submitReports": True,  "registerLots": False, "verifyReports": False, "assignTargets": False, "manageMembers": False, "modifyDelete": False, "viewReports": True}},
 ]
 
 
@@ -622,6 +622,9 @@ def api_auth_register():
     pin = str(body.get("pin", "")).strip()
     shop = str(body.get("shop", "all")).strip() or "all"
     role = str(body.get("role", "supervisor")).strip().lower() or "supervisor"
+    line = str(body.get("line", "both")).strip().lower()
+    if line not in ("body", "door", "both"):
+        line = "both"
     tg_id = str(body.get("telegramChatId", "")).strip()
     if not _is_private_chat_id(tg_id):
         tg_id = get_tg_link(login_id)
@@ -664,6 +667,7 @@ def api_auth_register():
         "telegramChatId": tg_id,
         "role": role,
         "shop": shop,
+        "line": line,
         "shift": "AB",
         "responsibility": f"Self-Registered ({role})",
         "blocked": False,
@@ -815,6 +819,10 @@ def api_create_submission():
     sub = body.get("submission")
     if not isinstance(sub, dict) or not sub.get("id") or not sub.get("shop") or not sub.get("model"):
         return jsonify({"error": "Invalid submission payload."}), 400
+    actor_role = str(actor.get("role", "")).lower()
+    actor_shop = str(actor.get("shop", "all") or "all").lower()
+    if actor_role not in ("admin", "incharge") and actor_shop != "all" and actor_shop != str(sub.get("shop", "")).lower():
+        return jsonify({"error": "You can only submit reports for your assigned shop."}), 403
 
     subs = data.setdefault("submissions", [])
     # Deduplicate by id (safe for offline queue retries!)
