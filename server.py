@@ -2395,4 +2395,31 @@ def api_ai_feedback():
                     (query, source, rating, lang, role, now_str),
                 )
                 conn.execute(
-                    "DELETE FROM ai_feedback WHERE id NOT IN (SELECT id FROM ai_feedback ORDER BY id DESC LIM
+                    "DELETE FROM ai_feedback WHERE id NOT IN (SELECT id FROM ai_feedback ORDER BY id DESC LIMIT 200)"
+                )
+                conn.commit()
+    except Exception:
+        return jsonify({"error": "Could not save feedback."}), 500
+    return jsonify({"ok": True})
+
+
+@app.route("/api/backup", methods=["GET"])
+def api_backup():
+    data, current_v, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or actor.get("role") != "admin":
+        return jsonify({"error": "Only Admin can download full database backup."}), 403
+    today = now_ist().strftime("%Y-%m-%d")
+    return Response(
+        json.dumps(_sanitize_state(data), indent=2),
+        mimetype="application/json",
+        headers={"Content-Disposition": f"attachment; filename=triveni-ppc-backup-{today}-v{current_v}.json"},
+    )
+
+
+init_db()
+_maybe_auto_announce_update(on_startup=True)
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
