@@ -1145,6 +1145,45 @@ body.dark .flow-ic-num{background:#0b1220;color:#f8fafc;border-color:#334155}
 .kpi:hover .kpi-ic{transform:scale(1.12)}
 body.dark .kpi-ic{background:rgba(20,184,166,.2);color:#5eead4}
 
+/* === MODULE & FEATURE CONTROL TOGGLE SWITCHBOARD === */
+.mod-row{
+  border:1px solid var(--line);border-radius:13px;padding:11px 12px;
+  background:var(--card);margin-bottom:8px;
+  transition:border-color .16s ease,box-shadow .16s ease;
+}
+.mod-row:hover{border-color:var(--teal)}
+.mod-row-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mod-info{min-width:0;flex:1}
+.mod-title{font-weight:700;font-size:13.8px;color:var(--brand);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mod-key{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;font-weight:700;padding:2px 6px;border-radius:6px;background:var(--input);border:1px solid var(--line);color:var(--muted)}
+.mod-desc{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.35}
+.mod-meta{font-size:11px;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mod-ctrl{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.tgl-sw{position:relative;display:inline-block;width:48px;height:26px;flex:0 0 auto;cursor:pointer;margin:0}
+.tgl-sw input{opacity:0;width:0;height:0;margin:0;position:absolute}
+.tgl-track{
+  position:absolute;inset:0;border-radius:999px;
+  background:#cbd5e1;transition:background .2s ease;
+}
+.tgl-track::before{
+  content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;
+  border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);
+  transition:transform .22s cubic-bezier(.34,1.56,.64,1);
+}
+.tgl-sw input:checked + .tgl-track{background:var(--teal)}
+.tgl-sw input:checked + .tgl-track::before{transform:translateX(22px)}
+body.dark .tgl-track{background:#334155}
+body.dark .mod-row{background:#0f1a2c;border-color:#23324a}
+body.dark .mod-title{color:#f8fafc!important}
+body.dark .mod-key{background:#0c1524;border-color:#2c3e5a;color:#94a3b8}
+.mod-cfg-box{
+  margin-top:9px;padding-top:9px;border-top:1px dashed var(--line);
+}
+.mod-cfg-ta{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:12px;min-height:66px;margin-top:4px;
+}
+
 </style>
 </head>
 <body>
@@ -1397,6 +1436,7 @@ const APP_ICONS = {
   members: `<circle class="ic-fill" cx="9" cy="8" r="3.5"/><circle cx="9" cy="8" r="3.5"/><path d="M3 19.5c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="16.8" cy="9.2" r="2.5"/><path d="M16.8 14.5c2.2.2 4.2 1.6 4.2 4.5"/>`,
   reports: `<rect class="ic-fill" x="4" y="13" width="3.5" height="7" rx="1"/><rect class="ic-fill" x="10.2" y="9" width="3.5" height="11" rx="1"/><rect class="ic-fill" x="16.5" y="5" width="3.5" height="15" rx="1"/><path d="M4 20h16"/><rect x="4" y="13" width="3.5" height="7" rx="1"/><rect x="10.2" y="9" width="3.5" height="11" rx="1"/><rect x="16.5" y="5" width="3.5" height="15" rx="1"/>`,
   admin: `<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle class="ic-fill" cx="9" cy="6" r="2.2"/><circle cx="9" cy="6" r="2.2"/><circle class="ic-fill" cx="15" cy="12" r="2.2"/><circle cx="15" cy="12" r="2.2"/><circle class="ic-fill" cx="10" cy="18" r="2.2"/><circle cx="10" cy="18" r="2.2"/>`,
+  modules: `<rect class="ic-fill" x="3" y="4" width="18" height="6.5" rx="3.25"/><rect x="3" y="4" width="18" height="6.5" rx="3.25"/><circle cx="15.5" cy="7.25" r="2" fill="currentColor"/><rect x="3" y="13.5" width="18" height="6.5" rx="3.25"/><circle cx="8.5" cy="16.75" r="2" fill="currentColor"/>`,
   features: `<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle class="ic-fill" cx="15" cy="7" r="2.6"/><circle cx="15" cy="7" r="2.6"/><circle class="ic-fill" cx="9" cy="17" r="2.6"/><circle cx="9" cy="17" r="2.6"/>`,
   roles: `<path class="ic-fill" d="M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6z"/><path d="M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6l7-3z"/><path d="M9 12l2 2 4-4"/>`,
   fields: `<rect class="ic-fill" x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect class="ic-fill" x="13.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>`,
@@ -1530,7 +1570,26 @@ let state = {
   showLotsList: false,
   lotListTab: "active",
   selectedLotTargetId: "",
-  adminSubTab: "features",
+  adminSubTab: "modules",
+  activeModules: {
+    wip_stage_handover: true,
+    plant_complaints: true,
+    staff_attendance: true,
+    staff_leave: true,
+    staff_backup_coverage: true,
+    qc_rework: true,
+    machine_downtime: true,
+    shift_handover: true,
+    plant_notice_board: true,
+    telegram_module_alerts: true
+  },
+  moduleConfigs: {},
+  adminModules: [],
+  adminModuleAudit: [],
+  adminModulesLoaded: false,
+  adminModulesLoading: false,
+  adminModulesErr: "",
+  openModConfigKeys: {},
   showCreateRole: false,
   aiVoice: true,
   aiLang: "both",
@@ -2532,10 +2591,125 @@ function syncFromServer(forceFull){
     });
 }
 
+const DEFAULT_MODULE_CATALOG = [
+  {module_key:"wip_stage_handover",     label:"WIP Stage Handover",           description:"Track in-plant WIP handovers between production stages",          defaultConfig:{}},
+  {module_key:"plant_complaints",       label:"Plant Complaints & Photo Log", description:"Log inside-plant complaints with photos and resolution tracking", defaultConfig:{maxPhotos:3,maxSizeKb:500}},
+  {module_key:"staff_attendance",       label:"Staff GPS Attendance",         description:"GPS check-in/out attendance for plant staff with admin overrides",defaultConfig:{geofenceMeters:250,plantLat:0,plantLng:0}},
+  {module_key:"staff_leave",            label:"Staff Leave Approval",         description:"Staff leave requests and Manager/Admin approval workflow",        defaultConfig:{requireReason:true}},
+  {module_key:"staff_backup_coverage",  label:"Staff Backup Coverage",        description:"Assign backup staff coverage when a team member is on leave",     defaultConfig:{}},
+  {module_key:"qc_rework",              label:"QC Inspection & Rework",       description:"In-process quality inspection logs and rework tracking",          defaultConfig:{}},
+  {module_key:"machine_downtime",       label:"Machine Downtime Log",         description:"Log power press, welding, and booth breakdowns and repair times", defaultConfig:{}},
+  {module_key:"shift_handover",         label:"Shift Handover Notes",         description:"Shift A to Shift B supervisor handover logs and pending items",   defaultConfig:{}},
+  {module_key:"plant_notice_board",     label:"Plant Notice Board",           description:"Pinned inside-plant circulars and operational notices for staff", defaultConfig:{}},
+  {module_key:"telegram_module_alerts", label:"Telegram Module Alerts",       description:"Send automated Telegram alerts for enabled plant modules",        defaultConfig:{notifyComplaints:true,notifyLeave:true,notifyDowntime:true}}
+];
+
+const ACTIVE_MOD_LS_KEY = "triveni.plant.activeModules";
+
+function isModuleEnabled(moduleKey){
+  if(!moduleKey) return false;
+  if(state.activeModules && Object.prototype.hasOwnProperty.call(state.activeModules, moduleKey)){
+    return !!state.activeModules[moduleKey];
+  }
+  return true;
+}
+
+function loadCachedActiveModules(){
+  try{
+    const raw = localStorage.getItem(ACTIVE_MOD_LS_KEY);
+    if(!raw) return;
+    const j = JSON.parse(raw);
+    if(j && j.modules && typeof j.modules === "object"){
+      state.activeModules = Object.assign({}, state.activeModules, j.modules);
+    }
+    if(j && j.configs && typeof j.configs === "object"){
+      state.moduleConfigs = Object.assign({}, state.moduleConfigs, j.configs);
+    }
+  }catch(e){}
+}
+
+function saveCachedActiveModules(){
+  try{
+    localStorage.setItem(ACTIVE_MOD_LS_KEY, JSON.stringify({
+      modules: state.activeModules || {},
+      configs: state.moduleConfigs || {}
+    }));
+  }catch(e){}
+}
+
+function fetchActiveModules(){
+  if(!state.user || !window.fetch || location.protocol === "file:") return;
+  fetch("/api/active-modules", {cache:"no-store"})
+    .then(r => r.ok ? r.json() : null)
+    .then(j => {
+      if(j && j.ok && j.modules && typeof j.modules === "object"){
+        state.activeModules = Object.assign({}, state.activeModules, j.modules);
+        if(j.configs && typeof j.configs === "object") state.moduleConfigs = j.configs;
+        saveCachedActiveModules();
+        if(!isUserTyping()) render();
+      }
+    })
+    .catch(() => {});
+}
+
+function fetchAdminModules(silent=false){
+  if(!isAdmin()) return;
+  if(location.protocol === "file:"){
+    if(!state.adminModules.length){
+      state.adminModules = DEFAULT_MODULE_CATALOG.map(m => ({
+        module_key: m.module_key,
+        label: m.label,
+        description: m.description,
+        is_enabled: isModuleEnabled(m.module_key),
+        config_json: JSON.stringify(state.moduleConfigs[m.module_key] || m.defaultConfig),
+        updated_by: "Local",
+        updated_at_ist: ""
+      }));
+    }
+    state.adminModulesLoaded = true;
+    state.adminModulesLoading = false;
+    return;
+  }
+  if(state.adminModulesLoading) return;
+  state.adminModulesLoading = true;
+  state.adminModulesErr = "";
+  if(!silent && state.tab === "admin" && state.adminSubTab === "modules") render();
+  fetch("/api/admin/modules", {cache:"no-store"})
+    .then(r => r.json().then(j => ({ok: r.ok, j})))
+    .then(({ok, j}) => {
+      state.adminModulesLoading = false;
+      if(!ok){
+        state.adminModulesErr = (j && j.error) || "Could not load module controls.";
+      }else{
+        state.adminModules = Array.isArray(j.modules) ? j.modules : [];
+        state.adminModuleAudit = Array.isArray(j.audit) ? j.audit : [];
+        state.adminModulesLoaded = true;
+        const map = {};
+        const cfgs = {};
+        state.adminModules.forEach(m => {
+          map[m.module_key] = !!m.is_enabled;
+          cfgs[m.module_key] = m.config || {};
+        });
+        if(Object.keys(map).length){
+          state.activeModules = Object.assign({}, state.activeModules, map);
+          state.moduleConfigs = Object.assign({}, state.moduleConfigs, cfgs);
+          saveCachedActiveModules();
+        }
+      }
+      if(state.tab === "admin" && state.adminSubTab === "modules" && !isUserTyping()) render();
+    })
+    .catch(() => {
+      state.adminModulesLoading = false;
+      state.adminModulesErr = "Server unreachable. Check internet connection.";
+      if(state.tab === "admin" && state.adminSubTab === "modules" && !isUserTyping()) render();
+    });
+}
+
 function loadState(){
   loadOfflineQueue();
   loadRegDraft();
   loadUserAiPref(null);
+  loadCachedActiveModules();
   try{
     const raw = localStorage.getItem(LS_KEY) || localStorage.getItem("triveni.ppc.v8") || localStorage.getItem("triveni.ppc.v7") || localStorage.getItem("triveni.ppc.v6");
     if(raw) applyPayload(JSON.parse(raw));
@@ -2556,6 +2730,7 @@ function loadState(){
           state.user = j.user;
           loadUserAiPref(j.user);
           syncFromServer(true);
+          fetchActiveModules();
         }else{
           state.user = null;
           fetchPublicRoles();
@@ -3878,7 +4053,9 @@ function render(){
             state.tab = "home";
             state.menuOpen = false;
             state.toast = null;
+            state.adminModulesLoaded = false;
             syncFromServer(true);
+            fetchActiveModules();
             render();
             playAlmirahOpenAnimation(j.user.name);
           })
@@ -3921,7 +4098,7 @@ function render(){
     ["targets", "6. Targets",          String(state.targets.length),           "targets"],
     ...(canManageMembers() ? [["members", "7. Members", String(state.users.length), "members"]] : []),
     ...(canViewReports() ? [["reports", "Reports", pendingCount ? String(pendingCount) : "", "reports"]] : []),
-    ...(isAdmin() ? [["admin", "Admin Control", "Admin", "admin"]] : [])
+    ...(isAdmin() ? [["admin", "Settings (Admin)", "Admin", "admin"]] : [])
   ];
   if(!navItems.some(x => x[0] === state.tab)) state.tab = "home";
   const activeNav = navItems.find(x => x[0] === state.tab) || ["home","Home","","home"];
@@ -6496,7 +6673,7 @@ function openPeriodPrint(mode){
 /* ADMIN CONTROL & SETTINGS TAB (Clean Tabbed Control Center) */
 function renderAdminTab(el){
   if(!isAdmin()) return;
-  const subTab = state.adminSubTab || "features";
+  const subTab = state.adminSubTab || "modules";
   const rolesList = ensureRoles(state.roles);
   const switches = [
     ["strictOverProductionBlock",    "Block Over-Production (All Shops)"],
@@ -6511,6 +6688,7 @@ function renderAdminTab(el){
   ];
 
   const tabs = [
+    ["modules",  "Modules",  "modules"],
     ["features", "Features", "features"],
     ["roles",    "Roles",    "roles"],
     ["fields",   "Fields",   "fields"],
@@ -6520,9 +6698,102 @@ function renderAdminTab(el){
     ["data",     "Data",     "data"]
   ];
 
+  if(subTab === "modules" && !state.adminModulesLoaded && !state.adminModulesLoading){
+    fetchAdminModules(true);
+  }
+
   let contentHtml = "";
 
-  if(subTab === "features"){
+  if(subTab === "modules"){
+    const modList = (state.adminModules && state.adminModules.length)
+      ? state.adminModules
+      : DEFAULT_MODULE_CATALOG.map(m => ({
+          module_key: m.module_key,
+          label: m.label,
+          description: m.description,
+          is_enabled: isModuleEnabled(m.module_key),
+          config_json: JSON.stringify(state.moduleConfigs[m.module_key] || m.defaultConfig),
+          updated_by: "—",
+          updated_at_ist: ""
+        }));
+    const onCount = modList.filter(m => m.is_enabled).length;
+    const modAudit = state.adminModuleAudit || [];
+    contentHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>Module &amp; Feature Control</h2>
+            <div class="muted">Activate or deactivate inside-plant modules live (Admin Only)</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="pill teal" id="modOnCountPill">${onCount}/${modList.length} ON</span>
+            <button type="button" class="sm" id="btnReloadModules" title="Refresh from server">↻</button>
+          </div>
+        </div>
+        ${state.adminModulesLoading ? `<div class="muted" style="margin-bottom:8px">Loading module switches from server...</div>` : ""}
+        ${state.adminModulesErr ? `<div class="toast err" style="margin-bottom:8px"><span>${esc(state.adminModulesErr)}</span></div>` : ""}
+        <div id="modSwitchList">
+          ${modList.map(m => {
+            const isCfgOpen = !!(state.openModConfigKeys && state.openModConfigKeys[m.module_key]);
+            let prettyCfg = m.config_json || "{}";
+            try{ prettyCfg = JSON.stringify(JSON.parse(prettyCfg), null, 2); }catch(e){}
+            return `
+              <div class="mod-row" data-mod-row="${esc(m.module_key)}">
+                <div class="mod-row-top">
+                  <div class="mod-info">
+                    <div class="mod-title">
+                      <span>${esc(m.label || m.module_key)}</span>
+                      <span class="mod-key">${esc(m.module_key)}</span>
+                    </div>
+                    ${m.description ? `<div class="mod-desc">${esc(m.description)}</div>` : ""}
+                    <div class="mod-meta">
+                      <span class="pill ${m.is_enabled ? "ok" : "bad"}" data-mod-pill="${esc(m.module_key)}">${m.is_enabled ? "ON" : "OFF"}</span>
+                      <span>Updated: ${esc(m.updated_by || "System")}${m.updated_at_ist ? " · " + esc(m.updated_at_ist) : ""}</span>
+                    </div>
+                  </div>
+                  <div class="mod-ctrl">
+                    <button type="button" class="sm" data-mod-cfgbtn="${esc(m.module_key)}" title="View / Edit Config JSON">⚙ Config</button>
+                    <label class="tgl-sw" title="Toggle ${esc(m.label || m.module_key)}">
+                      <input type="checkbox" data-mod-toggle="${esc(m.module_key)}" ${m.is_enabled ? "checked" : ""}>
+                      <span class="tgl-track"></span>
+                    </label>
+                  </div>
+                </div>
+                <div class="mod-cfg-box ${isCfgOpen ? "" : "step-hidden"}" data-mod-cfgbox="${esc(m.module_key)}">
+                  <label>Module Config JSON (${esc(m.module_key)})
+                    <textarea class="mod-cfg-ta" data-mod-cfg="${esc(m.module_key)}" spellcheck="false">${esc(prettyCfg)}</textarea>
+                  </label>
+                </div>
+              </div>`;
+          }).join("")}
+        </div>
+        <div id="modSaveErr" class="muted" style="color:var(--bad);margin-top:6px;font-weight:600"></div>
+        <button type="button" class="teal btn-block" style="margin-top:10px" id="btnSaveModules">Save Module Controls</button>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <h2>Toggle Audit Log (${modAudit.length})</h2>
+          <button type="button" class="sm" id="btnRefreshModAudit">↻ Refresh</button>
+        </div>
+        ${modAudit.length ? `
+          <div class="item-list" style="max-height:280px;overflow-y:auto">
+            ${modAudit.map(a => `
+              <div class="item-row">
+                <div class="item-main">
+                  <div class="item-title">
+                    <span class="pill ${a.new_state==="ON" ? "ok" : (a.new_state==="OFF" ? "bad" : "teal")}">${esc(a.new_state)}</span>
+                    <span>${esc(a.label || a.module_key)}</span>
+                    <span class="mod-key">${esc(a.module_key)}</span>
+                  </div>
+                  <div class="item-meta">Admin: <b>${esc(a.admin_name)}</b> · ${esc(a.timestamp_ist)}</div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        ` : `<div class="muted">No module toggle changes recorded yet. Toggle any switch above and tap Save.</div>`}
+      </div>`;
+  } else if(subTab === "features"){
     contentHtml = `
       <div class="card">
         <div class="card-hd">
@@ -6749,8 +7020,128 @@ function renderAdminTab(el){
     ${contentHtml}`;
 
   el.querySelectorAll("[data-admtab]").forEach(b => {
-    b.onclick = () => { state.adminSubTab = b.dataset.admtab; render(); };
+    b.onclick = () => {
+      state.adminSubTab = b.dataset.admtab;
+      if(state.adminSubTab === "modules") fetchAdminModules(true);
+      render();
+    };
   });
+
+  if(document.getElementById("btnReloadModules")){
+    document.getElementById("btnReloadModules").onclick = () => fetchAdminModules(false);
+  }
+  if(document.getElementById("btnRefreshModAudit")){
+    document.getElementById("btnRefreshModAudit").onclick = () => fetchAdminModules(false);
+  }
+  el.querySelectorAll("[data-mod-cfgbtn]").forEach(btn => {
+    btn.onclick = () => {
+      const k = btn.dataset.modCfgbtn;
+      state.openModConfigKeys[k] = !state.openModConfigKeys[k];
+      const box = el.querySelector(`[data-mod-cfgbox="${k}"]`);
+      if(box) box.classList.toggle("step-hidden", !state.openModConfigKeys[k]);
+    };
+  });
+  el.querySelectorAll("[data-mod-toggle]").forEach(cb => {
+    cb.onchange = () => {
+      const k = cb.dataset.modToggle;
+      const pill = el.querySelector(`[data-mod-pill="${k}"]`);
+      if(pill){
+        pill.textContent = cb.checked ? "ON" : "OFF";
+        pill.className = "pill " + (cb.checked ? "ok" : "bad");
+      }
+      const allCbs = Array.from(el.querySelectorAll("[data-mod-toggle]"));
+      const onNow = allCbs.filter(x => x.checked).length;
+      const cntPill = document.getElementById("modOnCountPill");
+      if(cntPill) cntPill.textContent = `${onNow}/${allCbs.length} ON`;
+    };
+  });
+  if(document.getElementById("btnSaveModules")){
+    document.getElementById("btnSaveModules").onclick = () => {
+      const errEl = document.getElementById("modSaveErr");
+      if(errEl) errEl.textContent = "";
+      const payloadList = [];
+      const toggles = Array.from(el.querySelectorAll("[data-mod-toggle]"));
+      for(const cb of toggles){
+        const k = cb.dataset.modToggle;
+        const ta = el.querySelector(`[data-mod-cfg="${k}"]`);
+        const rawCfg = ta ? ta.value.trim() || "{}" : "{}";
+        try{
+          const parsed = JSON.parse(rawCfg);
+          if(!parsed || typeof parsed !== "object" || Array.isArray(parsed)){
+            if(errEl) errEl.textContent = `Config JSON for "${k}" must be a JSON object ({...}).`;
+            return;
+          }
+        }catch(e){
+          if(errEl) errEl.textContent = `Invalid JSON syntax in config for "${k}".`;
+          return;
+        }
+        payloadList.push({module_key: k, is_enabled: cb.checked, config_json: rawCfg});
+      }
+      if(location.protocol === "file:"){
+        const ts = nowISTString() + " IST";
+        payloadList.forEach(item => {
+          const prev = isModuleEnabled(item.module_key);
+          state.activeModules[item.module_key] = item.is_enabled;
+          state.moduleConfigs[item.module_key] = JSON.parse(item.config_json);
+          if(prev !== item.is_enabled){
+            state.adminModuleAudit.unshift({
+              id: Date.now(),
+              module_key: item.module_key,
+              label: (DEFAULT_MODULE_CATALOG.find(x => x.module_key === item.module_key) || {}).label || item.module_key,
+              new_state: item.is_enabled ? "ON" : "OFF",
+              admin_name: state.user.name,
+              timestamp_ist: ts
+            });
+          }
+        });
+        saveCachedActiveModules();
+        state.adminModules = DEFAULT_MODULE_CATALOG.map(m => ({
+          module_key: m.module_key,
+          label: m.label,
+          description: m.description,
+          is_enabled: isModuleEnabled(m.module_key),
+          config_json: JSON.stringify(state.moduleConfigs[m.module_key] || m.defaultConfig),
+          updated_by: state.user.name,
+          updated_at_ist: ts
+        }));
+        render();
+        showSubmitPopup("Modules Saved!", "Module switches updated locally.", "Offline Mode");
+        return;
+      }
+      const btn = document.getElementById("btnSaveModules");
+      btn.disabled = true; btn.textContent = "Saving...";
+      fetch("/api/admin/modules", {
+        method: "PUT",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({modules: payloadList})
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          btn.disabled = false; btn.textContent = "Save Module Controls";
+          if(!ok){
+            if(errEl) errEl.textContent = (j && j.error) || "Could not save module settings.";
+            return;
+          }
+          state.adminModules = Array.isArray(j.modules) ? j.modules : state.adminModules;
+          state.adminModuleAudit = Array.isArray(j.audit) ? j.audit : state.adminModuleAudit;
+          state.adminModulesLoaded = true;
+          if(j.activeModules) state.activeModules = Object.assign({}, state.activeModules, j.activeModules);
+          if(j.configs) state.moduleConfigs = Object.assign({}, state.moduleConfigs, j.configs);
+          saveCachedActiveModules();
+          render();
+          const ch = Number(j.changed || 0);
+          showSubmitPopup(
+            "Module Controls Saved!",
+            ch ? `${ch} module setting(s) updated & logged.` : "All module settings are up to date.",
+            "Saved to Database"
+          );
+        })
+        .catch(() => {
+          btn.disabled = false; btn.textContent = "Save Module Controls";
+          if(errEl) errEl.textContent = "Server unreachable. Check internet connection.";
+        });
+    };
+  }
 
   if(document.getElementById("btnToggleNewRole")){
     document.getElementById("btnToggleNewRole").onclick = () => { state.showCreateRole = !state.showCreateRole; render(); };

@@ -8,6 +8,7 @@ import base64
 import sqlite3
 import shutil
 import threading
+from functools import wraps
 import urllib.request
 import urllib.error
 from datetime import datetime, timedelta, timezone
@@ -49,11 +50,26 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.28-v9"
-APP_UPDATE_TITLE = "Assign Target Role Display Fix"
+APP_VERSION = "2026.12.29-s2"
+APP_UPDATE_TITLE = "Admin Module & Feature Control Center"
 APP_UPDATE_NOTES = (
-    "• Fixed the second column in Assign Target to show 'Assigned By (Role)' with the exact Role Name of the user assigning the target (e.g. Admin, Manager, or custom role) instead of Designation."
+    "• Added SQLite module_settings & module_audit_log tables with 10 inside-plant module switches.\n"
+    "• Added reusable @require_module guard, /api/active-modules, and Admin-only Settings → Module & Feature Control."
 )
+
+DEFAULT_PLANT_MODULES = [
+    ("wip_stage_handover",     "WIP Stage Handover",            "Track in-plant WIP handovers between production stages",            {}),
+    ("plant_complaints",       "Plant Complaints & Photo Log",  "Log inside-plant complaints with photos and resolution tracking",   {"maxPhotos": 3, "maxSizeKb": 500}),
+    ("staff_attendance",       "Staff GPS Attendance",          "GPS check-in/out attendance for plant staff with admin overrides",    {"geofenceMeters": 250, "plantLat": 0, "plantLng": 0}),
+    ("staff_leave",            "Staff Leave Approval",          "Staff leave requests and Manager/Admin approval workflow",          {"requireReason": True}),
+    ("staff_backup_coverage",  "Staff Backup Coverage",         "Assign backup staff coverage when a team member is on leave",       {}),
+    ("qc_rework",              "QC Inspection & Rework",        "In-process quality inspection logs and rework tracking",            {}),
+    ("machine_downtime",       "Machine Downtime Log",          "Log power press, welding, and booth breakdowns and repair times",   {}),
+    ("shift_handover",         "Shift Handover Notes",          "Shift A to Shift B supervisor handover logs and pending items",     {}),
+    ("plant_notice_board",     "Plant Notice Board",            "Pinned inside-plant circulars and operational notices for staff",   {}),
+    ("telegram_module_alerts", "Telegram Module Alerts",        "Send automated Telegram alerts for enabled plant modules",          {"notifyComplaints": True, "notifyLeave": True, "notifyDowntime": True}),
+]
+PLANT_MODULE_META = {k: {"label": lbl, "description": desc, "defaultConfig": cfg} for k, lbl, desc, cfg in DEFAULT_PLANT_MODULES}
 
 
 def _get_deploy_id():
@@ -167,6 +183,34 @@ def init_db():
                 created_at TEXT NOT NULL
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS module_settings (
+                module_key TEXT PRIMARY KEY,
+                is_enabled INTEGER NOT NULL DEFAULT 1,
+                config_json TEXT NOT NULL DEFAULT '{}',
+                updated_by TEXT NOT NULL DEFAULT 'System',
+                updated_at_ist TEXT NOT NULL DEFAULT ''
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS module_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                module_key TEXT NOT NULL,
+                new_state TEXT NOT NULL,
+                admin_name TEXT NOT NULL,
+                timestamp_ist TEXT NOT NULL
+            )
+        """)
+        seed_ts = now_ist().strftime("%d/%m/%Y, %I:%M:%S %p IST")
+        for m_key, _m_lbl, _m_desc, m_cfg in DEFAULT_PLANT_MODULES:
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO module_settings
+                    (module_key, is_enabled, config_json, updated_by, updated_at_ist)
+                VALUES (?, 1, ?, 'System', ?)
+                """,
+                (m_key, json.dumps(m_cfg, separators=(",", ":")), seed_ts),
+            )
         conn.commit()
 
 
@@ -2400,6 +2444,242 @@ def api_ai_feedback():
     except Exception:
         return jsonify({"error": "Could not save feedback."}), 500
     return jsonify({"ok": True})
+
+
+# ---------------- ADMIN MODULE CONTROL CENTER ----------------
+
+def is_module_enabled(module_key):
+    key = str(module_key or "").strip()
+    if not key:
+        return False
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT is_enabled FROM module_settings WHERE module_key = ?", (key,)
+        ).fetchone()
+    return bool(row and int(row[0]) == 1)
+
+
+def require_module(module_key):
+    """Reusable Flask route guard: blocks access with HTTP 403 when Admin disables a module."""
+    def decorator(fn):
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            if not is_module_enabled(module_key):
+                return jsonify({"error": "Module disabled by Admin"}), 403
+            return fn(*args, **kwargs)
+        return wrapper
+    return decorator
+
+
+def _parse_module_config_json(raw_val):
+    try:
+        parsed = json.loads(raw_val or "{}")
+        return parsed if isinstance(parsed, dict) else {}
+    except Exception:
+        return {}
+
+
+def get_all_module_settings():
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT module_key, is_enabled, config_json, updated_by, updated_at_ist FROM module_settings"
+        ).fetchall()
+    by_key = {
+        r[0]: {
+            "module_key": r[0],
+            "is_enabled": bool(int(r[1]) == 1),
+            "config_json": r[2] or "{}",
+            "config": _parse_module_config_json(r[2]),
+            "updated_by": r[3] or "System",
+            "updated_at_ist": r[4] or "",
+        }
+        for r in rows
+    }
+    ordered = []
+    seen = set()
+    for m_key, m_lbl, m_desc, m_def_cfg in DEFAULT_PLANT_MODULES:
+        seen.add(m_key)
+        item = by_key.get(m_key) or {
+            "module_key": m_key,
+            "is_enabled": True,
+            "config_json": json.dumps(m_def_cfg, separators=(",", ":")),
+            "config": dict(m_def_cfg),
+            "updated_by": "System",
+            "updated_at_ist": "",
+        }
+        item["label"] = m_lbl
+        item["description"] = m_desc
+        ordered.append(item)
+    for k, item in sorted(by_key.items()):
+        if k not in seen:
+            item["label"] = k.replace("_", " ").title()
+            item["description"] = ""
+            ordered.append(item)
+    return ordered
+
+
+def get_active_modules_map():
+    items = get_all_module_settings()
+    flags = {it["module_key"]: bool(it["is_enabled"]) for it in items}
+    configs = {it["module_key"]: it["config"] for it in items}
+    return flags, configs
+
+
+def get_module_audit_log(limit=60):
+    lim = max(1, min(200, int(limit or 60)))
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, module_key, new_state, admin_name, timestamp_ist FROM module_audit_log ORDER BY id DESC LIMIT ?",
+            (lim,),
+        ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "module_key": r[1],
+            "label": (PLANT_MODULE_META.get(r[1]) or {}).get("label", r[1]),
+            "new_state": r[2],
+            "admin_name": r[3],
+            "timestamp_ist": r[4],
+        }
+        for r in rows
+    ]
+
+
+@app.route("/api/active-modules", methods=["GET"])
+def api_active_modules():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+    flags, configs = get_active_modules_map()
+    return jsonify({"ok": True, "modules": flags, "configs": configs})
+
+
+@app.route("/api/admin/modules", methods=["GET"])
+def api_admin_get_modules():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or actor.get("role") != "admin":
+        return jsonify({"error": "Only Admin can view module controls."}), 403
+    return jsonify({
+        "ok": True,
+        "modules": get_all_module_settings(),
+        "audit": get_module_audit_log(60),
+    })
+
+
+@app.route("/api/admin/modules", methods=["PUT", "POST"])
+def api_admin_update_modules():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or actor.get("role") != "admin":
+        return jsonify({"error": "Only Admin can update module controls."}), 403
+
+    body = request.get_json(silent=True) or {}
+    updates = body.get("modules")
+    if updates is None and body.get("module_key"):
+        updates = [body]
+    if not isinstance(updates, list) or not updates:
+        return jsonify({"error": "Provide a non-empty list of module updates."}), 400
+
+    admin_name = str(actor.get("name") or actor.get("loginId") or "Admin").strip()
+    now_ts = now_ist().strftime("%d/%m/%Y, %I:%M:%S %p IST")
+    normalized = []
+
+    for entry in updates:
+        if not isinstance(entry, dict):
+            return jsonify({"error": "Invalid module entry format."}), 400
+        m_key = str(entry.get("module_key", "")).strip()
+        if not m_key:
+            return jsonify({"error": "module_key is required."}), 400
+        new_enabled = 1 if bool(entry.get("is_enabled", True)) else 0
+        raw_cfg = entry.get("config_json", None)
+        if raw_cfg is None and "config" in entry:
+            raw_cfg = entry.get("config")
+        cfg_str = None
+        if raw_cfg is not None:
+            if isinstance(raw_cfg, dict):
+                cfg_str = json.dumps(raw_cfg, separators=(",", ":"))
+            elif isinstance(raw_cfg, str):
+                stripped = raw_cfg.strip() or "{}"
+                try:
+                    parsed_cfg = json.loads(stripped)
+                    if not isinstance(parsed_cfg, dict):
+                        return jsonify({"error": f"config_json for '{m_key}' must be a JSON object ({{...}})."}), 400
+                    cfg_str = json.dumps(parsed_cfg, separators=(",", ":"))
+                except Exception:
+                    return jsonify({"error": f"Invalid JSON in config_json for '{m_key}'."}), 400
+            else:
+                return jsonify({"error": f"config_json for '{m_key}' must be a JSON object."}), 400
+        normalized.append((m_key, new_enabled, cfg_str))
+
+    changed_count = 0
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        for m_key, new_enabled, cfg_str in normalized:
+            row = conn.execute(
+                "SELECT is_enabled, config_json FROM module_settings WHERE module_key = ?",
+                (m_key,),
+            ).fetchone()
+            if not row:
+                conn.rollback()
+                return jsonify({"error": f"Unknown module_key '{m_key}'."}), 400
+            old_enabled = int(row[0])
+            old_cfg = row[1] or "{}"
+            final_cfg = cfg_str if cfg_str is not None else old_cfg
+
+            state_changed = (old_enabled != new_enabled)
+            cfg_changed = (old_cfg != final_cfg)
+            if state_changed or cfg_changed:
+                changed_count += 1
+                conn.execute(
+                    """
+                    UPDATE module_settings
+                    SET is_enabled = ?, config_json = ?, updated_by = ?, updated_at_ist = ?
+                    WHERE module_key = ?
+                    """,
+                    (new_enabled, final_cfg, admin_name, now_ts, m_key),
+                )
+                if state_changed:
+                    conn.execute(
+                        """
+                        INSERT INTO module_audit_log (module_key, new_state, admin_name, timestamp_ist)
+                        VALUES (?, ?, ?, ?)
+                        """,
+                        (m_key, "ON" if new_enabled == 1 else "OFF", admin_name, now_ts),
+                    )
+                elif cfg_changed:
+                    conn.execute(
+                        """
+                        INSERT INTO module_audit_log (module_key, new_state, admin_name, timestamp_ist)
+                        VALUES (?, 'CONFIG', ?, ?)
+                        """,
+                        (m_key, admin_name, now_ts),
+                    )
+        conn.execute(
+            "DELETE FROM module_audit_log WHERE id NOT IN (SELECT id FROM module_audit_log ORDER BY id DESC LIMIT 300)"
+        )
+        conn.commit()
+
+    flags, configs = get_active_modules_map()
+    return jsonify({
+        "ok": True,
+        "changed": changed_count,
+        "modules": get_all_module_settings(),
+        "audit": get_module_audit_log(60),
+        "activeModules": flags,
+        "configs": configs,
+    })
+
+
+@app.route("/api/admin/modules/audit", methods=["GET"])
+def api_admin_module_audit():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or actor.get("role") != "admin":
+        return jsonify({"error": "Only Admin can view module audit logs."}), 403
+    limit = request.args.get("limit", 60, type=int)
+    return jsonify({"ok": True, "audit": get_module_audit_log(limit)})
 
 
 @app.route("/api/backup", methods=["GET"])
