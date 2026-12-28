@@ -6442,17 +6442,26 @@ function pickSpeechVoice(langCode){
   const voices = refreshAiVoices();
   if(!voices.length) return null;
   const lc = String(langCode || "en-IN").toLowerCase();
+  const isMale = v => /\b(male|rishi|ravi|hemant|prabhat|madhur|daniel|david|alex|mark|george)\b/i.test(String(v.name || ""));
+  const nonMale = voices.filter(v => !isMale(v));
+
   if(lc.startsWith("hi")){
-    return voices.find(v => String(v.lang || "").toLowerCase() === "hi-in")
+    const hiFemale = /lekha|swara|kalpana|google हिन्दी|female|aditi|kajal|ananya|neerja/i;
+    return nonMale.find(v => String(v.lang || "").toLowerCase().startsWith("hi") && hiFemale.test(String(v.name || "")))
+        || nonMale.find(v => String(v.lang || "").toLowerCase() === "hi-in")
+        || nonMale.find(v => String(v.lang || "").toLowerCase().startsWith("hi"))
+        || nonMale.find(v => /hindi|हिन्द|हिंद/i.test(String(v.name || "")))
         || voices.find(v => String(v.lang || "").toLowerCase().startsWith("hi"))
-        || voices.find(v => /hindi|हिन्द|हिंद/i.test(String(v.name || "")))
         || null;
   }
-  return voices.find(v => String(v.lang || "").toLowerCase() === "en-in")
-      || voices.find(v => /indian|rishi|veena|heera|neerja/i.test(String(v.name || "")) && String(v.lang || "").toLowerCase().startsWith("en"))
-      || voices.find(v => String(v.lang || "").toLowerCase() === "en-gb")
-      || voices.find(v => String(v.lang || "").toLowerCase() === "en-us")
-      || voices.find(v => String(v.lang || "").toLowerCase().startsWith("en"))
+
+  const enFemale = /veena|neerja|heera|samantha|karen|moira|tessa|ava|zira|hazel|google uk english female|female/i;
+  return nonMale.find(v => String(v.lang || "").toLowerCase() === "en-in" && enFemale.test(String(v.name || "")))
+      || nonMale.find(v => String(v.lang || "").toLowerCase() === "en-in")
+      || nonMale.find(v => String(v.lang || "").toLowerCase().startsWith("en") && enFemale.test(String(v.name || "")))
+      || nonMale.find(v => String(v.lang || "").toLowerCase() === "en-gb")
+      || nonMale.find(v => String(v.lang || "").toLowerCase() === "en-us")
+      || nonMale.find(v => String(v.lang || "").toLowerCase().startsWith("en"))
       || null;
 }
 
