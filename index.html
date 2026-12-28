@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Triveni Almirah — PPC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0c233c">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -486,6 +489,273 @@ button.teal:hover{background:var(--teal-dark)}
 .modal-box{background:#fff;border-radius:16px;max-width:460px;width:100%;padding:16px;box-shadow:0 20px 44px rgba(0,0,0,.25);animation:modalPop .18s ease}
 
 @media print{.no-print{display:none!important}body{background:#fff}.card{box-shadow:none;border-color:#bbb}}
+
+/* === PREMIUM MODERN UI UPGRADE === */
+:root{
+  --bg:#eef2f7;
+  --card:#ffffff;
+  --text:#0f172a;
+  --muted:#64748b;
+  --line:#e2e8f0;
+  --brand:#0a192f;
+  --teal:#0d9488;
+  --teal-dark:#0f766e;
+  --teal-soft:#ccfbf1;
+  --radius:16px;
+  --shadow:0 4px 20px rgba(15,23,42,.06), 0 1px 3px rgba(15,23,42,.04);
+}
+html,body{
+  font-family:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  background:radial-gradient(circle at top right,#e0f2fe 0%,#eef2f7 45%,#f8fafc 100%);
+  background-attachment:fixed;
+}
+.app-bar{
+  background:linear-gradient(135deg,rgba(10,25,47,.95) 0%,rgba(17,42,74,.95) 100%);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid rgba(255,255,255,.1);
+  box-shadow:0 4px 20px rgba(10,25,47,.18);
+}
+.home-btn,.menu-trigger,.notif-btn{
+  background:rgba(255,255,255,.1);
+  border:1px solid rgba(255,255,255,.18);
+  border-radius:12px;
+  transition:all .18s ease;
+}
+.home-btn:hover,.menu-trigger:hover,.notif-btn:hover{
+  background:rgba(255,255,255,.2);
+  transform:translateY(-1px);
+}
+.welcome-banner{
+  background:linear-gradient(135deg,#0a192f 0%,#12355b 52%,#0d9488 100%);
+  border:1px solid rgba(255,255,255,.15);
+  border-radius:18px;
+  padding:18px 18px;
+  box-shadow:0 12px 28px rgba(10,25,47,.18);
+}
+.welcome-title{font-size:18px;letter-spacing:-.02em}
+.welcome-date{
+  background:rgba(255,255,255,.16);
+  backdrop-filter:blur(6px);
+  border:1px solid rgba(255,255,255,.25);
+  padding:6px 12px;
+}
+.card{
+  border-radius:18px;
+  border:1px solid rgba(226,232,240,.9);
+  box-shadow:var(--shadow);
+  padding:16px;
+}
+.kpi{
+  border-radius:16px;
+  padding:13px 12px;
+  border:1px solid rgba(226,232,240,.9);
+  background:linear-gradient(180deg,#ffffff 0%,#f8fafc 100%);
+  box-shadow:var(--shadow);
+}
+.kpi b{font-size:16.5px;letter-spacing:-.02em}
+.flow-step{
+  border-radius:16px;
+  padding:15px 16px;
+  border:1px solid rgba(226,232,240,.95);
+  background:linear-gradient(180deg,#ffffff 0%,#fbfdff 100%);
+  box-shadow:var(--shadow);
+}
+.flow-step.ready{border-left:5px solid var(--teal)}
+.flow-step.empty{border-left:5px solid #cbd5e1}
+.flow-num{
+  width:28px;height:28px;border-radius:9px;
+  background:linear-gradient(135deg,#0a192f,#1e3a5f);
+  box-shadow:0 3px 8px rgba(10,25,47,.2);
+}
+.flow-box{
+  background:#f1f5f9;
+  border:1px solid #e2e8f0;
+  border-radius:11px;
+  padding:9px 11px;
+}
+.flow-arrow{height:26px;font-size:14px;color:var(--teal)}
+input,select{
+  background:#f8fafc;
+  border:1.5px solid #cbd5e1;
+  border-radius:12px;
+  transition:border-color .15s,box-shadow .15s,background .15s;
+}
+input:focus,select:focus{
+  border-color:var(--teal);
+  background:#ffffff;
+  box-shadow:0 0 0 4px rgba(13,148,136,.14);
+}
+button{
+  border-radius:12px;
+  font-weight:700;
+  letter-spacing:-.01em;
+}
+button.teal{
+  background:linear-gradient(135deg,#0d9488 0%,#0f766e 100%);
+  border:0;
+  box-shadow:0 4px 12px rgba(13,148,136,.28);
+}
+button.teal:hover{
+  background:linear-gradient(135deg,#0f766e 0%,#115e59 100%);
+  box-shadow:0 6px 16px rgba(13,148,136,.34);
+}
+button.primary{
+  background:linear-gradient(135deg,#0284c7 0%,#0369a1 100%);
+  border:0;
+  box-shadow:0 4px 12px rgba(2,132,199,.25);
+}
+.item-row{
+  border-radius:13px;
+  background:#ffffff;
+  border:1px solid #e2e8f0;
+  padding:12px 13px;
+}
+.item-row:hover{border-color:#cbd5e1;box-shadow:0 3px 10px rgba(15,23,42,.05)}
+.qty-chip{
+  background:#f1f5f9;
+  border:1px solid #e2e8f0;
+  border-radius:10px;
+  padding:5px 10px;
+}
+.drawer{border-radius:20px 0 0 20px;overflow:hidden}
+.drawer-hd{background:linear-gradient(135deg,#0a192f 0%,#133b5c 100%)}
+.menu-item{border-radius:12px;padding:12px 13px}
+.menu-item.active{
+  background:linear-gradient(135deg,#ccfbf1 0%,#e0f2fe 100%);
+  color:#0f766e;
+  font-weight:800;
+}
+.modal-box,.submit-pop-card{
+  border-radius:20px;
+  border:1px solid rgba(255,255,255,.6);
+  box-shadow:0 24px 60px rgba(10,25,47,.32);
+}
+.login-wrap .card{
+  border-radius:20px;
+  box-shadow:0 16px 40px rgba(10,25,47,.1);
+}
+.auth-choice-btn{border-radius:14px;padding:16px 18px}
+
+/* === DARK MODE & MOBILE BOTTOM NAV === */
+body.has-bottom-nav{
+  padding-bottom:calc(82px + env(safe-area-inset-bottom,0px));
+}
+.bottom-nav{
+  position:fixed;left:0;right:0;bottom:0;z-index:55;
+  background:rgba(255,255,255,.94);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-top:1px solid var(--line);
+  box-shadow:0 -4px 20px rgba(15,23,42,.08);
+  display:grid;grid-template-columns:repeat(5,1fr);
+  padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));
+  gap:2px;
+}
+.bnav-btn{
+  background:transparent;border:0;height:auto;padding:6px 2px;
+  border-radius:12px;color:var(--muted);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font-size:10.5px;font-weight:700;cursor:pointer;position:relative;
+  transition:all .16s ease;
+}
+.bnav-btn .bn-ic{font-size:18px;line-height:1}
+.bnav-btn.active{
+  color:var(--teal-dark);
+  background:var(--teal-soft);
+}
+.bnav-btn .bn-badge{
+  position:absolute;top:2px;right:calc(50% - 18px);
+  background:#ff4d4f;color:#fff;font-size:9px;font-weight:800;
+  min-width:15px;height:15px;padding:0 4px;border-radius:999px;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+@media print{.bottom-nav{display:none!important}}
+
+/* Dark Mode Theme */
+body.dark{
+  --bg:#0b1220;
+  --card:#111c2d;
+  --text:#e2e8f0;
+  --muted:#94a3b8;
+  --line:#23324a;
+  --brand:#e2e8f0;
+  --teal:#14b8a6;
+  --teal-dark:#2dd4bf;
+  --teal-soft:rgba(20,184,166,.16);
+  --ok:#34d399;
+  --ok-bg:rgba(16,185,129,.16);
+  --warn:#fbbf24;
+  --warn-bg:rgba(245,158,11,.16);
+  --bad:#f87171;
+  --bad-bg:rgba(239,68,68,.16);
+  --input:#0f172a;
+  --shadow:0 6px 24px rgba(0,0,0,.35);
+  background:radial-gradient(circle at top right,#132a44 0%,#0b1220 55%,#070d18 100%)!important;
+  color:var(--text);
+}
+body.dark .card,
+body.dark .kpi,
+body.dark .flow-step,
+body.dark .item-row,
+body.dark .drawer,
+body.dark .modal-box,
+body.dark .submit-pop-card,
+body.dark .install-banner{
+  background:var(--card);
+  border-color:var(--line);
+  color:var(--text);
+}
+body.dark .kpi,
+body.dark .flow-step{
+  background:linear-gradient(180deg,#132036 0%,#0f1a2c 100%);
+}
+body.dark .flow-box,
+body.dark .qty-chip,
+body.dark .switch-row,
+body.dark .profile-photo-row{
+  background:#0c1524;
+  border-color:var(--line);
+}
+body.dark input,
+body.dark select{
+  background:#0c1524;
+  border-color:#2c3e5a;
+  color:#f1f5f9;
+}
+body.dark input:focus,
+body.dark select:focus{
+  background:#0f1b2e;
+  border-color:var(--teal);
+}
+body.dark input[readonly]{
+  background:#162338;
+  color:#94a3b8;
+}
+body.dark button:not(.teal):not(.primary):not(.ok):not(.bad):not(.home-btn):not(.menu-trigger):not(.notif-btn):not(.drawer-close):not(.menu-item):not(.bnav-btn):not(.link-btn){
+  background:#17253b;
+  border-color:#2c3e5a;
+  color:#e2e8f0;
+}
+body.dark .menu-item:hover{background:#182740}
+body.dark .menu-item.active{
+  background:rgba(20,184,166,.18);
+  color:#2dd4bf;
+}
+body.dark table.tbl th{background:#17253b;color:#cbd5e1}
+body.dark table.mx-tbl{background:#0f1a2c;border-color:#334e68;color:#e2e8f0}
+body.dark table.mx-tbl td{border-color:#263954;color:#e2e8f0}
+body.dark table.mx-tbl tbody tr:nth-child(even){background:#132036}
+body.dark table.mx-tbl tr.mx-total td{background:#17253b;color:#ffffff;border-color:#475569}
+body.dark table.mx-tbl td.mx-lot,
+body.dark table.mx-tbl td.mx-mod{color:#f8fafc}
+body.dark .bottom-nav{
+  background:rgba(13,22,38,.94);
+  border-top-color:var(--line);
+  box-shadow:0 -4px 20px rgba(0,0,0,.4);
+}
+body.dark .bnav-btn.active{
+  background:rgba(20,184,166,.18);
+  color:#2dd4bf;
+}
 </style>
 </head>
 <body>
@@ -1941,9 +2211,28 @@ function openChangePasswordModal(targetUserId){
   bg.querySelector("#cpConfirm").onkeydown = e => { if(e.key === "Enter") submitPwd(); };
 }
 
+
+function isDarkMode(){
+  try{ return localStorage.getItem("triveni.ppc.theme") === "dark"; }catch(e){ return false; }
+}
+function applyTheme(){
+  const dark = isDarkMode();
+  document.body.classList.toggle("dark", dark);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if(meta) meta.setAttribute("content", dark ? "#0b1220" : "#0c233c");
+}
+function toggleDarkMode(){
+  try{ localStorage.setItem("triveni.ppc.theme", isDarkMode() ? "light" : "dark"); }catch(e){}
+  applyTheme();
+  haptic("light");
+  render();
+}
+applyTheme();
+
 function render(){
   const shell = document.getElementById("shell");
 
+  document.body.classList.toggle("has-bottom-nav", !!state.user);
   if(!state.user){
     const authHeader = `
       <div class="app-bar">
@@ -2365,6 +2654,7 @@ function render(){
       </div>
       <div class="bar-right">
         <span class="sync-dot ${state.online?"":"off"}" title="${state.online?"Synced":"Local"}"></span>
+        <button class="notif-btn" id="btnTheme" title="Toggle Dark Mode"><span>${isDarkMode() ? "☀️" : "🌙"}</span></button>
         <button class="notif-btn" id="btnNotifs" title="Notifications">
           <span>🔔</span>
           ${getUnreadNotifCount() ? `<span class="badge-dot">${getUnreadNotifCount()}</span>` : ""}
@@ -2410,6 +2700,7 @@ function render(){
             <a href="${TELEGRAM_GROUP_URL}" target="_blank" rel="noopener" style="text-decoration:none;display:block">
               <button type="button" class="menu-item"><span>📲 Plant Telegram Group</span><span class="pill teal">Join</span></button>
             </a>
+            <button class="menu-item" id="mnuTheme"><span>${isDarkMode() ? "☀️ Light Mode" : "🌙 Dark Mode"}</span><span class="pill">${isDarkMode() ? "ON" : "OFF"}</span></button>
             <button class="menu-item" id="mnuMyProfile"><span>👤 My Profile</span><span class="muted">Edit</span></button>
             <button class="menu-item" id="mnuChangePwd"><span>🔑 Change Password</span></button>
             <button class="menu-item danger" id="mnuLogout"><span>Sign Out</span></button>
@@ -2426,9 +2717,39 @@ function render(){
         </div>
       ` : ""}
       <div id="pageBody"></div>
-    </main>`;
+    </main>
+
+    <nav class="bottom-nav no-print" aria-label="Quick Navigation">
+      <button type="button" class="bnav-btn ${state.tab==="home"?"active":""}" data-bnav="home">
+        <span class="bn-ic">🏠</span><span>Home</span>
+      </button>
+      <button type="button" class="bnav-btn ${["mc","fab","nc","fit"].includes(state.tab)?"active":""}" data-bnav="mc">
+        <span class="bn-ic">🏭</span><span>Shops</span>
+      </button>
+      <button type="button" class="bnav-btn ${state.tab==="lots"?"active":""}" data-bnav="lots">
+        <span class="bn-ic">📋</span><span>Lots</span>
+      </button>
+      <button type="button" class="bnav-btn ${state.tab==="stock"?"active":""}" data-bnav="stock">
+        <span class="bn-ic">📦</span><span>Stock</span>
+      </button>
+      <button type="button" class="bnav-btn ${state.tab==="reports"?"active":""}" data-bnav="${canViewReports() ? "reports" : "targets"}">
+        <span class="bn-ic">📊</span><span>${canViewReports() ? "Reports" : "Targets"}</span>
+        ${(canVerifyReports() && pendingCount) ? `<span class="bn-badge">${pendingCount}</span>` : ""}
+      </button>
+    </nav>`;
 
   document.getElementById("btnMenu").onclick = () => { state.menuOpen = true; render(); };
+  if(document.getElementById("btnTheme")){
+    document.getElementById("btnTheme").onclick = toggleDarkMode;
+  }
+  shell.querySelectorAll("[data-bnav]").forEach(b => b.onclick = () => {
+    state.tab = b.dataset.bnav;
+    state.menuOpen = false;
+    state.showExtraForm = false;
+    state.showEntries = false;
+    state.toast = null;
+    render();
+  });
   if(document.getElementById("btnNotifs")){
     document.getElementById("btnNotifs").onclick = () => openNotificationsModal();
   }
@@ -2457,6 +2778,9 @@ function render(){
     document.getElementById("mnuPrintMonthly").onclick = () => { state.menuOpen = false; render(); openPeriodPrint("monthly"); };
     if(document.getElementById("mnuInstallApp")){
       document.getElementById("mnuInstallApp").onclick = () => { state.menuOpen = false; render(); triggerInstallApp(); };
+    }
+    if(document.getElementById("mnuTheme")){
+      document.getElementById("mnuTheme").onclick = () => { state.menuOpen = false; toggleDarkMode(); };
     }
     if(document.getElementById("mnuMyProfile")){
       document.getElementById("mnuMyProfile").onclick = () => { state.menuOpen = false; render(); openMyProfileModal(); };
