@@ -1640,7 +1640,7 @@ function openMandatoryLineModal(){
     if(me) me.line = chosen;
     state.user.line = chosen;
     logAudit("Working Line Selected", shopDisp, state.user.loginId, lineLabel(chosen));
-    notifyAppUpdate("member", "Working Line Selected", `${state.user.name} · ${shopDisp} · ${lineLabel(chosen)}`);
+    pushNotification("member", "Working Line Selected", `${state.user.name} · ${shopDisp} · ${lineLabel(chosen)}`);
     bg.remove();
     saveState(); render();
     showSubmitPopup("Working Line Saved!", `${u.name} · ${shopDisp}`, lineLabel(chosen));
@@ -1898,7 +1898,7 @@ function pushNotification(type, title, detail, roles, byOverride){
 }
 
 function notifyGroupUpdate(type, title, detail){
-  if(location.protocol === "file:" || !state.user) return;
+  if(location.protocol === "file:" || !state.user || !isAdmin()) return;
   if(state.telegram && state.telegram.autoGroupUpdates === false) return;
   fetch("/api/telegram/notify-group", {
     method: "POST",
@@ -3669,7 +3669,7 @@ function render(){
             <button class="menu-item" id="mnuPrintMonthly"><span>🖨 Monthly Report</span><span class="muted">PDF</span></button>
 
             <div class="menu-sec" style="margin-top:8px">Help &amp; Demo</div>
-            <button class="menu-item" id="mnuAiGuide"><span>🤖 ${state.aiLang==="hi"?"वाणी — वॉइस असिस्टेंट":(state.aiLang==="en"?"Vani — Voice Assistant":"Vani / वाणी — Voice")}</span><span class="pill teal">Demo</span></button>
+            <button class="menu-item" id="mnuAiGuide"><span>🦉 ${state.aiLang==="hi"?"वाणी — वॉइस असिस्टेंट":(state.aiLang==="en"?"Vani — Voice Assistant":"Vani / वाणी — Voice")}</span><span class="pill teal">Demo</span></button>
 
             <div class="menu-sec" style="margin-top:8px">Account</div>
             ${!isStandaloneApp() ? `<button class="menu-item" id="mnuInstallApp"><span>📲 Install App</span><span class="pill teal">Home Screen</span></button>` : ""}
@@ -3713,7 +3713,7 @@ function render(){
         ${(canVerifyReports() && pendingCount) ? `<span class="bn-badge">${pendingCount}</span>` : ""}
       </button>
     </nav>
-    <button type="button" class="ai-fab ${!hasUserSeenTour() ? "pulse" : ""} no-print" id="btnAiFab" title="Vani — Hindi &amp; English Voice Assistant" aria-label="Open Vani AI Voice Assistant"><span style="font-size:17px;line-height:1">🤖</span><span>${state.aiLang==="hi"?"वाणी":"Vani"}</span></button>`;
+    <button type="button" class="ai-fab ${!hasUserSeenTour() ? "pulse" : ""} no-print" id="btnAiFab" title="Vani — Hindi &amp; English Voice Assistant" aria-label="Open Vani AI Voice Assistant"><span style="font-size:17px;line-height:1">🦉</span><span>${state.aiLang==="hi"?"वाणी":"Vani"}</span></button>`;
 
   document.getElementById("btnMenu").onclick = () => { state.menuOpen = true; render(); };
   if(document.getElementById("btnAiFab")){
@@ -4609,7 +4609,7 @@ function wireExtraCard(shopKey, shopName){
     });
     state.showExtraForm = false;
     logAudit("Extra Production", shopName, normModel(model), `Shift ${shift} · B:${bodyQty}/D:${doorQty}`);
-    notifyAppUpdate("report", `${shopName} Extra Report`, `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
+    pushNotification("report", `${shopName} Extra Report`, `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
     saveState(); render();
     showSubmitPopup("Extra Production Saved!", `${shopName} · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`);
   };
@@ -4733,7 +4733,7 @@ function wireSubmissionActions(root){
     if(!confirm(`Delete ${s.shopName} entry (${s.model} · B:${s.bodyQty}/D:${s.doorQty})?`)) return;
     state.submissions = state.submissions.filter(x => x.id !== s.id);
     logAudit("Deleted", s.shopName, s.model, `B:${s.bodyQty}/D:${s.doorQty}`);
-    notifyAppUpdate("update", "Entry Deleted", `${s.shopName} · ${s.model} · B:${s.bodyQty}/D:${s.doorQty}`);
+    pushNotification("update", "Entry Deleted", `${s.shopName} · ${s.model} · B:${s.bodyQty}/D:${s.doorQty}`);
     saveState(true); render();
     showSubmitPopup("Entry Deleted!", `${s.shopName} · ${s.model}`, `Body: ${s.bodyQty} · Door: ${s.doorQty}`, "warn");
   });
@@ -4811,7 +4811,7 @@ function openAdminEditModal(sub){
     sub.doorQty = newD;
     sub.note = bg.querySelector("#edNote").value.trim();
     logAudit("Admin Modified", sub.shopName, sub.lotNo && sub.lotNo !== "—" ? sub.lotNo : newM, `B:${newB}/D:${newD}`);
-    notifyAppUpdate("update", "Report Modified", `${sub.shopName} · ${newM} (Shift ${sub.shift}) · B:${newB}/D:${newD}`);
+    pushNotification("update", "Report Modified", `${sub.shopName} · ${newM} (Shift ${sub.shift}) · B:${newB}/D:${newD}`);
     close();
     saveState(); render();
     showSubmitPopup("Record Modified!", `${sub.shopName} · ${newM}`, `Body: ${newB} · Door: ${newD}`);
@@ -5137,7 +5137,7 @@ function renderLotRegisterTab(el){
         state.selectedFabLotId = lotObj.id;
         state.selectedLotTargetId = "";
         logAudit("Lot Registered", "Lot Register", calc.lotRangeLabel, `${model} · Qty ${calc.qty}`);
-        notifyAppUpdate("lot", "New Lot Registered", `${calc.lotRangeLabel} · ${model} (${calc.qty} pcs)`);
+        pushNotification("lot", "New Lot Registered", `${calc.lotRangeLabel} · ${model} (${calc.qty} pcs)`);
         saveState(); render();
         showSubmitPopup("Lot Registered!", `${model} · Group ${calc.group}`, `${calc.lotRangeLabel} (${calc.qty} pcs)`, "ok", "mc", "1. Machine Shop →");
       };
@@ -5154,7 +5154,7 @@ function renderLotRegisterTab(el){
     const res = cascadeDeleteLot(lot);
     const summary = `Deleted ${res.removedSubs} production entry(s)` + (res.trimmedSubs ? `, adjusted ${res.trimmedSubs} downstream entry(s)` : "") + (res.removedExtras ? `, ${res.removedExtras} extra entry(s)` : "");
     logAudit("Admin Deleted Lot & Production", "Lot Register", lot.lotRangeLabel, `${lot.model} · ${summary}`);
-    notifyAppUpdate("lot", "Lot Deleted", `${lot.lotRangeLabel} · ${lot.model} (${summary})`);
+    pushNotification("lot", "Lot Deleted", `${lot.lotRangeLabel} · ${lot.model} (${summary})`);
     saveState(true); render();
     showSubmitPopup("Lot Deleted!", `${lot.lotRangeLabel} · ${lot.model}`, summary, "warn");
   });
@@ -5221,7 +5221,7 @@ function renderLotRegisterTab(el){
         if(s.lotId === lot.id){ s.lotNo = c.lotRangeLabel; s.model = mod; s.group = c.group; }
       });
       logAudit("Admin Modified Lot", "Lot Register", c.lotRangeLabel, `${mod} · Qty ${c.qty}`);
-      notifyAppUpdate("lot", "Lot Modified", `${c.lotRangeLabel} · ${mod} (Qty ${c.qty})`);
+      pushNotification("lot", "Lot Modified", `${c.lotRangeLabel} · ${mod} (Qty ${c.qty})`);
       close();
       saveState(); render();
       showSubmitPopup("Lot Modified!", `${mod} · Group ${c.group}`, `${c.lotRangeLabel} (${c.qty} pcs)`);
@@ -5341,7 +5341,7 @@ function renderStockTab(el){
         if(!m){ notify("err", "Enter Model Name."); render(); return; }
         state.bufferStock[`${sk}__${m}`] = {bodyQty:b, doorQty:d};
       }
-      notifyAppUpdate("update", "Buffer Stock Updated", `Shop: ${shopNameByKey(sk)} · B:${b}/D:${d}`);
+      pushNotification("update", "Buffer Stock Updated", `Shop: ${shopNameByKey(sk)} · B:${b}/D:${d}`);
       saveState(); render();
       showSubmitPopup("Buffer Updated!", `Shop: ${sk.toUpperCase()}`, `Body: ${b} · Door: ${d}`);
     };
@@ -5472,7 +5472,7 @@ function renderTargetsTab(el){
         by: state.user.name
       });
       logAudit("Target Assigned", "Targets", model, `B:${bodyQty}/D:${doorQty} · ${designation}`);
-      notifyAppUpdate("target", "New Target Assigned", `${model} · B:${bodyQty}/D:${doorQty} (${designation})`);
+      pushNotification("target", "New Target Assigned", `${model} · B:${bodyQty}/D:${doorQty} (${designation})`);
       saveState(); render();
       showSubmitPopup("Target Assigned!", `${model} · ${designation}`, `Body: ${bodyQty} · Door: ${doorQty}`);
     };
@@ -5483,7 +5483,7 @@ function renderTargetsTab(el){
     if(!confirm("Delete target?")) return;
     const delT = state.targets.find(t => t.id === b.dataset.deltg);
     state.targets = state.targets.filter(t => t.id !== b.dataset.deltg);
-    if(delT) notifyAppUpdate("target", "Target Deleted", `${delT.model} · B:${delT.bodyQty}/D:${delT.doorQty}`);
+    if(delT) pushNotification("target", "Target Deleted", `${delT.model} · B:${delT.bodyQty}/D:${delT.doorQty}`);
     saveState(); render();
     showSubmitPopup("Target Deleted!", delT ? delT.model : "Target removed", delT ? `Body: ${delT.bodyQty} · Door: ${delT.doorQty}` : "", "warn");
   });
@@ -5647,7 +5647,7 @@ function renderMembersTab(el){
     if(!u) return;
     u.pending = false;
     logAudit("Member Approved", "Members", u.loginId, `${u.name} (${roleLabel(u.role)})`);
-    notifyAppUpdate("member", "Member Approved", `${u.name} (${roleLabel(u.role)}) · ${shopNameByKey(u.shop)} · ${lineLabel(u.line)}`);
+    pushNotification("member", "Member Approved", `${u.name} (${roleLabel(u.role)}) · ${shopNameByKey(u.shop)} · ${lineLabel(u.line)}`);
     saveState(); render();
 
     const appUrl = (location.origin && location.origin !== "null") ? location.origin : "https://trivenialmirah.in";
@@ -5715,7 +5715,7 @@ function renderMembersTab(el){
       const line = document.getElementById("mbLine") ? document.getElementById("mbLine").value : "";
       state.users.push({id:uid(), loginId, name, mobile, telegramChatId, pin, role, shop, line, shift:"AB", responsibility: responsibility || role, blocked:false, pending:false});
       logAudit("Member Added", "Members", loginId, `${name} (${role})`);
-      notifyAppUpdate("member", "New Member Added", `${name} (${roleLabel(role)}) · ${shopNameByKey(shop)} · ${lineLabel(line)}`);
+      pushNotification("member", "New Member Added", `${name} (${roleLabel(role)}) · ${shopNameByKey(shop)} · ${lineLabel(line)}`);
       saveState(); render();
       showSubmitPopup("Member Added!", `${name} (${role.toUpperCase()})`, `Login ID: ${loginId}`);
     };
@@ -5803,7 +5803,7 @@ function renderMembersTab(el){
       if(bg.querySelector("#umLine")) u.line = bg.querySelector("#umLine").value;
       u.telegramChatId = (bg.querySelector("#umTgId") ? bg.querySelector("#umTgId").value.trim() : "");
       u.responsibility = bg.querySelector("#umResp").value.trim();
-      notifyAppUpdate("member", "Member Updated", `${nm} (${roleLabel(u.role)}) · ${shopNameByKey(u.shop)} · ${lineLabel(u.line)}`);
+      pushNotification("member", "Member Updated", `${nm} (${roleLabel(u.role)}) · ${shopNameByKey(u.shop)} · ${lineLabel(u.line)}`);
       close();
       saveState(); render();
       showSubmitPopup("Member Updated!", `${nm} (${u.role.toUpperCase()})`, `ID: ${lid}`);
@@ -6173,7 +6173,7 @@ function renderAdminTab(el){
     ["roles",    "🛡 Roles"],
     ["fields",   "🧩 Fields"],
     ["telegram", "📲 Telegram"],
-    ["ai",       "🤖 AI"],
+    ["ai",       "🦉 AI"],
     ["logs",     "📋 Logs"],
     ["data",     "💾 Data"]
   ];
@@ -6281,7 +6281,7 @@ function renderAdminTab(el){
           </label>
         </div>
         <label class="switch-row" style="margin-top:10px">
-          <span style="color:var(--text);font-size:13px">Auto-push app updates &amp; daily activity to Telegram Group</span>
+          <span style="color:var(--text);font-size:13px">Auto-push app updates &amp; Admin feature changes to Telegram Group</span>
           <input type="checkbox" id="tgAutoGroup" ${(!state.telegram || state.telegram.autoGroupUpdates !== false) ? "checked" : ""}>
         </label>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
@@ -6424,7 +6424,7 @@ function renderAdminTab(el){
     });
     roleObj.perms = newPerms;
     logAudit("Role Permissions Updated", "Admin Control", roleObj.name, Object.keys(newPerms).filter(k => newPerms[k]).join(", ") || "View Only");
-    notifyAppUpdate("update", "Role Permissions Updated", `${roleObj.name} (Level ${roleObj.level})`);
+    notifyAppUpdate("app_update", "Role Permissions Updated", `${roleObj.name} (Level ${roleObj.level}) permissions updated.`);
     saveState(); render();
     showSubmitPopup("Permissions Saved!", `${roleObj.name} (Level ${roleObj.level})`, "Updated live");
   });
@@ -6441,6 +6441,7 @@ function renderAdminTab(el){
     if(!confirm(`Delete custom role "${roleObj.name}"?`)) return;
     state.roles = state.roles.filter(r => r.key !== rKey);
     logAudit("Role Deleted", "Admin Control", roleObj.name, "Custom role removed");
+    notifyAppUpdate("app_update", "Role Removed", `${roleObj.name} removed from role hierarchy.`);
     saveState(); render();
     showSubmitPopup("Role Deleted!", roleObj.name, "Removed from hierarchy", "warn");
   });
@@ -6460,7 +6461,7 @@ function renderAdminTab(el){
       state.roles = ensureRoles(state.roles);
       state.showCreateRole = false;
       logAudit("Role Created", "Admin Control", name, `Level ${level}`);
-      notifyAppUpdate("update", "New Role Created", `${name} (Level ${level})`);
+      notifyAppUpdate("app_update", "New Role Added", `${name} (Level ${level}) added by Admin.`);
       saveState(); render();
       showSubmitPopup("New Role Created!", `${name} (Level ${level})`, "Ready to assign to members");
     };
@@ -6468,10 +6469,20 @@ function renderAdminTab(el){
 
   if(document.getElementById("btnSaveFt")){
     document.getElementById("btnSaveFt").onclick = () => {
-      el.querySelectorAll("[data-ft]").forEach(c => { state.features[c.dataset.ft] = c.checked; });
-      notifyAppUpdate("update", "System Settings Updated", "Admin updated plant feature controls.");
+      const changes = [];
+      const lblMap = Object.fromEntries(switches);
+      el.querySelectorAll("[data-ft]").forEach(c => {
+        const k = c.dataset.ft;
+        const prev = !!state.features[k];
+        if(prev !== c.checked){
+          changes.push(`${c.checked ? "ON" : "OFF"}: ${lblMap[k] || k}`);
+        }
+        state.features[k] = c.checked;
+      });
+      const summary = changes.length ? changes.join("\n") : "Admin updated plant feature controls.";
+      notifyAppUpdate("app_update", "New Feature / Settings Update", summary);
       saveState(); render();
-      showSubmitPopup("Settings Saved!", "System feature switches updated.", "Admin Control");
+      showSubmitPopup("Settings Saved!", "Feature update pushed to Group & Notifications.", "Admin Control");
     };
   }
   if(document.getElementById("btnAddCf")){
@@ -6480,12 +6491,15 @@ function renderAdminTab(el){
       const shop = document.getElementById("cfShop").value;
       if(!label) return;
       state.customFields.push({id:uid(), label, shop, placeholder:""});
+      notifyAppUpdate("app_update", "New Form Field Added", `Field "${label}" added for ${shopNameByKey(shop)}.`);
       saveState(); render();
       showSubmitPopup("Field Added!", label, `Shop: ${shop}`);
     };
   }
   el.querySelectorAll("[data-delcf]").forEach(b => b.onclick = () => {
+    const cfObj = state.customFields.find(x => x.id === b.dataset.delcf);
     state.customFields = state.customFields.filter(x => x.id !== b.dataset.delcf);
+    if(cfObj) notifyAppUpdate("app_update", "Form Field Removed", `Field "${cfObj.label}" removed from ${shopNameByKey(cfObj.shop)}.`);
     saveState(); render();
     showSubmitPopup("Field Deleted!", "Custom form field removed.", "", "warn");
   });
@@ -6844,7 +6858,7 @@ function cleanSpeechText(text){
   // Strip emojis, arrows, and < > (prevents iOS 26 / macOS 26 Safari speechSynthesis freeze bug)
   return String(text || "")
     .replace(/[<>]/g, " ")
-    .replace(/[🤖📲📄⬇🖨⚙🛡🧩📋💾🔔🏠🏭📦📊✓→←•*🎙🔇🔊▶✕⚠👍👎]/g, " ")
+    .replace(/[🦉🤖📲📄⬇🖨⚙🛡🧩📋💾🔔🏠🏭📦📊✓→←•*🎙🔇🔊▶✕⚠👍👎]/g, " ")
     .replace(/☰/g, "Menu ")
     .replace(/\s+/g, " ")
     .trim();
@@ -7219,7 +7233,7 @@ function renderTourBar(){
   bar.className = "tour-bar no-print";
   bar.innerHTML = `
     <div class="tour-top" style="flex-wrap:wrap">
-      <span class="tour-step-pill">🤖 ${mode==="hi" ? "वाणी डेमो" : "Vani Demo"} ${state.tourStep + 1} / ${AI_TOUR_STEPS.length}</span>
+      <span class="tour-step-pill">🦉 ${mode==="hi" ? "वाणी डेमो" : "Vani Demo"} ${state.tourStep + 1} / ${AI_TOUR_STEPS.length}</span>
       <div style="display:flex;gap:5px;align-items:center">
         ${aiLangSegHtml()}
         <button type="button" class="sm" id="btnTourSpeak" title="Replay voice" style="background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.25);color:#fff;padding:0 8px">🔊</button>
@@ -7267,7 +7281,7 @@ function renderTourBar(){
       showSubmitPopup(
         mode==="hi" ? "डेमो पूरा हुआ!" : "Demo Complete!",
         mode==="hi" ? "मदद के लिए कभी भी वाणी पर टैप करें।" : "Vani is ready whenever you need help.",
-        mode==="hi" ? "🤖 वाणी तैयार है" : "Tap 🤖 Vani anytime"
+        mode==="hi" ? "🦉 वाणी तैयार है" : "Tap 🦉 Vani anytime"
       );
     }else{
       state.tourStep++;
@@ -7668,7 +7682,7 @@ function openAiGuideModal(keepChat=false){
     <div class="modal-box ai-sheet">
       <div class="card-hd" style="margin-bottom:0;gap:6px">
         <div style="display:flex;align-items:center;gap:7px">
-          <span style="font-size:20px">🤖</span>
+          <span style="font-size:20px">🦉</span>
           <h2 style="font-size:15px">${mode==="hi" ? "वाणी — AI गाइड" : (mode==="en" ? "Vani — AI Guide" : "Vani / वाणी")}</h2>
         </div>
         <div style="display:flex;gap:5px;align-items:center">
