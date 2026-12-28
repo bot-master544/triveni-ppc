@@ -47,14 +47,13 @@ _tg_notify_lock = threading.Lock()
 _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 
-APP_VERSION = "2026.12.28-v3"
-APP_UPDATE_TITLE = "App Update — 🦉 Vani AI & Focused Group Alerts"
+APP_VERSION = "2026.12.28-v4"
+APP_UPDATE_TITLE = "App Update — 🦉 Vani AI on Login & Registration Pages"
 APP_UPDATE_NOTES = (
-    "• Updated AI tab & Vani voice assistant icon to 🦉.\n"
-    "• Telegram Group alerts now fire ONLY for App Updates, Admin feature/role changes, and Admin update broadcasts (no daily report spam).\n"
-    "• Supervisors select their working line (Body / Door / Both) once on login — saved permanently in profile.\n"
-    "• Supervisors report Body or Door for their assigned shop; Plant Incharge reports for every shop.\n"
-    "• Notification History supports Delete History & single-item delete."
+    "• Added 🦉 Vani AI Voice Assistant directly on the Login & New Registration pages to guide new members step-by-step (in English & Hindi).\n"
+    "• Interactive 4-step Registration Guide + live 'What's my next step?' helper for Telegram Bot linking, Group joining, OTP verification, and Password setup.\n"
+    "• Updated AI tab & Vani assistant icon to 🦉.\n"
+    "• Telegram Group alerts send ONLY for App Updates, Admin feature/role changes, and Admin update broadcasts."
 )
 
 _last_backup_date = None
@@ -2062,6 +2061,80 @@ def api_ai_stt():
         code = 429 if err == "rate_limit" else 502
         return jsonify({"ok": False, "fallback": True, "reason": "rate_limit" if err == "rate_limit" else "upstream", "error": err}), code
     return jsonify({"ok": True, "text": text, "model": model, "lang": lang})
+
+
+@app.route("/api/ai/public-chat", methods=["POST"])
+def api_ai_public_chat():
+    """Plant-data-free public Vani endpoint for Login, Registration, and Password Reset help."""
+    client_ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "guest").split(",")[0].strip()
+    if not _ai_check_rate_limit(f"pub:{client_ip}"):
+        return jsonify({"ok": False, "fallback": True, "reason": "rate_limit", "error": "Please wait a moment."}), 429
+    api_key, _ = _get_gemini_api_key()
+    if not api_key:
+        return jsonify({"ok": False, "fallback": True, "reason": "no_key", "error": "Gemini key not configured."}), 503
+
+    body = request.get_json(silent=True) or {}
+    query = str(body.get("query", "")).strip()[:400]
+    if not query:
+        return jsonify({"ok": False, "error": "Empty query."}), 400
+    lang = str(body.get("lang", "both")).strip().lower()
+    if lang not in ("hi", "en", "both"):
+        lang = "both"
+    auth_mode = str(body.get("authMode", "choice")).strip().lower()
+    history = body.get("history") if isinstance(body.get("history"), list) else []
+
+    sys_prompt = (
+        "You are Vani (वाणी), the friendly bilingual (English + Hindi) onboarding assistant for the Triveni Almirah PPC app login and registration pages.\n"
+        "You ONLY help new and existing members with:\n"
+        "1. New Registration steps: Enter Full Name -> 10-digit Mobile No. -> check auto-filled User ID -> tap '1. Link @TriveniUnit5Bot' and tap Start in Telegram, return and tap Verify -> tap '2. Join Plant Telegram Group' -> tap '3. Send OTP for Verification', enter the 6-digit OTP sent privately by @TriveniUnit5Bot and tap Verify OTP -> select Shop, Role, Working Line (Body / Door / Both, or leave unassigned to pick on first login), set a 4+ character password -> Submit Registration.\n"
+        "2. Approval: After submitting, Admin or Manager approves the account and sends a private Telegram confirmation message.\n"
+        "3. Sign In: Tap 'Log In (Existing User)', enter User ID and Password, then tap Sign In.\n"
+        "4. Forgot Password: Tap 'Forgot Password?', enter User ID, exact Full Name, and registered 10-digit Mobile No. to receive a 6-digit private OTP via @TriveniUnit5Bot (valid 10 minutes).\n"
+        "5. Working Line: Each shop has Body Line and Door Line; supervisors select their line once and it saves permanently in their profile.\n"
+        "6. App Install: Tap '📲 Install' banner or browser 'Add to Home Screen'.\n"
+        "STRICT RULES: Never mention or guess any factory stock, lots, member names, or internal data. If asked for plant data, politely ask them to sign in first.\n"
+        "Reply concisely (1-2 short sentences per language, ideal for spoken readout).\n"
+        "Return ONLY valid JSON with keys:\n"
+        '{"textEn":"concise English answer","textHi":"संक्षिप्त हिन्दी (Devanagari) उत्तर","authMode":"register|login|forgot|choice|null","labelEn":"short button label or empty","labelHi":"छोटा बटन लेबल या खाली"}\n'
+        f"Current screen: {auth_mode}. Preferred language: {lang}."
+    )
+
+    ok, raw_reply, model, err = _call_gemini_chat(api_key, sys_prompt, history, query, max_tokens=360, json_mode=True)
+    if not ok:
+        code = 429 if err == "rate_limit" else 502
+        return jsonify({"ok": False, "fallback": True, "reason": "rate_limit" if err == "rate_limit" else "upstream", "error": err}), code
+
+    parsed = _extract_ai_json(raw_reply)
+    valid_auth = {"register", "login", "forgot", "choice"}
+    if parsed:
+        text_en = str(parsed.get("textEn") or parsed.get("text") or "").strip()[:500]
+        text_hi = str(parsed.get("textHi") or "").strip()[:500]
+        am = str(parsed.get("authMode") or "").strip().lower()
+        am = am if am in valid_auth else None
+        lbl_en = str(parsed.get("labelEn") or "").strip()[:45] if am else ""
+        lbl_hi = str(parsed.get("labelHi") or "").strip()[:45] if am else ""
+        if not text_en and text_hi:
+            text_en = text_hi
+        if not text_hi and text_en:
+            text_hi = text_en
+    else:
+        clean_raw = str(raw_reply).strip()[:500]
+        text_en = clean_raw
+        text_hi = clean_raw
+        am = None
+        lbl_en = ""
+        lbl_hi = ""
+
+    return jsonify({
+        "ok": True,
+        "textEn": text_en,
+        "textHi": text_hi,
+        "authMode": am,
+        "labelEn": lbl_en,
+        "labelHi": lbl_hi,
+        "model": model,
+        "source": "gemini",
+    })
 
 
 @app.route("/api/ai/chat", methods=["POST"])

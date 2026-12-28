@@ -855,6 +855,8 @@ body.dark .subtab-btn.active{background:#0d9488;border-color:#14b8a6;color:#fff!
 .chart-dot.b{background:#0284c7}
 
 /* === AI VOICE GUIDE & INTERACTIVE DEMO === */
+body:not(.has-bottom-nav) .ai-fab{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+body:not(.has-bottom-nav) .tour-bar{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 .ai-fab{
   position:fixed;right:14px;bottom:calc(82px + env(safe-area-inset-bottom,0px));z-index:65;
   height:44px;padding:0 14px;border-radius:999px;border:0;
@@ -2272,6 +2274,7 @@ function syncFromServer(forceFull){
 function loadState(){
   loadOfflineQueue();
   loadRegDraft();
+  loadUserAiPref(null);
   try{
     const raw = localStorage.getItem(LS_KEY) || localStorage.getItem("triveni.ppc.v8") || localStorage.getItem("triveni.ppc.v7") || localStorage.getItem("triveni.ppc.v6");
     if(raw) applyPayload(JSON.parse(raw));
@@ -2968,7 +2971,24 @@ function render(){
     const authHeader = `
       <div class="app-bar">
         <div class="bar-left">${logoSvg(30)}<div class="bar-titles"><div class="bar-screen">${esc(COMPANY)}</div><div class="bar-sub">${location.protocol==="file:" ? "⚠ Offline File Mode" : "Production Planning &amp; Control"}</div></div></div>
+        <div class="bar-right">
+          <button class="notif-btn" id="btnAuthTheme" title="Toggle Dark Mode"><span>${isDarkMode() ? "☀️" : "🌙"}</span></button>
+          <button class="home-btn" id="btnAuthAiHelp" title="Registration &amp; Login Help (Vani AI)">🦉 ${state.aiLang==="hi"?"मदद":"Help"}</button>
+        </div>
       </div>`;
+    const authAiFabHtml = `<button type="button" class="ai-fab pulse no-print" id="btnAiFab" title="Vani — Registration &amp; Login AI Guide" aria-label="Open Vani Registration Assistant"><span style="font-size:17px;line-height:1">🦉</span><span>${state.aiLang==="hi"?"वाणी मदद":"Vani Help"}</span></button>`;
+    const wireAuthAiControls = () => {
+      const thBtn = document.getElementById("btnAuthTheme");
+      if(thBtn) thBtn.onclick = toggleDarkMode;
+      const hdAi = document.getElementById("btnAuthAiHelp");
+      if(hdAi) hdAi.onclick = () => openAiGuideModal();
+      const fab = document.getElementById("btnAiFab");
+      if(fab) fab.onclick = () => openAiGuideModal();
+      const chAi = document.getElementById("btnChoiceAiGuide");
+      if(chAi) chAi.onclick = () => openAiGuideModal();
+      const regAi = document.getElementById("btnRegAiGuide");
+      if(regAi) regAi.onclick = () => openAiGuideModal();
+    };
     const toastHtml = state.toast ? `<div class="toast ${state.toast.kind}" style="margin-bottom:10px"><span>${esc(state.toast.text)}</span><button id="btnAuthToastX">✕</button></div>` : "";
 
     if(state.authMode === "choice"){
@@ -2996,9 +3016,15 @@ function render(){
               </div>
               <span style="font-size:18px;font-weight:800;color:#fff">→</span>
             </button>
+
+            <button type="button" class="ghost btn-block" style="margin-top:12px;height:40px;font-size:13px" id="btnChoiceAiGuide">
+              🦉 ${state.aiLang==="hi" ? "रजिस्ट्रेशन कैसे करें? वाणी से पूछें" : "How to Register? Ask Vani AI (EN / हिन्दी)"}
+            </button>
           </div>
-        </div>`;
+        </div>
+        ${authAiFabHtml}`;
       wireInstallBanner();
+      wireAuthAiControls();
       if(document.getElementById("btnAuthToastX")) document.getElementById("btnAuthToastX").onclick = () => { state.toast = null; render(); };
       document.getElementById("btnChoiceReg").onclick = () => { state.authMode = "register"; state.toast = null; fetchPublicRoles(); render(); };
       document.getElementById("btnChoiceLogin").onclick = () => { state.authMode = "login"; state.toast = null; render(); };
@@ -3011,9 +3037,12 @@ function render(){
         <div class="login-wrap" style="max-width:430px;margin:5vh auto">
           ${toastHtml}
           <div class="card">
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
-              ${logoSvg(34)}
-              <h2 style="font-size:16px">New Registration</h2>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+              <div style="display:flex;align-items:center;gap:10px">
+                ${logoSvg(34)}
+                <h2 style="font-size:16px">New Registration</h2>
+              </div>
+              <button type="button" class="sm teal" id="btnRegAiGuide">🦉 ${state.aiLang==="hi" ? "गाइड" : "Guide Me"}</button>
             </div>
             <div class="form-grid">
               <label class="span2 step-box">Full Name *
@@ -3090,7 +3119,8 @@ function render(){
               <button type="button" class="link-btn" id="goBackLogin">← Back</button>
             </div>
           </div>
-        </div>`;
+        </div>
+        ${authAiFabHtml}`;
 
       const nmEl   = document.getElementById("regName");
       const mobEl  = document.getElementById("regMobile");
@@ -3308,6 +3338,7 @@ function render(){
       pinEl.oninput = syncRegSteps;
       pin2El.oninput = syncRegSteps;
 
+      wireAuthAiControls();
       syncRegSteps();
       if(d.loginId && !d.botLinked) checkBotLink(true);
 
@@ -3430,8 +3461,10 @@ function render(){
               <a id="fpBotLink" href="https://t.me/${TELEGRAM_BOT_USERNAME}" target="_blank" rel="noopener" class="link-btn" style="text-decoration:none;color:#0088cc">🔒 Start @${TELEGRAM_BOT_USERNAME} (Private)</a>
             </div>
           </div>
-        </div>`;
+        </div>
+        ${authAiFabHtml}`;
 
+      wireAuthAiControls();
       document.getElementById("goBackLoginFp").onclick = () => { state.authMode = "login"; state.otpResetStep = 1; state.toast = null; render(); };
       if(document.getElementById("btnAuthToastX")) document.getElementById("btnAuthToastX").onclick = () => { state.toast = null; render(); };
 
@@ -3533,8 +3566,10 @@ function render(){
             <button type="button" class="link-btn" id="btnGoForgot">Forgot Password?</button>
           </div>
         </div>
-      </div>`;
+      </div>
+      ${authAiFabHtml}`;
     wireInstallBanner();
+    wireAuthAiControls();
     if(document.getElementById("btnAuthToastX")) document.getElementById("btnAuthToastX").onclick = () => { state.toast = null; render(); };
     document.getElementById("btnGoReg").onclick = () => { state.authMode = "choice"; state.toast = null; render(); };
     document.getElementById("btnGoForgot").onclick = () => { state.authMode = "forgot"; state.toast = null; render(); };
@@ -3564,6 +3599,9 @@ function render(){
               return;
             }
             state.user = j.user;
+            state.tourStep = -1;
+            _aiChatHistory = [];
+            const oldTb = document.querySelector(".tour-bar"); if(oldTb) oldTb.remove();
             loadUserAiPref(j.user);
             state.tab = "home";
             state.menuOpen = false;
@@ -6762,8 +6800,7 @@ function markUserSeenTour(){
 }
 
 function loadUserAiPref(userObj){
-  const u = userObj || state.user;
-  if(!u) return;
+  const u = userObj || state.user || null;
   let lang = "";
   let voice = undefined;
   try{
@@ -6773,10 +6810,10 @@ function loadUserAiPref(userObj){
       if(typeof saved.voice === "boolean") voice = saved.voice;
     }
   }catch(e){}
-  if(!lang && (u.aiLang === "en" || u.aiLang === "hi" || u.aiLang === "both")){
+  if(u && !lang && (u.aiLang === "en" || u.aiLang === "hi" || u.aiLang === "both")){
     lang = u.aiLang;
   }
-  if(typeof voice !== "boolean" && typeof u.aiVoice === "boolean"){
+  if(u && typeof voice !== "boolean" && typeof u.aiVoice === "boolean"){
     voice = u.aiVoice;
   }
   state.aiLang = normalizeAiLang(lang || "both");
@@ -6792,10 +6829,10 @@ function saveUserAiPref(lang, voice, skipServerSave=false){
   state.aiVoice = cleanVoice;
   if(cleanLang === "hi") _aiMicLang = "hi-IN";
   else if(cleanLang === "en") _aiMicLang = "en-IN";
+  try{
+    localStorage.setItem(aiPrefKey(state.user || null), JSON.stringify({lang: cleanLang, voice: cleanVoice}));
+  }catch(e){}
   if(state.user){
-    try{
-      localStorage.setItem(aiPrefKey(state.user), JSON.stringify({lang: cleanLang, voice: cleanVoice}));
-    }catch(e){}
     const me = state.users.find(u => u.id === state.user.id);
     if(me){
       me.aiLang = cleanLang;
@@ -7210,14 +7247,50 @@ const AI_TOUR_STEPS = [
   }
 ];
 
+const AI_REG_TOUR_STEPS = [
+  {
+    authMode: "register",
+    titleEn: "1. Enter Full Name, Mobile & User ID",
+    txtEn: "Type your Full Name and 10-digit Mobile Number. A simple User ID is created automatically — remember this User ID for signing in later.",
+    titleHi: "1. पूरा नाम, मोबाइल और यूज़र आईडी भरें",
+    txtHi: "अपना पूरा नाम और 10 अंकों का मोबाइल नंबर लिखें। यूज़र आईडी अपने आप बन जाएगी — इसे याद रखें, इसी से लॉगिन होगा।"
+  },
+  {
+    authMode: "register",
+    titleEn: "2. Link @TriveniUnit5Bot & Join Plant Group",
+    txtEn: "Tap '1. Link @TriveniUnit5Bot', tap Start in Telegram, then come back and tap Verify. Next, tap '2. Join Plant Telegram Group' to get app updates.",
+    titleHi: "2. @TriveniUnit5Bot लिंक करें और ग्रुप जॉइन करें",
+    txtHi: "'1. Link @TriveniUnit5Bot' दबाएं, टेलीग्राम में Start दबाएं, फिर वापस आकर Verify दबाएं। इसके बाद '2. Join Plant Telegram Group' दबाकर ग्रुप जॉइन करें।"
+  },
+  {
+    authMode: "register",
+    titleEn: "3. Verify Mobile via 6-Digit Telegram OTP",
+    txtEn: "Tap 'Send OTP for Verification'. Open @TriveniUnit5Bot on Telegram to see your private 6-digit OTP, enter it here, and tap Verify OTP.",
+    titleHi: "3. टेलीग्राम OTP से मोबाइल वेरिफाई करें",
+    txtHi: "'Send OTP for Verification' दबाएं। टेलीग्राम पर @TriveniUnit5Bot से 6 अंकों का प्राइवेट OTP आएगा — उसे यहाँ डालकर Verify OTP दबाएं।"
+  },
+  {
+    authMode: "register",
+    titleEn: "4. Pick Shop, Role, Line, Password & Submit",
+    txtEn: "Choose your Shop, Role, Working Line (Body, Door, or Both), and create a 4+ character Password. Tap Submit Registration — Admin or Manager will approve and notify you on Telegram!",
+    titleHi: "4. शॉप, रोल, वर्किंग लाइन, पासवर्ड चुनें और सबमिट करें",
+    txtHi: "अपनी शॉप, रोल, वर्किंग लाइन (बॉडी, डोर या दोनों) चुनें और 4+ अक्षरों का पासवर्ड बनाएं। Submit Registration दबाएं — एडमिन/मैनेजर अप्रूव होते ही टेलीग्राम पर मैसेज भेजेंगे!"
+  }
+];
+
+function getActiveTourSteps(){
+  return state.user ? AI_TOUR_STEPS : AI_REG_TOUR_STEPS;
+}
+
 function renderTourBar(){
   const existing = document.querySelector(".tour-bar");
   if(existing) existing.remove();
-  if(state.tourStep < 0 || state.tourStep >= AI_TOUR_STEPS.length || !state.user) return;
+  const steps = getActiveTourSteps();
+  if(state.tourStep < 0 || state.tourStep >= steps.length) return;
 
-  const step = AI_TOUR_STEPS[state.tourStep];
+  const step = steps[state.tourStep];
   const mode = normalizeAiLang(state.aiLang);
-  const isLast = state.tourStep === AI_TOUR_STEPS.length - 1;
+  const isLast = state.tourStep === steps.length - 1;
 
   const titleHtml = mode === "hi"
     ? esc(step.titleHi)
@@ -7233,7 +7306,7 @@ function renderTourBar(){
   bar.className = "tour-bar no-print";
   bar.innerHTML = `
     <div class="tour-top" style="flex-wrap:wrap">
-      <span class="tour-step-pill">🦉 ${mode==="hi" ? "वाणी डेमो" : "Vani Demo"} ${state.tourStep + 1} / ${AI_TOUR_STEPS.length}</span>
+      <span class="tour-step-pill">🦉 ${mode==="hi" ? "वाणी डेमो" : "Vani Demo"} ${state.tourStep + 1} / ${steps.length}</span>
       <div style="display:flex;gap:5px;align-items:center">
         ${aiLangSegHtml()}
         <button type="button" class="sm" id="btnTourSpeak" title="Replay voice" style="background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.25);color:#fff;padding:0 8px">🔊</button>
@@ -7256,7 +7329,7 @@ function renderTourBar(){
       saveUserAiPref(btn.dataset.ailang, state.aiVoice);
       renderTourBar();
       const fabSpan = document.querySelector("#btnAiFab span:last-child");
-      if(fabSpan) fabSpan.textContent = state.aiLang === "hi" ? "वाणी" : "Vani";
+      if(fabSpan) fabSpan.textContent = state.user ? (state.aiLang === "hi" ? "वाणी" : "Vani") : (state.aiLang === "hi" ? "वाणी मदद" : "Vani Help");
     };
   });
   bar.querySelector("#btnTourSpeak").onclick = speakCurrent;
@@ -7291,8 +7364,18 @@ function renderTourBar(){
 }
 
 function goTourStep(){
-  const step = AI_TOUR_STEPS[state.tourStep];
+  const steps = getActiveTourSteps();
+  const step = steps[state.tourStep];
   if(!step) return;
+  if(!state.user){
+    if(step.authMode){
+      state.authMode = step.authMode;
+      if(step.authMode === "register") fetchPublicRoles();
+    }
+    render();
+    renderTourBar();
+    return;
+  }
   if(step.tab === "reports" && !canViewReports()){
     state.tab = "home";
   }else{
@@ -7313,8 +7396,274 @@ function formatAiReplyText(ans){
   };
 }
 
+function aiBuildRegNextStep(){
+  const d = state.regDraft || {};
+  const hasName = String(d.name || "").trim().length >= 2;
+  const hasMob = cleanPhone(d.mobile).length >= 10;
+  const hasUid = String(d.loginId || "").trim().length >= 2;
+  if(state.authMode !== "register"){
+    return {
+      confident: true, source: "local",
+      textEn: "Tap 'New Registration' first. Then enter your Full Name, 10-digit Mobile No., link @TriveniUnit5Bot, join the Plant Group, verify OTP, choose your Shop & Role, set a password, and submit!",
+      textHi: "सबसे पहले 'New Registration' पर टैप करें। फिर पूरा नाम, 10 अंकों का मोबाइल नंबर भरें, @TriveniUnit5Bot लिंक करें, प्लांट ग्रुप जॉइन करें, OTP वेरिफाई करें, शॉप और रोल चुनें, पासवर्ड सेट करें और सबमिट करें!",
+      authMode: "register",
+      labelEn: "Open Registration Form →",
+      labelHi: "रजिस्ट्रेशन फॉर्म खोलें →"
+    };
+  }
+  if(!hasName){
+    return {
+      confident: true, source: "local",
+      textEn: "Step 1: Type your Full Name in the first box. Once entered, the Mobile Number box will appear automatically.",
+      textHi: "स्टेप 1: पहले बॉक्स में अपना पूरा नाम लिखें। नाम लिखते ही मोबाइल नंबर का बॉक्स अपने आप खुल जाएगा।",
+      goTab: null, labelEn: "", labelHi: ""
+    };
+  }
+  if(!hasMob){
+    return {
+      confident: true, source: "local",
+      textEn: "Step 2: Enter your 10-digit Mobile Number. Your User ID will auto-fill right below it.",
+      textHi: "स्टेप 2: अपना 10 अंकों का मोबाइल नंबर भरें। इसके नीचे आपका यूज़र आईडी अपने आप बन जाएगा।",
+      goTab: null, labelEn: "", labelHi: ""
+    };
+  }
+  if(!hasUid){
+    return {
+      confident: true, source: "local",
+      textEn: "Step 3: Enter a short User ID (letters or numbers, no spaces, e.g. rahul01). Remember it for signing in later.",
+      textHi: "स्टेप 3: एक छोटा यूज़र आईडी लिखें (बिना स्पेस के, जैसे rahul01)। लॉगिन के लिए इसे याद रखें।",
+      goTab: null, labelEn: "", labelHi: ""
+    };
+  }
+  if(!d.botLinked){
+    return {
+      confident: true, source: "local",
+      textEn: `Step 4: Tap '1. Link @${TELEGRAM_BOT_USERNAME}', press Start in Telegram, then come back here and tap Verify.`,
+      textHi: `स्टेप 4: '1. Link @${TELEGRAM_BOT_USERNAME}' दबाएं, टेलीग्राम में Start दबाएं, फिर वापस आकर Verify बटन दबाएं।`,
+      goTab: null, labelEn: "", labelHi: ""
+    };
+  }
+  if(!d.grpJoined){
+    return {
+      confident: true, source: "local",
+      textEn: "Step 5: Bot is linked! Now tap '2. Join Plant Telegram Group' to join the group and unlock OTP verification.",
+      textHi: "स्टेप 5: बॉट लिंक हो गया है! अब '2. Join Plant Telegram Group' दबाकर ग्रुप जॉइन करें, फिर OTP सेक्शन खुल जाएगा।",
+      goTab: null, labelEn: "", labelHi: ""
+    };
+  }
+  if(!d.otpSent){
+    return {
+      confident: true, source: "local",
+      textEn: `Step 6: Tap '📩 Send OTP for Verification'. A 6-digit OTP will arrive privately in your @${TELEGRAM_BOT_USERNAME} Telegram chat.`,
+      textHi: `स्टेप 6: '📩 Send OTP for Verification' दबाएं। आपके @${TELEGRAM_BOT_USERNAME} टेलीग्राम चैट में 6 अंकों का OTP आएगा।`,
+      goTab: null, labelEn: "", labelHi: ""
+    };
+  }
+  if(!d.otpVerified){
+    return {
+      confident: true, source: "local",
+      textEn: "Step 7: Check Telegram for the 6-digit OTP from @TriveniUnit5Bot, type it into the OTP box, and tap 'Verify OTP'.",
+      textHi: "स्टेप 7: टेलीग्राम पर @TriveniUnit5Bot से आया 6 अंकों का OTP यहाँ लिखें और 'Verify OTP' दबाएं।",
+      goTab: null, labelEn: "", labelHi: ""
+    };
+  }
+  const p1 = String(d.pin || "").trim();
+  const p2 = String(d.pin2 || "").trim();
+  if(p1.length < 4 || p1 !== p2){
+    return {
+      confident: true, source: "local",
+      textEn: "Final Step: Select your Shop, Role, and Working Line (Body / Door / Both), enter a Password (at least 4 characters) in both password boxes, then tap Submit Registration!",
+      textHi: "आखिरी स्टेप: अपनी शॉप, रोल और वर्किंग लाइन (बॉडी / डोर / दोनों) चुनें, दोनों बॉक्स में एक जैसा 4+ अक्षरों का पासवर्ड लिखें और Submit Registration दबाएं!",
+      goTab: null, labelEn: "", labelHi: ""
+    };
+  }
+  return {
+    confident: true, source: "local",
+    textEn: "Everything is ready! Tap 'Submit Registration' now. Admin or Manager will approve your account and send a confirmation on Telegram.",
+    textHi: "सब कुछ तैयार है! अब 'Submit Registration' दबाएं। एडमिन या मैनेजर अप्रूव करते ही टेलीग्राम पर मैसेज भेजेंगे।",
+    goTab: null, labelEn: "", labelHi: ""
+  };
+}
+
+function getAuthAiAnswer(raw){
+  const q = aiNormalizeDigits(raw).toLowerCase();
+  const hasAny = (words) => words.some(w => q.includes(w));
+
+  // Language switching
+  if(hasAny(["speak in hindi", "hindi me", "hindi mein", "only hindi", "switch to hindi", "हिंदी में", "हिन्दी में", "sirf hindi"])){
+    saveUserAiPref("hi", state.aiVoice);
+    return {
+      confident: true, source: "local",
+      textEn: "Switched Vani to Hindi voice.",
+      textHi: "अब मैं केवल हिन्दी में बोलकर और लिखकर मदद करूँगी।",
+      goTab: null, labelEn: "", labelHi: "", langChanged: true
+    };
+  }
+  if(hasAny(["speak in english", "english me", "english mein", "only english", "switch to english", "इंग्लिश में", "अंग्रेजी में", "sirf english"])){
+    saveUserAiPref("en", state.aiVoice);
+    return {
+      confident: true, source: "local",
+      textEn: "Switched Vani to English voice.",
+      textHi: "अब मैं केवल अंग्रेजी में बोलकर और लिखकर मदद करूँगी।",
+      goTab: null, labelEn: "", labelHi: "", langChanged: true
+    };
+  }
+  if(hasAny(["both language", "hindi and english", "english and hindi", "dono", "both mode", "दोनों भाषा", "दोनों में"])){
+    saveUserAiPref("both", state.aiVoice);
+    return {
+      confident: true, source: "local",
+      textEn: "Vani is now set to Both English and Hindi.",
+      textHi: "अब वाणी अंग्रेजी और हिन्दी दोनों में बोलकर बताएगी।",
+      goTab: null, labelEn: "", labelHi: "", langChanged: true
+    };
+  }
+  if(hasAny(["dark mode", "डार्क मोड", "night mode"])){
+    return { confident: true, source: "local", autoAction: "dark", textEn: "Turning on Dark Mode.", textHi: "डार्क मोड चालू कर रही हूँ।", goTab: null, labelEn: "", labelHi: "" };
+  }
+  if(hasAny(["light mode", "लाइट मोड", "day mode"])){
+    return { confident: true, source: "local", autoAction: "light", textEn: "Turning on Light Mode.", textHi: "लाइट मोड चालू कर रही हूँ।", goTab: null, labelEn: "", labelHi: "" };
+  }
+  if(hasAny(["demo", "tour", "step by step", "guide me", "डेमो", "गाइड"])){
+    return { confident: true, source: "local", autoAction: "demo", textEn: "Starting the 4-step voice Registration Guide.", textHi: "4 स्टेप वॉइस रजिस्ट्रेशन गाइड शुरू कर रही हूँ।", goTab: null, labelEn: "", labelHi: "" };
+  }
+
+  // Live "next step" check
+  if(hasAny(["next step", "what next", "agla", "ab kya", "stuck", "अगला", "अब क्या", "आगे क्या"])){
+    return aiBuildRegNextStep();
+  }
+
+  // Telegram Bot linking help
+  if(hasAny(["bot", "link", "verify bot", "start", "बॉट", "लिंक", "वेरिफाई नहीं"])){
+    return {
+      confident: true, source: "local",
+      textEn: `Tap '1. Link @${TELEGRAM_BOT_USERNAME}', press Start in Telegram (or send your exact User ID to the bot), then return here and tap Verify. Make sure Telegram is installed on your phone.`,
+      textHi: `'1. Link @${TELEGRAM_BOT_USERNAME}' दबाएं, टेलीग्राम में Start दबाएं (या बॉट को अपना यूज़र आईडी भेजें), फिर वापस आकर Verify बटन दबाएं। फोन में टेलीग्राम ऐप इंस्टॉल होना चाहिए।`,
+      authMode: state.authMode === "register" ? null : "register",
+      labelEn: state.authMode === "register" ? "" : "Open Registration →",
+      labelHi: state.authMode === "register" ? "" : "रजिस्ट्रेशन खोलें →"
+    };
+  }
+
+  // Telegram Group help
+  if(hasAny(["group", "ग्रुप", "join"])){
+    return {
+      confident: true, source: "local",
+      textEn: "Tap '2. Join Plant Telegram Group' to open the Triveni Plant Group in Telegram and join it. After joining, return to the app to unlock Mobile OTP verification.",
+      textHi: "'2. Join Plant Telegram Group' दबाकर टेलीग्राम में त्रिवेणी प्लांट ग्रुप जॉइन करें। ग्रुप जॉइन करते ही मोबाइल OTP का ऑप्शन खुल जाएगा।",
+      authMode: state.authMode === "register" ? null : "register",
+      labelEn: state.authMode === "register" ? "" : "Open Registration →",
+      labelHi: state.authMode === "register" ? "" : "रजिस्ट्रेशन खोलें →"
+    };
+  }
+
+  // Mobile OTP help
+  if(hasAny(["otp", "code", "sms", "ओटीपी", "कोड", "नहीं आया", "not received"])){
+    return {
+      confident: true, source: "local",
+      textEn: `Registration & Password Reset OTPs are sent privately on Telegram by @${TELEGRAM_BOT_USERNAME} (not by SMS). Link the bot first, tap Send OTP, check your private chat with @${TELEGRAM_BOT_USERNAME}, and enter the 6-digit code within 10 minutes.`,
+      textHi: `OTP एसएमएस पर नहीं बल्कि टेलीग्राम में @${TELEGRAM_BOT_USERNAME} के प्राइवेट चैट में आता है। पहले बॉट लिंक करें, फिर Send OTP दबाएं और 10 मिनट के अंदर 6 अंकों का कोड भरकर Verify OTP दबाएं।`,
+      goTab: null, labelEn: "", labelHi: ""
+    };
+  }
+
+  // Working line / shop / role
+  if(hasAny(["line", "body", "door", "shop", "role", "supervisor", "लाइन", "बॉडी", "डोर", "शॉप", "रोल", "सुपरवाइजर"])){
+    return {
+      confident: true, source: "local",
+      textEn: "Choose your assigned Shop (Machine Shop, Fabrication, Powder Coating, or Fitting) and Role. Each shop has Body Line & Door Line — you can pick your Working Line during registration or on your first login, and it saves permanently in your profile.",
+      textHi: "अपनी शॉप (मशीन शॉप, फैब्रिकेशन, पाउडर कोटिंग या फिटिंग) और रोल चुनें। हर शॉप में बॉडी लाइन और डोर लाइन होती है — आप रजिस्ट्रेशन में या पहली बार लॉगिन करने पर अपनी वर्किंग लाइन चुन सकते हैं, जो प्रोफाइल में सेव हो जाएगी।",
+      authMode: state.authMode === "register" ? null : "register",
+      labelEn: state.authMode === "register" ? "" : "Open Registration →",
+      labelHi: state.authMode === "register" ? "" : "रजिस्ट्रेशन खोलें →"
+    };
+  }
+
+  // Pending approval
+  if(hasAny(["approv", "pending", "wait", "मंजूरी", "अप्रूव", "पेंडिंग", "कब खुलेगा"])){
+    return {
+      confident: true, source: "local",
+      textEn: "After submitting registration, Admin or Plant Manager reviews and approves your account. As soon as approved, @TriveniUnit5Bot sends a private confirmation on Telegram and you can Sign In immediately.",
+      textHi: "रजिस्ट्रेशन सबमिट करने के बाद एडमिन या प्लांट मैनेजर आपका अकाउंट अप्रूव करते हैं। अप्रूव होते ही @TriveniUnit5Bot से टेलीग्राम पर मैसेज आएगा और आप तुरंत लॉगिन कर पाएंगे।",
+      authMode: "login",
+      labelEn: "Open Sign In →",
+      labelHi: "लॉगिन खोलें →"
+    };
+  }
+
+  // Forgot password / reset
+  if(hasAny(["forgot", "reset", "password", "pin", "भूल", "पासवर्ड", "रीसेट"])){
+    return {
+      confident: true, source: "local",
+      textEn: "To reset a forgotten password, tap 'Forgot Password?', enter your User ID, exact Full Name, and registered 10-digit Mobile No. You'll receive a 6-digit OTP privately from @TriveniUnit5Bot to set a new 4+ character password.",
+      textHi: "पासवर्ड भूल गए हैं तो 'Forgot Password?' दबाएं, अपना यूज़र आईडी, पूरा नाम और रजिस्टर्ड मोबाइल नंबर भरें। @TriveniUnit5Bot पर 6 अंकों का OTP आएगा जिससे नया पासवर्ड सेट हो जाएगा।",
+      authMode: "forgot",
+      labelEn: "Open Password Reset →",
+      labelHi: "पासवर्ड रीसेट खोलें →"
+    };
+  }
+
+  // Sign in / login help
+  if(hasAny(["login", "log in", "sign in", "id", "लॉगिन", "साइन इन"])){
+    return {
+      confident: true, source: "local",
+      textEn: "Already approved? Tap 'Log In (Existing User)', enter your lowercase User ID (no spaces) and Password, then tap Sign In.",
+      textHi: "अगर आपका अकाउंट अप्रूव हो चुका है, तो 'Log In (Existing User)' दबाएं, अपना यूज़र आईडी और पासवर्ड डालें और Sign In दबाएं।",
+      authMode: "login",
+      labelEn: "Open Sign In →",
+      labelHi: "लॉगिन खोलें →"
+    };
+  }
+
+  // Install app
+  if(hasAny(["install", "download", "home screen", "app", "इंस्टॉल", "डाउनलोड", "ऐप"])){
+    return {
+      confident: true, source: "local",
+      textEn: "Tap the '📲 Install' banner at the top (or browser menu → Add to Home Screen) to install Triveni PPC like a native app on Android or iPhone.",
+      textHi: "ऐप को होम स्क्रीन पर इंस्टॉल करने के लिए ऊपर '📲 Install' बटन दबाएं (या ब्राउज़र मेनू से Add to Home Screen चुनें)।",
+      openInstall: true,
+      labelEn: "📲 Install Instructions",
+      labelHi: "📲 इंस्टॉल कैसे करें"
+    };
+  }
+
+  // How to register (general)
+  if(hasAny(["register", "signup", "sign up", "new account", "account", "kaise", "कैसे", "रजिस्टर", "रजिस्ट्रेशन", "नया अकाउंट", "खाता"])){
+    return {
+      confident: true, source: "local",
+      textEn: "To register: 1) Enter Full Name, 10-digit Mobile & User ID. 2) Link @TriveniUnit5Bot (tap Start) & Verify, then join Plant Telegram Group. 3) Verify Mobile with 6-digit Telegram OTP. 4) Select Shop, Role, Working Line, set a 4+ char Password & Submit!",
+      textHi: "रजिस्ट्रेशन के 4 आसान स्टेप: 1) पूरा नाम, मोबाइल नंबर और यूज़र आईडी भरें। 2) @TriveniUnit5Bot लिंक करके Verify दबाएं और प्लांट ग्रुप जॉइन करें। 3) टेलीग्राम OTP से मोबाइल वेरिफाई करें। 4) शॉप, रोल, वर्किंग लाइन और पासवर्ड चुनकर Submit दबाएं!",
+      authMode: state.authMode === "register" ? null : "register",
+      labelEn: state.authMode === "register" ? "" : "Open Registration Form →",
+      labelHi: state.authMode === "register" ? "" : "रजिस्ट्रेशन फॉर्म खोलें →"
+    };
+  }
+
+  // Greeting / identity
+  if(hasAny(["who are you", "your name", "naam", "vani", "namaste", "नमस्ते", "वाणी", "कौन हो", "नाम", "help", "madad", "मदद"]) || ["hi","hello","hey","hlo"].includes(q)){
+    return {
+      confident: true, source: "local",
+      textEn: "Hello! I am Vani, your Triveni PPC onboarding assistant. I can guide you step-by-step through New Registration, Telegram Bot linking, OTP verification, Signing In, or Password Reset.",
+      textHi: "नमस्ते! मैं वाणी हूँ, आपकी Triveni PPC गाइड। मैं नए रजिस्ट्रेशन, टेलीग्राम बॉट लिंकिंग, OTP वेरिफिकेशन, लॉगिन या पासवर्ड रीसेट में कदम-दर-कदम मदद कर सकती हूँ।",
+      authMode: state.authMode === "register" ? null : "register",
+      labelEn: state.authMode === "register" ? "" : "Start Registration →",
+      labelHi: state.authMode === "register" ? "" : "रजिस्ट्रेशन शुरू करें →"
+    };
+  }
+
+  // Fallback -> eligible for public-chat if Gemini configured
+  return {
+    confident: false, source: "local",
+    textEn: "I can help you register, link @TriveniUnit5Bot, verify Telegram OTP, pick your Working Line, sign in, or reset your password. Tap a quick button below or tap Start Registration Guide!",
+    textHi: "मैं रजिस्ट्रेशन, @TriveniUnit5Bot लिंक करने, OTP वेरिफाई करने, वर्किंग लाइन चुनने, लॉगिन या पासवर्ड रीसेट में मदद कर सकती हूँ। नीचे कोई भी बटन दबाएं!",
+    authMode: state.authMode === "register" ? null : "register",
+    labelEn: state.authMode === "register" ? "" : "Open Registration →",
+    labelHi: state.authMode === "register" ? "" : "रजिस्ट्रेशन खोलें →"
+  };
+}
+
 function getAiAnswer(query){
   const raw = String(query || "").trim();
+  if(!state.user) return getAuthAiAnswer(raw);
   const q = aiNormalizeDigits(raw).toLowerCase();
   const hasAny = (words) => words.some(w => q.includes(w));
 
@@ -7611,6 +7960,22 @@ function getAiAnswer(query){
 
 function getContextAiChips(mode){
   const isHi = mode === "hi";
+  if(!state.user){
+    if(state.authMode === "register"){
+      return [
+        {q: isHi ? "मेरा अगला स्टेप क्या है?" : "What is my next step?", lbl: mode==="hi" ? "🧭 अगला स्टेप" : "🧭 Next Step"},
+        {q: isHi ? "टेलीग्राम बॉट कैसे लिंक करें?" : "How to link Telegram bot?", lbl: mode==="hi" ? "📲 बॉट लिंक" : "📲 Link Bot"},
+        {q: isHi ? "OTP कैसे वेरिफाई करें?" : "How to get and verify OTP?", lbl: mode==="hi" ? "📩 OTP मदद" : "📩 OTP Help"},
+        {q: isHi ? "वर्किंग लाइन क्या है?" : "What is Working Line?", lbl: mode==="hi" ? "🏭 वर्किंग लाइन" : "🏭 Working Line"}
+      ];
+    }
+    return [
+      {q: isHi ? "नया रजिस्ट्रेशन कैसे करें?" : "How to register a new account?", lbl: mode==="hi" ? "📝 रजिस्ट्रेशन कैसे करें" : "📝 How to Register"},
+      {q: isHi ? "टेलीग्राम बॉट कैसे लिंक करें?" : "How to link Telegram bot?", lbl: mode==="hi" ? "📲 बॉट लिंक" : "📲 Link Bot"},
+      {q: isHi ? "अप्रूवल कैसे मिलता है?" : "How does approval work?", lbl: mode==="hi" ? "⏳ अप्रूवल" : "⏳ Approval"},
+      {q: isHi ? "पासवर्ड भूल गए तो क्या करें?" : "Forgot password help", lbl: mode==="hi" ? "🔑 पासवर्ड रीसेट" : "🔑 Reset Password"}
+    ];
+  }
   const c = [
     {q: isHi ? "आज का हाल और ब्रीफिंग बताओ" : "Plant briefing", lbl: mode==="hi" ? "📊 आज का हाल" : (mode==="en" ? "📊 Briefing" : "📊 Briefing / हाल")}
   ];
@@ -7648,12 +8013,13 @@ function openAiGuideModal(keepChat=false){
   aiStopSpeak();
   aiStopListen();
 
-  if(state.user) loadUserAiPref(state.user);
+  loadUserAiPref(state.user || null);
+  const isGuest = !state.user;
   const mode = normalizeAiLang(state.aiLang);
   const isHi = mode === "hi";
   const uName = state.user ? state.user.name : "";
 
-  if(location.protocol !== "file:" && _aiServerReady === null){
+  if(!isGuest && location.protocol !== "file:" && _aiServerReady === null){
     fetch("/api/ai/status", {cache:"no-store"})
       .then(r => r.ok ? r.json() : null)
       .then(j => {
@@ -7665,8 +8031,12 @@ function openAiGuideModal(keepChat=false){
       .catch(() => { _aiServerReady = false; });
   }
 
-  const greetEn = `Hello ${uName}! I am Vani. Ask live stock, lot status, shift briefing, or tap 🎙 to speak.`;
-  const greetHi = `नमस्ते ${uName}! मैं वाणी हूँ। लाइव स्टॉक, लॉट स्टेटस या आज का हाल पूछें, या बोलने के लिए 🎙 दबाएं।`;
+  const greetEn = isGuest
+    ? "Hello! I am Vani. Need help registering, linking @TriveniUnit5Bot, verifying OTP, or signing in? Tap a question below or start the 4-step Registration Guide!"
+    : `Hello ${uName}! I am Vani. Ask live stock, lot status, shift briefing, or tap 🎙 to speak.`;
+  const greetHi = isGuest
+    ? "नमस्ते! मैं वाणी हूँ। नए रजिस्ट्रेशन, @TriveniUnit5Bot लिंक करने, OTP वेरिफाई करने या लॉगिन में मदद के लिए नीचे पूछें या 4-स्टेप रजिस्ट्रेशन गाइड शुरू करें!"
+    : `नमस्ते ${uName}! मैं वाणी हूँ। लाइव स्टॉक, लॉट स्टेटस या आज का हाल पूछें, या बोलने के लिए 🎙 दबाएं।`;
 
   if(!keepChat){
     _aiChatHistory = [{role:"bot", query:"", ans:{textEn: greetEn, textHi: greetHi, goTab:null, labelEn:"", labelHi:"", source:"local"}}];
@@ -7674,7 +8044,7 @@ function openAiGuideModal(keepChat=false){
 
   const chips = getContextAiChips(mode);
   const missingHindiVoice = (mode === "hi" || mode === "both") && refreshAiVoices().length > 0 && !hasHindiVoice();
-  const micSupported = isMediaRecorderSupported() || isSpeechRecogSupported();
+  const micSupported = isGuest ? isSpeechRecogSupported() : (isMediaRecorderSupported() || isSpeechRecogSupported());
 
   const bg = document.createElement("div");
   bg.className = "modal-bg ai-modal-bg no-print";
@@ -7696,7 +8066,7 @@ function openAiGuideModal(keepChat=false){
         ${aiLangSegHtml()}
       </div>
 
-      <button type="button" class="teal btn-block" id="btnStartDemo" style="height:40px;font-size:13.5px">${isHi ? "▶ वाणी लाइव वॉइस डेमो (5 स्टेप)" : (mode==="both" ? "▶ Start Vani Demo (EN + हिन्दी)" : "▶ Start Vani Voice Demo (5 Steps)")}</button>
+      <button type="button" class="teal btn-block" id="btnStartDemo" style="height:40px;font-size:13.5px">${isGuest ? (isHi ? "▶ रजिस्ट्रेशन गाइड शुरू करें (4 स्टेप)" : (mode==="both" ? "▶ Registration Guide (EN + हिन्दी)" : "▶ Start Registration Guide (4 Steps)")) : (isHi ? "▶ वाणी लाइव वॉइस डेमो (5 स्टेप)" : (mode==="both" ? "▶ Start Vani Demo (EN + हिन्दी)" : "▶ Start Vani Voice Demo (5 Steps)"))}</button>
 
       <div class="ai-chat-box" id="aiChatBox"></div>
 
@@ -7706,7 +8076,7 @@ function openAiGuideModal(keepChat=false){
 
       <div style="display:flex;gap:6px;align-items:center">
         ${micSupported ? `<button type="button" class="ai-mic-btn" id="btnAiMic" title="${isHi ? "बोलकर पूछें" : "Tap to Speak"}">🎙</button>` : ""}
-        <input type="text" id="aiInput" placeholder="${isHi ? "लाइव स्टॉक, लॉट या सवाल पूछें..." : (mode==="both" ? "Ask stock, lot, or in हिन्दी..." : "Ask stock, lot status, or help...")}" style="margin:0;height:40px;flex:1">
+        <input type="text" id="aiInput" placeholder="${isGuest ? (isHi ? "रजिस्ट्रेशन, बॉट, OTP या लॉगिन पूछें..." : (mode==="both" ? "Ask how to register, OTP, or in हिन्दी..." : "Ask how to register, link bot, or sign in...")) : (isHi ? "लाइव स्टॉक, लॉट या सवाल पूछें..." : (mode==="both" ? "Ask stock, lot, or in हिन्दी..." : "Ask stock, lot status, or help..."))}" style="margin:0;height:40px;flex:1">
         <button type="button" class="teal sm" id="btnAiSend" style="height:40px;padding:0 13px">${isHi ? "पूछें" : "Ask"}</button>
       </div>
       <div class="ai-sub-note" id="aiStatusNote"></div>
@@ -7761,15 +8131,16 @@ function openAiGuideModal(keepChat=false){
     const bDiv = document.createElement("div");
     bDiv.className = "ai-msg bot";
     const srcTag = ans.source === "gemini" ? "✨ Gemini AI" : "⚡ Local";
+    const hasAction = !!(ans.goTab || ans.authMode || ans.openInstall);
+    const actionKey = ans.goTab || ans.authMode || (ans.openInstall ? "__install__" : "");
     bDiv.innerHTML = fmt.html
-      + (ans.goTab ? `<button type="button" class="teal sm" style="margin-top:7px" data-aigo="${esc(ans.goTab)}">${esc(fmt.btnLabel)}</button>` : "")
+      + (hasAction && fmt.btnLabel ? `<button type="button" class="teal sm" style="margin-top:7px" data-aigo="${esc(actionKey)}">${esc(fmt.btnLabel)}</button>` : "")
       + (item.query ? `
         <div class="ai-msg-meta">
           <span>${srcTag}</span>
           <div class="ai-msg-actions">
             <button type="button" class="ai-mini-btn" data-aireplay="1" title="Replay voice">🔊</button>
-            <button type="button" class="ai-mini-btn" data-aifb="up" title="Helpful">👍</button>
-            <button type="button" class="ai-mini-btn" data-aifb="down" title="Needs improvement">👎</button>
+            ${!isGuest ? `<button type="button" class="ai-mini-btn" data-aifb="up" title="Helpful">👍</button><button type="button" class="ai-mini-btn" data-aifb="down" title="Needs improvement">👎</button>` : ""}
           </div>
         </div>` : "");
     chatBox.appendChild(bDiv);
@@ -7779,6 +8150,18 @@ function openAiGuideModal(keepChat=false){
         if(ans.prefill){
           close();
           applyAiFormPrefill(ans.prefill);
+          return;
+        }
+        if(ans.openInstall){
+          close();
+          triggerInstallApp();
+          return;
+        }
+        if(ans.authMode){
+          state.authMode = ans.authMode;
+          if(ans.authMode === "register") fetchPublicRoles();
+          close();
+          render();
           return;
         }
         state.tab = goBtn.dataset.aigo;
@@ -7814,7 +8197,7 @@ function openAiGuideModal(keepChat=false){
     if(localAns.langChanged){
       _aiChatHistory.push({role:"bot", query:q, ans:localAns});
       const fabSpan = document.querySelector("#btnAiFab span:last-child");
-      if(fabSpan) fabSpan.textContent = state.aiLang === "hi" ? "वाणी" : "Vani";
+      if(fabSpan) fabSpan.textContent = state.user ? (state.aiLang === "hi" ? "वाणी" : "Vani") : (state.aiLang === "hi" ? "वाणी मदद" : "Vani Help");
       openAiGuideModal(true);
       aiSpeakPair(localAns.textEn, localAns.textHi);
       return;
@@ -7853,10 +8236,14 @@ function openAiGuideModal(keepChat=false){
       text: h.role === "usr" ? h.text : (h.ans ? (h.ans.textEn || h.ans.textHi || "") : "")
     }));
 
-    fetch("/api/ai/chat", {
+    const endpoint = isGuest ? "/api/ai/public-chat" : "/api/ai/chat";
+    const reqPayload = isGuest
+      ? {query: q, lang: state.aiLang, authMode: state.authMode, history: compactHist}
+      : {query: q, lang: state.aiLang, activeTab: state.tab, history: compactHist};
+    fetch(endpoint, {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({query: q, lang: state.aiLang, activeTab: state.tab, history: compactHist})
+      body: JSON.stringify(reqPayload)
     })
       .then(r => r.json().then(j => ({ok: r.ok, j})))
       .then(({ok, j}) => {
@@ -7867,7 +8254,8 @@ function openAiGuideModal(keepChat=false){
             confident: true, source: "gemini",
             textEn: j.textEn || localAns.textEn,
             textHi: j.textHi || localAns.textHi,
-            goTab: j.goTab || null,
+            goTab: isGuest ? null : (j.goTab || null),
+            authMode: isGuest ? (j.authMode || null) : null,
             labelEn: j.labelEn || "",
             labelHi: j.labelHi || ""
           };
@@ -7904,7 +8292,7 @@ function openAiGuideModal(keepChat=false){
   });
 
   const startCloudRecorder = () => {
-    if(location.protocol === "file:" || !isMediaRecorderSupported()){
+    if(isGuest || location.protocol === "file:" || !isMediaRecorderSupported()){
       renderStatusNote(isHi ? "यह ब्राउज़र वॉइस माइक सपोर्ट नहीं करता।" : "Voice mic not supported in this browser.");
       return;
     }
