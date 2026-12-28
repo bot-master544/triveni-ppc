@@ -43,6 +43,20 @@ AI_VALID_TABS = {"home", "mc", "fab", "nc", "fit", "lots", "stock", "targets", "
 _ai_rate_lock = threading.Lock()
 _ai_user_reqs = {}
 _ai_feedback_lock = threading.Lock()
+_tg_notify_lock = threading.Lock()
+_tg_notify_reqs = {}
+_app_update_lock = threading.Lock()
+
+APP_VERSION = "2026.12.28-v2"
+APP_UPDATE_TITLE = "App Update — Working Line Setup & Group Alerts"
+APP_UPDATE_NOTES = (
+    "• Supervisors must select their working line (Body / Door / Both) if not yet assigned — saved permanently in profile.\n"
+    "• Supervisors can submit Body or Door reports for their assigned shop; Plant Incharge can report for every shop.\n"
+    "• Auto Telegram group + in-app notification updates for every app change & daily activity.\n"
+    "• Notification History now includes Delete History & single-item delete.\n"
+    "• Targets record creator's Designation instead of Responsible Member.\n"
+    "• Voice assistant renamed to Vani (वाणी) with fixed voice commands & female voice."
+)
 
 _last_backup_date = None
 
@@ -186,6 +200,8 @@ def get_or_init_state():
             data["users"] = json.loads(json.dumps(DEFAULT_USERS))
         if not isinstance(data.get("roles"), list) or not data["roles"]:
             data["roles"] = json.loads(json.dumps(DEFAULT_ROLES))
+        if data.get("lastAnnouncedVersion") != APP_VERSION:
+            data, ver, upd = _ensure_app_update_announced(data, ver, upd)
         return data, ver, upd
     fresh = {
         "users": json.loads(json.dumps(DEFAULT_USERS)),
@@ -208,8 +224,22 @@ def get_or_init_state():
         "audit": [],
         "notifications": [],
         "loginLogs": [],
-        "telegram": {"botToken": "", "defaultChatId": ""},
+        "telegram": {"botToken": "", "defaultChatId": "", "autoGroupUpdates": True},
+        "lastAnnouncedVersion": APP_VERSION,
+        "lastAnnouncedAt": now_ist().strftime("%d/%m/%Y, %I:%M %p"),
     }
+    fresh["notifications"].insert(0, {
+        "id": f"appupd_{int(time.time()*1000)}",
+        "type": "app_update",
+        "title": APP_UPDATE_TITLE,
+        "detail": f"v{APP_VERSION}\n{APP_UPDATE_NOTES}",
+        "roles": None,
+        "by": "System Update",
+        "byId": "",
+        "at": now_ist().strftime("%I:%M %p"),
+        "date": now_ist().strftime("%Y-%m-%d"),
+        "readBy": [],
+    })
     for u in fresh["users"]:
         if u.get("pin"):
             u["pinHash"] = generate_password_hash(str(u["pin"]))
@@ -309,8 +339,12 @@ def _sanitize_state(data):
         tg = dict(out["telegram"])
         has_tok = bool(str(tg.get("botToken", "")).strip() or os.environ.get("TELEGRAM_BOT_TOKEN", "").strip())
         tg["configured"] = has_tok
+        tg["autoGroupUpdates"] = (tg.get("autoGroupUpdates", True) is not False)
         tg["botToken"] = ""
         out["telegram"] = tg
+    out["appVersion"] = APP_VERSION
+    out["appUpdateTitle"] = APP_UPDATE_TITLE
+    out["appUpdateNotes"] = APP_UPDATE_NOTES
     ai_cfg = out.get("ai") if isinstance(out.get("ai"), dict) else {}
     env_gem = os.environ.get("GEMINI_API_KEY", "").strip()
     saved_gem = str(ai_cfg.get("geminiApiKey", "")).strip()
@@ -366,6 +400,11 @@ def _preserve_secrets_on_put(existing, incoming, actor):
                 u_copy["pin"] = ""
             elif prev.get("pin"):
                 _set_user_pin(u_copy, prev["pin"])
+            if not u_copy.get("line") and prev.get("line") in ("body", "door", "both"):
+                if actor and actor.get("role") not in ("admin", "manager"):
+                    u_copy["line"] = prev["line"]
+        if u_copy.get("line") not in ("body", "door", "both"):
+            u_copy["line"] = ""
         new_users.append(u_copy)
     incoming["users"] = new_users
 
@@ -378,7 +417,15 @@ def _preserve_secrets_on_put(existing, incoming, actor):
         if not str(in_tg.get("botToken", "")).strip() and ex_tg.get("botToken"):
             in_tg["botToken"] = ex_tg["botToken"]
         in_tg.pop("configured", None)
+        if "autoGroupUpdates" not in in_tg:
+            in_tg["autoGroupUpdates"] = (ex_tg.get("autoGroupUpdates", True) is not False)
+        else:
+            in_tg["autoGroupUpdates"] = bool(in_tg.get("autoGroupUpdates"))
         incoming["telegram"] = in_tg
+    if existing.get("lastAnnouncedVersion"):
+        incoming["lastAnnouncedVersion"] = existing["lastAnnouncedVersion"]
+    if existing.get("lastAnnouncedAt"):
+        incoming["lastAnnouncedAt"] = existing["lastAnnouncedAt"]
 
     # Preserve Gemini API key when incoming is blank (unless Admin clears via /api/ai/config)
     ex_ai = existing.get("ai") if isinstance(existing.get("ai"), dict) else {}
@@ -622,9 +669,9 @@ def api_auth_register():
     pin = str(body.get("pin", "")).strip()
     shop = str(body.get("shop", "all")).strip() or "all"
     role = str(body.get("role", "supervisor")).strip().lower() or "supervisor"
-    line = str(body.get("line", "both")).strip().lower()
+    line = str(body.get("line", "")).strip().lower()
     if line not in ("body", "door", "both"):
-        line = "both"
+        line = ""
     tg_id = str(body.get("telegramChatId", "")).strip()
     if not _is_private_chat_id(tg_id):
         tg_id = get_tg_link(login_id)
@@ -699,8 +746,16 @@ def api_auth_register():
         "date": now_ist().strftime("%Y-%m-%d"),
         "readBy": [],
     })
-    data["notifications"] = data["notifications"][:60]
+    data["notifications"] = data["notifications"][:80]
     save_doc("ppc/state", data)
+    line_txt = "Body Line" if line == "body" else ("Door Line" if line == "door" else ("Both Lines" if line == "both" else "Not selected yet"))
+    _notify_group_async(
+        data,
+        "New Member Registration",
+        f"{name} ({role.upper()}) · Shop: {shop} · Line: {line_txt} (Pending Approval)",
+        name,
+        "member_reg",
+    )
     with get_conn() as conn:
         conn.execute("DELETE FROM reg_otps WHERE login_id = ?", (login_id,))
         conn.commit()
@@ -745,6 +800,58 @@ def api_auth_change_password():
     data["audit"] = data["audit"][:350]
     new_v, _ = save_doc("ppc/state", data)
     return jsonify({"ok": True, "v": new_v})
+
+
+@app.route("/api/auth/set-line", methods=["POST"])
+def api_auth_set_line():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Please sign in first."}), 401
+    body = request.get_json(silent=True) or {}
+    chosen = str(body.get("line", "")).strip().lower()
+    if chosen not in ("body", "door", "both"):
+        return jsonify({"error": "Select Body Line, Door Line, or Both Lines."}), 400
+    cur_line = str(actor.get("line", "") or "").strip().lower()
+    if actor.get("role") not in ("admin", "manager") and cur_line in ("body", "door", "both"):
+        return jsonify({"error": "Working line is already saved in your profile. Contact Admin/Manager to change it."}), 403
+
+    actor["line"] = chosen
+    line_txt = "Body Line" if chosen == "body" else ("Door Line" if chosen == "door" else "Both Lines")
+    shop_txt = str(actor.get("shop", "all") or "all").upper()
+    now_str = now_ist().strftime("%d/%m/%Y, %I:%M:%S %p")
+    data.setdefault("audit", []).insert(0, {
+        "id": f"ln_{int(time.time()*1000)}",
+        "at": now_str,
+        "by": f"{actor.get('name')} ({actor.get('role')})",
+        "action": "Working Line Selected",
+        "shop": shop_txt,
+        "ref": actor.get("loginId", ""),
+        "detail": line_txt,
+    })
+    data["audit"] = data["audit"][:350]
+    data.setdefault("notifications", []).insert(0, {
+        "id": f"nf_ln_{int(time.time()*1000)}",
+        "type": "member",
+        "title": "Working Line Selected",
+        "detail": f"{actor.get('name')} · Shop: {shop_txt} · {line_txt}",
+        "roles": None,
+        "by": actor.get("name", "Member"),
+        "byId": actor.get("id", ""),
+        "at": now_ist().strftime("%I:%M %p"),
+        "date": now_ist().strftime("%Y-%m-%d"),
+        "readBy": [actor.get("id", "")],
+    })
+    data["notifications"] = data["notifications"][:80]
+    new_v, _ = save_doc("ppc/state", data)
+    _notify_group_async(
+        data,
+        "Working Line Selected",
+        f"{actor.get('name')} ({actor.get('role', '').upper()}) · Shop: {shop_txt} · {line_txt}",
+        actor.get("name", ""),
+        "member",
+    )
+    return jsonify({"ok": True, "user": _sanitize_user(actor), "v": new_v})
 
 
 # ---------------- DATA & ATOMIC SUBMISSION ENDPOINTS ----------------
@@ -823,6 +930,16 @@ def api_create_submission():
     actor_shop = str(actor.get("shop", "all") or "all").lower()
     if actor_role not in ("admin", "incharge") and actor_shop != "all" and actor_shop != str(sub.get("shop", "")).lower():
         return jsonify({"error": "You can only submit reports for your assigned shop."}), 403
+    actor_line = str(actor.get("line", "") or "").strip().lower()
+    sub_b = _ai_whole(sub.get("bodyQty"))
+    sub_d = _ai_whole(sub.get("doorQty"))
+    if actor_role not in ("admin", "incharge"):
+        if actor_role == "supervisor" and actor_line not in ("body", "door", "both"):
+            return jsonify({"error": "Please select your working line first before submitting reports."}), 403
+        if actor_line == "body" and sub_d > 0:
+            return jsonify({"error": "Your profile is assigned to Body Line only. Door Qty must be 0."}), 403
+        if actor_line == "door" and sub_b > 0:
+            return jsonify({"error": "Your profile is assigned to Door Line only. Body Qty must be 0."}), 403
 
     subs = data.setdefault("submissions", [])
     # Deduplicate by id (safe for offline queue retries!)
@@ -838,9 +955,15 @@ def api_create_submission():
         notif_item = body.get("notification")
         if isinstance(notif_item, dict):
             data.setdefault("notifications", []).insert(0, notif_item)
-            data["notifications"] = data["notifications"][:60]
+            data["notifications"] = data["notifications"][:80]
+            tg_title = str(notif_item.get("title") or f"{sub.get('shopName', sub.get('shop'))} Report")
+            tg_detail = str(notif_item.get("detail") or f"{sub.get('model')} (Shift {sub.get('shift','')}) · B:{sub_b}/D:{sub_d}")
+        else:
+            tg_title = f"{sub.get('shopName', sub.get('shop'))} Report"
+            tg_detail = f"{sub.get('model')} (Shift {sub.get('shift','')}) · B:{sub_b}/D:{sub_d}"
 
         new_v, _ = save_doc("ppc/state", data)
+        _notify_group_async(data, tg_title, tg_detail, actor.get("name", ""), "report")
         return jsonify({"ok": True, "v": new_v, "id": sub["id"]})
     return jsonify({"ok": True, "v": get_version("ppc/state"), "id": sub["id"], "duplicate": True})
 
@@ -874,7 +997,24 @@ def api_verify_submission(sub_id):
         "detail": f"B:{target.get('bodyQty',0)}/D:{target.get('doorQty',0)}",
     })
     data["audit"] = data["audit"][:350]
+    v_ref = target.get("lotNo") if target.get("lotNo") not in ("", "—", None) else target.get("model", "")
+    v_shop = target.get("shopName", target.get("shop", ""))
+    v_detail = f"{v_shop} · {v_ref} (Shift {target.get('shift','')}) · B:{target.get('bodyQty',0)}/D:{target.get('doorQty',0)}"
+    data.setdefault("notifications", []).insert(0, {
+        "id": f"nf_ver_{int(time.time()*1000)}",
+        "type": "verify",
+        "title": "Report Verified",
+        "detail": v_detail,
+        "roles": None,
+        "by": actor.get("name", "Manager"),
+        "byId": actor.get("id", ""),
+        "at": now_ist().strftime("%I:%M %p"),
+        "date": now_ist().strftime("%Y-%m-%d"),
+        "readBy": [actor.get("id", "")],
+    })
+    data["notifications"] = data["notifications"][:80]
     new_v, _ = save_doc("ppc/state", data)
+    _notify_group_async(data, "Report Verified", v_detail, actor.get("name", ""), "verify")
     return jsonify({"ok": True, "v": new_v})
 
 
@@ -1118,6 +1258,85 @@ def _send_telegram_async(token, chat_id, text):
     threading.Thread(target=_worker, daemon=True).start()
 
 
+def _tg_group_icon(category):
+    return {
+        "app_update": "🚀",
+        "report": "📝",
+        "verify": "✅",
+        "lot": "📋",
+        "target": "🎯",
+        "member": "👤",
+        "member_reg": "👤",
+        "update": "🔔",
+    }.get(str(category or "update").lower(), "🔔")
+
+
+def _format_group_msg(title, detail="", actor_name="", category="update"):
+    icon = _tg_group_icon(category)
+    now_lbl = now_ist().strftime("%d/%m/%Y, %I:%M %p IST")
+    parts = [f"{icon} Triveni PPC — {str(title or 'Update').strip()}"]
+    det = str(detail or "").strip()
+    if det:
+        parts.append(det)
+    by = str(actor_name or "").strip()
+    parts.append(f"By: {by} · {now_lbl}" if by else now_lbl)
+    return "\n".join(parts)
+
+
+def _notify_group_async(data, title, detail="", actor_name="", category="update", force=False):
+    tg_cfg = data.get("telegram") if isinstance(data, dict) and isinstance(data.get("telegram"), dict) else {}
+    if not force and tg_cfg.get("autoGroupUpdates", True) is False:
+        return False, "Auto group updates disabled."
+    token, default_chat = _get_telegram_config()
+    if not token or not default_chat:
+        return False, "Telegram bot token or group chat ID not configured."
+    msg = _format_group_msg(title, detail, actor_name, category)
+    _send_telegram_async(token, default_chat, msg)
+    return True, None
+
+
+def _ensure_app_update_announced(data, ver, upd):
+    with _app_update_lock:
+        fresh, fresh_v, fresh_u = get_doc("ppc/state")
+        if isinstance(fresh, dict):
+            data, ver, upd = fresh, fresh_v, fresh_u
+        if data.get("lastAnnouncedVersion") == APP_VERSION:
+            return data, ver, upd
+        data["lastAnnouncedVersion"] = APP_VERSION
+        data["lastAnnouncedAt"] = now_ist().strftime("%d/%m/%Y, %I:%M %p")
+        notif = {
+            "id": f"appupd_{int(time.time()*1000)}",
+            "type": "app_update",
+            "title": APP_UPDATE_TITLE,
+            "detail": f"v{APP_VERSION}\n{APP_UPDATE_NOTES}",
+            "roles": None,
+            "by": "System Update",
+            "byId": "",
+            "at": now_ist().strftime("%I:%M %p"),
+            "date": now_ist().strftime("%Y-%m-%d"),
+            "readBy": [],
+        }
+        notifs = data.get("notifications") if isinstance(data.get("notifications"), list) else []
+        notifs.insert(0, notif)
+        data["notifications"] = notifs[:80]
+        ver, upd = save_doc("ppc/state", data)
+    _notify_group_async(data, APP_UPDATE_TITLE, f"Version: {APP_VERSION}\n\n{APP_UPDATE_NOTES}", "System Update", "app_update")
+    return data, ver, upd
+
+
+def _tg_check_rate_limit(user_id):
+    now = time.time()
+    key = str(user_id or "anon")
+    with _tg_notify_lock:
+        recent = [t for t in _tg_notify_reqs.get(key, []) if now - t < 60.0]
+        if len(recent) >= 24:
+            _tg_notify_reqs[key] = recent
+            return False
+        recent.append(now)
+        _tg_notify_reqs[key] = recent
+        return True
+
+
 @app.route("/api/telegram/webhook", methods=["POST"])
 def api_telegram_webhook():
     """Instant Telegram Webhook: links a member's private chat_id as soon as they tap Start."""
@@ -1272,6 +1491,69 @@ def api_telegram_test():
     if not ok:
         return jsonify({"error": err or "Telegram test failed."}), 502
     return jsonify({"ok": True})
+
+
+@app.route("/api/telegram/notify-group", methods=["POST"])
+def api_telegram_notify_group():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+    if not _tg_check_rate_limit(actor.get("id")):
+        return jsonify({"ok": False, "sent": False, "reason": "rate_limit"}), 429
+    body = request.get_json(silent=True) or {}
+    title = str(body.get("title", "")).strip()[:120]
+    detail = str(body.get("detail", "")).strip()[:500]
+    category = str(body.get("type", "update")).strip().lower()[:24]
+    if not title:
+        return jsonify({"error": "Title is required."}), 400
+    sent, err = _notify_group_async(data, title, detail, actor.get("name", ""), category, force=False)
+    return jsonify({"ok": True, "sent": bool(sent), "reason": err or ""})
+
+
+@app.route("/api/telegram/broadcast", methods=["POST"])
+def api_telegram_broadcast():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or actor.get("role") != "admin":
+        return jsonify({"error": "Only Admin can broadcast app updates."}), 403
+    body = request.get_json(silent=True) or {}
+    title = str(body.get("title", "")).strip()[:120] or APP_UPDATE_TITLE
+    detail = str(body.get("detail", "")).strip()[:900] or f"v{APP_VERSION}\n{APP_UPDATE_NOTES}"
+    mark_ver = bool(body.get("markCurrentVersion", False))
+    by_name = actor.get("name", "Admin")
+
+    notifs = data.get("notifications") if isinstance(data.get("notifications"), list) else []
+    notifs.insert(0, {
+        "id": f"bcast_{int(time.time()*1000)}",
+        "type": "app_update",
+        "title": title,
+        "detail": detail,
+        "roles": None,
+        "by": by_name,
+        "byId": "",
+        "at": now_ist().strftime("%I:%M %p"),
+        "date": now_ist().strftime("%Y-%m-%d"),
+        "readBy": [],
+    })
+    data["notifications"] = notifs[:80]
+    if mark_ver:
+        data["lastAnnouncedVersion"] = APP_VERSION
+        data["lastAnnouncedAt"] = now_ist().strftime("%d/%m/%Y, %I:%M %p")
+    new_v, _ = save_doc("ppc/state", data)
+
+    token, default_chat = _get_telegram_config()
+    tg_sent = False
+    tg_err = ""
+    if token and default_chat:
+        msg = _format_group_msg(title, detail, by_name, "app_update")
+        tg_sent, err = _send_telegram_message(token, default_chat, msg, timeout=8)
+        if not tg_sent:
+            tg_err = err or "Telegram send failed."
+    else:
+        tg_err = "Bot Token or Plant Group Chat ID is not configured."
+
+    return jsonify({"ok": True, "v": new_v, "telegramSent": tg_sent, "telegramError": tg_err})
 
 
 
