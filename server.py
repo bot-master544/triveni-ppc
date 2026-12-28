@@ -8,25 +8,68 @@ import shutil
 import threading
 import urllib.request
 import urllib.error
-from datetime import datetime
+from datetime import datetime, timedelta
 try:
     import requests as _requests
     _TG_SESSION = _requests.Session()
 except Exception:
     _requests = None
     _TG_SESSION = None
-from flask import Flask, request, jsonify, send_from_directory, Response
+from flask import Flask, request, jsonify, send_from_directory, Response, session
+from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("DB_PATH", os.path.join(BASE_DIR, "triveni_ppc.db"))
 BACKUP_DIR = os.path.join(BASE_DIR, "backups")
+SECRET_FILE = os.path.join(BASE_DIR, ".secret_key")
 ALLOWED_PATHS = {"ppc/state", "ppc_v8/state", "ppc_v7/state", "ppc_v6/state", "allshops/state"}
 MAX_BACKUPS = 14
 OTP_TTL_SECONDS = 600  # 10 minutes
 
 _last_backup_date = None
+
+
+def _load_secret_key():
+    env_key = os.environ.get("SECRET_KEY", "").strip()
+    if env_key:
+        return env_key
+    try:
+        if os.path.exists(SECRET_FILE):
+            with open(SECRET_FILE, "r", encoding="utf-8") as f:
+                k = f.read().strip()
+                if k:
+                    return k
+        k = secrets.token_hex(32)
+        with open(SECRET_FILE, "w", encoding="utf-8") as f:
+            f.write(k)
+        return k
+    except Exception:
+        return "triveni-ppc-fallback-secret-key-change-me"
+
+
+app.secret_key = _load_secret_key()
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
+
+DEFAULT_USERS = [
+    {"id": "u_admin", "loginId": "admin",    "name": "System Admin",   "pin": "0000", "role": "admin",      "shop": "all", "shift": "AB", "responsibility": "Full Control, Modify & Delete",   "blocked": False, "pending": False},
+    {"id": "u_mgr",   "loginId": "manager",  "name": "Plant Manager",  "pin": "9999", "role": "manager",    "shop": "all", "shift": "AB", "responsibility": "Targets, Members & Verification", "blocked": False, "pending": False},
+    {"id": "u_inc",   "loginId": "incharge", "name": "Plant Incharge", "pin": "8888", "role": "incharge",   "shop": "all", "shift": "AB", "responsibility": "Daily Shop Submissions",          "blocked": False, "pending": False},
+    {"id": "u_sup1",  "loginId": "sup1",     "name": "Manoj Sharma",   "pin": "1001", "role": "supervisor", "shop": "mc",  "shift": "A",  "responsibility": "Machine Shop Flow View",          "blocked": False, "pending": False},
+    {"id": "u_sup2",  "loginId": "sup2",     "name": "Pardeep Verma",  "pin": "1002", "role": "supervisor", "shop": "fab", "shift": "A",  "responsibility": "Fabrication Flow View",           "blocked": False, "pending": False},
+    {"id": "u_sup3",  "loginId": "sup3",     "name": "Rahul Singh",    "pin": "1003", "role": "supervisor", "shop": "nc",  "shift": "B",  "responsibility": "Powder Coating Flow View",        "blocked": False, "pending": False},
+    {"id": "u_sup4",  "loginId": "sup4",     "name": "Sandeep Kumar",  "pin": "1004", "role": "supervisor", "shop": "fit", "shift": "B",  "responsibility": "Fitting Flow View",               "blocked": False, "pending": False},
+]
+
+DEFAULT_ROLES = [
+    {"key": "admin",      "name": "Admin",          "level": 1, "system": True, "perms": {"submitReports": True,  "registerLots": True,  "verifyReports": True,  "assignTargets": True,  "manageMembers": True,  "modifyDelete": True,  "viewReports": True}},
+    {"key": "manager",    "name": "Manager",        "level": 2, "system": True, "perms": {"submitReports": False, "registerLots": True,  "verifyReports": True,  "assignTargets": True,  "manageMembers": True,  "modifyDelete": False, "viewReports": True}},
+    {"key": "incharge",   "name": "Plant Incharge", "level": 3, "system": True, "perms": {"submitReports": True,  "registerLots": True,  "verifyReports": False, "assignTargets": False, "manageMembers": False, "modifyDelete": False, "viewReports": True}},
+    {"key": "supervisor", "name": "Supervisor",     "level": 4, "system": True, "perms": {"submitReports": False, "registerLots": False, "verifyReports": False, "assignTargets": False, "manageMembers": False, "modifyDelete": False, "viewReports": True}},
+]
 
 
 def get_conn():
@@ -92,6 +135,45 @@ def get_doc(path="ppc/state"):
     return None, 0, None
 
 
+def get_or_init_state():
+    data, ver, upd = get_doc("ppc/state")
+    if isinstance(data, dict):
+        if not isinstance(data.get("users"), list) or not data["users"]:
+            data["users"] = json.loads(json.dumps(DEFAULT_USERS))
+        if not isinstance(data.get("roles"), list) or not data["roles"]:
+            data["roles"] = json.loads(json.dumps(DEFAULT_ROLES))
+        return data, ver, upd
+    fresh = {
+        "users": json.loads(json.dumps(DEFAULT_USERS)),
+        "roles": json.loads(json.dumps(DEFAULT_ROLES)),
+        "features": {
+            "strictOverProductionBlock": True,
+            "enableExtraProductionSection": True,
+            "requireVerifiedForDownstream": False,
+            "enablePowderColorShades": True,
+            "enableBufferOpeningStock": True,
+            "strict10CharLotFormat": True,
+            "enableCustomShopNotes": True,
+        },
+        "customFields": [],
+        "targets": [],
+        "lots": [],
+        "submissions": [],
+        "extraProductions": [],
+        "bufferStock": {},
+        "audit": [],
+        "notifications": [],
+        "loginLogs": [],
+        "telegram": {"botToken": "", "defaultChatId": ""},
+    }
+    for u in fresh["users"]:
+        if u.get("pin"):
+            u["pinHash"] = generate_password_hash(str(u["pin"]))
+            u["pin"] = ""
+    ver, upd = save_doc("ppc/state", fresh)
+    return fresh, ver, upd
+
+
 def get_version(path="ppc/state"):
     with get_conn() as conn:
         row = conn.execute("SELECT version FROM docs WHERE path = ?", (path,)).fetchone()
@@ -116,6 +198,131 @@ def save_doc(path, payload):
 
 def clean_phone(val):
     return re.sub(r"[^0-9]", "", str(val or ""))
+
+
+def _verify_user_pin(user, pin_plain):
+    pin_str = str(pin_plain or "").strip()
+    if not pin_str:
+        return False
+    pin_hash = str(user.get("pinHash", "")).strip()
+    if pin_hash:
+        try:
+            if check_password_hash(pin_hash, pin_str):
+                return True
+        except Exception:
+            pass
+    legacy_pin = str(user.get("pin", "")).strip()
+    if legacy_pin and legacy_pin == pin_str:
+        # Seamless upgrade to hashed password
+        user["pinHash"] = generate_password_hash(pin_str)
+        user["pin"] = ""
+        return True
+    return False
+
+
+def _set_user_pin(user, new_pin_plain):
+    user["pinHash"] = generate_password_hash(str(new_pin_plain).strip())
+    user["pin"] = ""
+
+
+def _sanitize_user(u):
+    out = dict(u)
+    out.pop("pinHash", None)
+    out["pin"] = ""
+    return out
+
+
+def _sanitize_state(data):
+    if not isinstance(data, dict):
+        return data
+    out = dict(data)
+    if isinstance(out.get("users"), list):
+        out["users"] = [_sanitize_user(u) for u in out["users"]]
+    if isinstance(out.get("telegram"), dict):
+        tg = dict(out["telegram"])
+        has_tok = bool(str(tg.get("botToken", "")).strip() or os.environ.get("TELEGRAM_BOT_TOKEN", "").strip())
+        tg["configured"] = has_tok
+        tg["botToken"] = ""
+        out["telegram"] = tg
+    return out
+
+
+def _get_current_user(data):
+    uid = session.get("user_id")
+    if not uid or not isinstance(data, dict):
+        return None
+    for u in data.get("users", []):
+        if u.get("id") == uid and not u.get("blocked") and not u.get("pending"):
+            return u
+    return None
+
+
+def _user_has_perm(data, user, perm_key):
+    if not user:
+        return False
+    if user.get("role") == "admin":
+        return True
+    roles = data.get("roles") or DEFAULT_ROLES
+    role_obj = next((r for r in roles if r.get("key") == user.get("role")), None)
+    if not role_obj:
+        role_obj = next((r for r in DEFAULT_ROLES if r.get("key") == user.get("role")), None)
+    return bool(role_obj and isinstance(role_obj.get("perms"), dict) and role_obj["perms"].get(perm_key))
+
+
+def _preserve_secrets_on_put(existing, incoming, actor):
+    """Preserve password hashes & telegram botToken when frontend sends sanitized/empty values."""
+    if not isinstance(existing, dict):
+        return incoming
+    ex_users = {u.get("id"): u for u in (existing.get("users") or []) if isinstance(u, dict)}
+    ex_users_by_lid = {str(u.get("loginId", "")).lower(): u for u in (existing.get("users") or []) if isinstance(u, dict)}
+
+    new_users = []
+    for u in (incoming.get("users") or []):
+        if not isinstance(u, dict):
+            continue
+        u_copy = dict(u)
+        prev = ex_users.get(u_copy.get("id")) or ex_users_by_lid.get(str(u_copy.get("loginId", "")).lower())
+        raw_pin = str(u_copy.get("pin", "")).strip()
+        if raw_pin:
+            _set_user_pin(u_copy, raw_pin)
+        elif prev:
+            if prev.get("pinHash"):
+                u_copy["pinHash"] = prev["pinHash"]
+                u_copy["pin"] = ""
+            elif prev.get("pin"):
+                _set_user_pin(u_copy, prev["pin"])
+        new_users.append(u_copy)
+    incoming["users"] = new_users
+
+    # Preserve Telegram botToken if incoming is blank (unless Admin explicitly clears via /api/telegram/config)
+    ex_tg = existing.get("telegram") if isinstance(existing.get("telegram"), dict) else {}
+    in_tg = incoming.get("telegram") if isinstance(incoming.get("telegram"), dict) else {}
+    if actor and actor.get("role") != "admin":
+        incoming["telegram"] = ex_tg
+    else:
+        if not str(in_tg.get("botToken", "")).strip() and ex_tg.get("botToken"):
+            in_tg["botToken"] = ex_tg["botToken"]
+        in_tg.pop("configured", None)
+        incoming["telegram"] = in_tg
+
+    # Non-admins cannot alter role hierarchy
+    if actor and actor.get("role") != "admin" and isinstance(existing.get("roles"), list):
+        incoming["roles"] = existing["roles"]
+
+    return incoming
+
+
+def _merge_concurrent_lists(existing, incoming, list_keys):
+    """If another device saved while this client was editing, preserve items added by the other device."""
+    for key in list_keys:
+        ex_list = existing.get(key)
+        in_list = incoming.get(key)
+        if not isinstance(ex_list, list) or not isinstance(in_list, list):
+            continue
+        in_ids = {item.get("id") for item in in_list if isinstance(item, dict) and item.get("id")}
+        extras = [item for item in ex_list if isinstance(item, dict) and item.get("id") and item.get("id") not in in_ids]
+        if extras:
+            incoming[key] = extras + in_list
 
 
 @app.after_request
@@ -161,16 +368,194 @@ def api_health():
     })
 
 
+# ---------------- SERVER-SIDE AUTHENTICATION ----------------
+
+@app.route("/api/auth/me", methods=["GET"])
+def api_auth_me():
+    data, current_v, _ = get_or_init_state()
+    u = _get_current_user(data)
+    if not u:
+        return jsonify({"authenticated": False, "user": None, "v": current_v})
+    return jsonify({"authenticated": True, "user": _sanitize_user(u), "v": current_v})
+
+
+@app.route("/api/auth/login", methods=["POST"])
+def api_auth_login():
+    body = request.get_json(silent=True) or {}
+    login_id = str(body.get("loginId", "")).strip().lower()
+    pin = str(body.get("pin", "")).strip()
+    device = str(body.get("device", "Web")).strip()[:30]
+    if not login_id or not pin:
+        return jsonify({"error": "Enter User ID and Password."}), 400
+
+    data, _, _ = get_or_init_state()
+    user = next((u for u in data.get("users", []) if str(u.get("loginId", "")).strip().lower() == login_id), None)
+    if not user or not _verify_user_pin(user, pin):
+        return jsonify({"error": "Invalid User ID or Password."}), 401
+    if user.get("pending"):
+        return jsonify({"error": "Account is pending Admin/Manager approval."}), 403
+    if user.get("blocked"):
+        return jsonify({"error": "Account disabled."}), 403
+
+    now_str = datetime.now().strftime("%d/%m/%Y, %H:%M:%S")
+    user["lastLogin"] = now_str
+    logs = data.get("loginLogs") if isinstance(data.get("loginLogs"), list) else []
+    logs.insert(0, {
+        "id": f"lg_{int(time.time()*1000)}",
+        "userId": user.get("id"),
+        "loginId": user.get("loginId"),
+        "name": user.get("name"),
+        "role": user.get("role"),
+        "at": now_str,
+        "date": datetime.now().strftime("%Y-%m-%d"),
+        "device": device or "Web",
+    })
+    data["loginLogs"] = logs[:100]
+    new_v, _ = save_doc("ppc/state", data)
+
+    session.permanent = True
+    session["user_id"] = user.get("id")
+    session["role"] = user.get("role")
+    return jsonify({"ok": True, "user": _sanitize_user(user), "v": new_v})
+
+
+@app.route("/api/auth/logout", methods=["POST"])
+def api_auth_logout():
+    session.clear()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/auth/register", methods=["POST"])
+def api_auth_register():
+    body = request.get_json(silent=True) or {}
+    name = str(body.get("name", "")).strip()
+    mobile = clean_phone(body.get("mobile", ""))
+    login_id = re.sub(r"\s+", "", str(body.get("loginId", "")).strip().lower())
+    pin = str(body.get("pin", "")).strip()
+    shop = str(body.get("shop", "all")).strip() or "all"
+    role = str(body.get("role", "supervisor")).strip().lower() or "supervisor"
+    tg_id = str(body.get("telegramChatId", "")).strip()
+
+    if not name or len(mobile) < 10 or not login_id:
+        return jsonify({"error": "Enter Full Name, 10-digit Mobile No., and User ID."}), 400
+    if len(pin) < 4:
+        return jsonify({"error": "Password must be at least 4 characters."}), 400
+    if role == "admin":
+        role = "supervisor"
+
+    data, _, _ = get_or_init_state()
+    if any(str(u.get("loginId", "")).strip().lower() == login_id for u in data.get("users", [])):
+        return jsonify({"error": f"User ID '{login_id}' is already taken."}), 409
+
+    new_user = {
+        "id": f"id_{int(time.time()*1000)}_{secrets.token_hex(2)}",
+        "loginId": login_id,
+        "name": name,
+        "mobile": mobile,
+        "telegramChatId": tg_id,
+        "role": role,
+        "shop": shop,
+        "shift": "AB",
+        "responsibility": f"Self-Registered ({role})",
+        "blocked": False,
+        "pending": True,
+    }
+    _set_user_pin(new_user, pin)
+    data.setdefault("users", []).append(new_user)
+
+    now_str = datetime.now().strftime("%d/%m/%Y, %H:%M:%S")
+    data.setdefault("audit", []).insert(0, {
+        "id": f"aud_{int(time.time()*1000)}",
+        "at": now_str,
+        "by": f"{name} ({role})",
+        "action": "Self-Registered",
+        "shop": "Members",
+        "ref": login_id,
+        "detail": f"{name} · Mob {mobile} (Pending Approval)",
+    })
+    data["audit"] = data["audit"][:350]
+    data.setdefault("notifications", []).insert(0, {
+        "id": f"nf_{int(time.time()*1000)}",
+        "type": "member_reg",
+        "title": "Approve Member Registration",
+        "detail": f"{name} ({role.upper()}) · ID: {login_id} · Mob: {mobile}",
+        "roles": ["admin", "manager"],
+        "by": name,
+        "byId": new_user["id"],
+        "at": datetime.now().strftime("%H:%M"),
+        "date": datetime.now().strftime("%Y-%m-%d"),
+        "readBy": [],
+    })
+    data["notifications"] = data["notifications"][:60]
+    save_doc("ppc/state", data)
+    return jsonify({"ok": True, "loginId": login_id})
+
+
+@app.route("/api/auth/change-password", methods=["POST"])
+def api_auth_change_password():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Please sign in first."}), 401
+
+    body = request.get_json(silent=True) or {}
+    target_id = str(body.get("targetUserId", "")).strip() or actor.get("id")
+    old_pin = str(body.get("oldPin", "")).strip()
+    new_pin = str(body.get("newPin", "")).strip()
+    if len(new_pin) < 4:
+        return jsonify({"error": "New password must be at least 4 characters."}), 400
+
+    is_self = (target_id == actor.get("id"))
+    if not is_self and actor.get("role") != "admin":
+        return jsonify({"error": "Only Admin can reset another member's password."}), 403
+
+    target = next((u for u in data.get("users", []) if u.get("id") == target_id), None)
+    if not target:
+        return jsonify({"error": "Member not found."}), 404
+
+    if is_self and not _verify_user_pin(target, old_pin):
+        return jsonify({"error": "Current password is incorrect."}), 400
+
+    _set_user_pin(target, new_pin)
+    data.setdefault("audit", []).insert(0, {
+        "id": f"pwd_{int(time.time()*1000)}",
+        "at": datetime.now().strftime("%d/%m/%Y, %H:%M:%S"),
+        "by": f"{actor.get('name')} ({actor.get('role')})",
+        "action": "Password Changed" if is_self else "Admin Reset Password",
+        "shop": "Account",
+        "ref": target.get("name"),
+        "detail": "Password updated securely",
+    })
+    data["audit"] = data["audit"][:350]
+    new_v, _ = save_doc("ppc/state", data)
+    return jsonify({"ok": True, "v": new_v})
+
+
+# ---------------- DATA & ATOMIC SUBMISSION ENDPOINTS ----------------
+
 @app.route("/api/data", methods=["GET"])
 def api_data():
     client_v = request.args.get("v", -1, type=int)
-    current_v = get_version("ppc/state")
-    if current_v == 0:
-        return jsonify({"v": 0, "docs": {}})
+    data, current_v, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        # Unauthenticated clients only receive non-sensitive role list for registration dropdown
+        public_doc = {
+            "roles": data.get("roles", DEFAULT_ROLES),
+            "users": [],
+            "lots": [],
+            "targets": [],
+            "submissions": [],
+            "extraProductions": [],
+            "bufferStock": {},
+            "notifications": [],
+            "loginLogs": [],
+            "telegram": {"configured": False, "defaultChatId": ""},
+        }
+        return jsonify({"v": 0, "authenticated": False, "docs": {"ppc/state": public_doc}})
     if client_v == current_v:
-        return jsonify({"v": current_v})
-    data, current_v, _ = get_doc("ppc/state")
-    return jsonify({"v": current_v, "docs": {"ppc/state": data}})
+        return jsonify({"v": current_v, "authenticated": True})
+    return jsonify({"v": current_v, "authenticated": True, "docs": {"ppc/state": _sanitize_state(data)}})
 
 
 @app.route("/api/doc", methods=["PUT"])
@@ -181,9 +566,99 @@ def api_doc():
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict):
         return jsonify({"error": "Invalid JSON payload"}), 400
+
+    existing, current_v, _ = get_or_init_state()
+    actor = _get_current_user(existing)
+    if not actor:
+        return jsonify({"error": "Authentication required. Please sign in again."}), 401
+
+    base_v = request.args.get("base_v", type=int)
+    force_replace = request.args.get("force", "0") == "1"
+
+    payload = _preserve_secrets_on_put(existing, payload, actor)
+
+    # Conflict-free merge: if another device saved newer records, keep both!
+    if base_v is not None and base_v < current_v and not force_replace:
+        _merge_concurrent_lists(
+            existing,
+            payload,
+            ["submissions", "extraProductions", "lots", "targets", "notifications", "loginLogs", "audit"],
+        )
+
     new_ver, updated_at = save_doc("ppc/state", payload)
     return jsonify({"v": new_ver, "updated_at": updated_at, "ok": True})
 
+
+@app.route("/api/submissions", methods=["POST"])
+def api_create_submission():
+    """Conflict-free atomic endpoint for shop report submissions (also used by offline queue)."""
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Please sign in first."}), 401
+    if not _user_has_perm(data, actor, "submitReports"):
+        return jsonify({"error": "Your role does not have permission to submit shop reports."}), 403
+
+    body = request.get_json(silent=True) or {}
+    sub = body.get("submission")
+    if not isinstance(sub, dict) or not sub.get("id") or not sub.get("shop") or not sub.get("model"):
+        return jsonify({"error": "Invalid submission payload."}), 400
+
+    subs = data.setdefault("submissions", [])
+    # Deduplicate by id (safe for offline queue retries!)
+    if not any(s.get("id") == sub.get("id") for s in subs if isinstance(s, dict)):
+        sub["submittedBy"] = actor.get("name", sub.get("submittedBy", ""))
+        subs.insert(0, sub)
+
+        audit_item = body.get("audit")
+        if isinstance(audit_item, dict):
+            data.setdefault("audit", []).insert(0, audit_item)
+            data["audit"] = data["audit"][:350]
+
+        notif_item = body.get("notification")
+        if isinstance(notif_item, dict):
+            data.setdefault("notifications", []).insert(0, notif_item)
+            data["notifications"] = data["notifications"][:60]
+
+        new_v, _ = save_doc("ppc/state", data)
+        return jsonify({"ok": True, "v": new_v, "id": sub["id"]})
+    return jsonify({"ok": True, "v": get_version("ppc/state"), "id": sub["id"], "duplicate": True})
+
+
+@app.route("/api/submissions/<sub_id>/verify", methods=["POST"])
+def api_verify_submission(sub_id):
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Please sign in first."}), 401
+    if not _user_has_perm(data, actor, "verifyReports"):
+        return jsonify({"error": "Your role does not have permission to verify reports."}), 403
+
+    target = next((s for s in data.get("submissions", []) if s.get("id") == sub_id), None)
+    if not target:
+        return jsonify({"error": "Submission not found."}), 404
+    if target.get("verified"):
+        return jsonify({"ok": True, "v": get_version("ppc/state")})
+
+    now_str = datetime.now().strftime("%d/%m/%Y, %H:%M:%S")
+    target["verified"] = True
+    target["verifiedBy"] = actor.get("name", "")
+    target["verifiedAt"] = now_str
+    data.setdefault("audit", []).insert(0, {
+        "id": f"ver_{int(time.time()*1000)}",
+        "at": now_str,
+        "by": f"{actor.get('name')} ({actor.get('role')})",
+        "action": "Verified",
+        "shop": target.get("shopName", target.get("shop", "")),
+        "ref": target.get("lotNo") if target.get("lotNo") not in ("", "—", None) else target.get("model", ""),
+        "detail": f"B:{target.get('bodyQty',0)}/D:{target.get('doorQty',0)}",
+    })
+    data["audit"] = data["audit"][:350]
+    new_v, _ = save_doc("ppc/state", data)
+    return jsonify({"ok": True, "v": new_v})
+
+
+# ---------------- OTP RESET ENDPOINTS ----------------
 
 @app.route("/api/otp/request", methods=["POST"])
 def api_otp_request():
@@ -195,7 +670,7 @@ def api_otp_request():
     if not login_id or not name or len(mobile) < 10:
         return jsonify({"error": "Enter User ID, Full Name, and 10-digit Mobile No."}), 400
 
-    data, _, _ = get_doc("ppc/state")
+    data, _, _ = get_or_init_state()
     users = (data or {}).get("users", [])
     user = next((u for u in users if str(u.get("loginId", "")).strip().lower() == login_id), None)
     if not user:
@@ -252,6 +727,10 @@ def api_otp_request():
 
 @app.route("/api/otp/pending", methods=["GET"])
 def api_otp_pending():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or not _user_has_perm(data, actor, "manageMembers"):
+        return jsonify({"error": "Permission denied."}), 403
     now_ts = int(time.time())
     with get_conn() as conn:
         conn.execute("DELETE FROM otps WHERE expires_at <= ?", (now_ts,))
@@ -299,14 +778,11 @@ def api_otp_verify():
         conn.execute("DELETE FROM otps WHERE login_id = ?", (login_id,))
         conn.commit()
 
-    data, _, _ = get_doc("ppc/state")
-    if not data or not isinstance(data.get("users"), list):
-        return jsonify({"error": "Database not initialized."}), 500
-
+    data, _, _ = get_or_init_state()
     updated = False
     for u in data["users"]:
         if str(u.get("loginId", "")).strip().lower() == login_id:
-            u["pin"] = new_pin
+            _set_user_pin(u, new_pin)
             updated = True
             break
 
@@ -328,7 +804,7 @@ def api_otp_verify():
     return jsonify({"ok": True})
 
 
-
+# ---------------- TELEGRAM BOT & WEBHOOK ----------------
 
 def _get_telegram_config():
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
@@ -421,8 +897,94 @@ def _send_telegram_async(token, chat_id, text):
     threading.Thread(target=_worker, daemon=True).start()
 
 
+@app.route("/api/telegram/webhook", methods=["POST"])
+def api_telegram_webhook():
+    """Instant Telegram Webhook: links a member's private chat_id as soon as they tap Start."""
+    upd = request.get_json(silent=True) or {}
+    msg = upd.get("message") or {}
+    chat = msg.get("chat") or {}
+    if chat.get("type") != "private":
+        return jsonify({"ok": True})
+    cid = str(chat.get("id", "")).strip()
+    txt = str(msg.get("text", "")).strip()
+    if not _is_private_chat_id(cid) or not txt:
+        return jsonify({"ok": True})
+
+    token, _ = _get_telegram_config()
+    low = txt.lower().strip()
+    lid = ""
+    if low.startswith("/start "):
+        lid = low.split(" ", 1)[1].strip()
+    elif not low.startswith("/"):
+        lid = low
+
+    if lid:
+        data, _, _ = get_or_init_state()
+        for u in data.get("users", []):
+            if str(u.get("loginId", "")).strip().lower() == lid:
+                u["telegramChatId"] = cid
+                save_doc("ppc/state", data)
+                if token:
+                    _send_telegram_async(
+                        token,
+                        cid,
+                        f"✅ Linked! Hello {u.get('name', lid)}, your private Telegram chat is now connected to Triveni Almirah PPC for account approvals & OTPs.",
+                    )
+                return jsonify({"ok": True, "linked": lid})
+
+    if token and low == "/start":
+        _send_telegram_async(
+            token,
+            cid,
+            "Welcome to Triveni Almirah PPC Bot! Reply with your exact App User ID (e.g. rahul01) to link your private chat for approvals & OTPs.",
+        )
+    return jsonify({"ok": True})
+
+
+@app.route("/api/telegram/set-webhook", methods=["POST"])
+def api_telegram_set_webhook():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or actor.get("role") != "admin":
+        return jsonify({"error": "Only Admin can configure Telegram Webhook."}), 403
+    body = request.get_json(silent=True) or {}
+    token = str(body.get("botToken", "")).strip()
+    if not token:
+        token, _ = _get_telegram_config()
+    if not token:
+        return jsonify({"error": "Save Bot Token first."}), 400
+    host = request.host_url.rstrip("/")
+    if host.startswith("http://"):
+        host = "https://" + host[len("http://"):]
+    webhook_url = f"{host}/api/telegram/webhook"
+    url = f"https://api.telegram.org/bot{token}/setWebhook"
+    try:
+        if _TG_SESSION is not None:
+            resp = _TG_SESSION.post(url, json={"url": webhook_url}, timeout=8)
+            res = resp.json() if resp.ok else {"ok": False, "description": f"HTTP {resp.status_code}"}
+        else:
+            req = urllib.request.Request(
+                url,
+                data=json.dumps({"url": webhook_url}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=8) as r:
+                res = json.loads(r.read().decode("utf-8"))
+        if res.get("ok"):
+            return jsonify({"ok": True, "webhookUrl": webhook_url})
+        return jsonify({"error": res.get("description", "Failed to set webhook.")}), 502
+    except Exception as e:
+        return jsonify({"error": str(e)}), 502
+
+
 @app.route("/api/telegram/send", methods=["POST"])
 def api_telegram_send():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or not _user_has_perm(data, actor, "manageMembers"):
+        return jsonify({"error": "Permission denied."}), 403
+
     body = request.get_json(silent=True) or {}
     text = str(body.get("text", "")).strip()
     private_only = bool(body.get("privateOnly", False))
@@ -438,13 +1000,11 @@ def api_telegram_send():
             found_cid = _lookup_private_chat_id(token, login_id)
             if found_cid:
                 chat_id = found_cid
-                data, _, _ = get_doc("ppc/state")
-                if isinstance(data, dict) and isinstance(data.get("users"), list):
-                    for u in data["users"]:
-                        if str(u.get("loginId", "")).strip().lower() == login_id:
-                            u["telegramChatId"] = found_cid
-                            save_doc("ppc/state", data)
-                            break
+                for u in data.get("users", []):
+                    if str(u.get("loginId", "")).strip().lower() == login_id:
+                        u["telegramChatId"] = found_cid
+                        save_doc("ppc/state", data)
+                        break
         if not _is_private_chat_id(chat_id):
             return jsonify({"error": "Member has not linked their private Telegram chat yet. Ask them to open @TriveniUnit5Bot and tap Start."}), 400
     else:
@@ -457,6 +1017,11 @@ def api_telegram_send():
 
 @app.route("/api/telegram/test", methods=["POST"])
 def api_telegram_test():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or actor.get("role") != "admin":
+        return jsonify({"error": "Only Admin can test Telegram Bot."}), 403
+
     body = request.get_json(silent=True) or {}
     token = str(body.get("botToken", "")).strip()
     chat_id = str(body.get("chatId", "")).strip()
@@ -478,12 +1043,13 @@ def api_telegram_test():
 
 @app.route("/api/backup", methods=["GET"])
 def api_backup():
-    data, current_v, _ = get_doc("ppc/state")
-    if data is None:
-        return jsonify({"error": "No data yet"}), 404
+    data, current_v, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or actor.get("role") != "admin":
+        return jsonify({"error": "Only Admin can download full database backup."}), 403
     today = datetime.now().strftime("%Y-%m-%d")
     return Response(
-        json.dumps(data, indent=2),
+        json.dumps(_sanitize_state(data), indent=2),
         mimetype="application/json",
         headers={"Content-Disposition": f"attachment; filename=triveni-ppc-backup-{today}-v{current_v}.json"},
     )
