@@ -106,6 +106,16 @@ def init_db():
                 updated_at TEXT NOT NULL
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS reg_otps (
+                login_id TEXT PRIMARY KEY,
+                mobile TEXT NOT NULL,
+                code TEXT NOT NULL,
+                verified INTEGER NOT NULL DEFAULT 0,
+                expires_at INTEGER NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
         conn.commit()
 
 
@@ -477,6 +487,85 @@ def api_auth_logout():
     return jsonify({"ok": True})
 
 
+@app.route("/api/auth/reg-otp/send", methods=["POST"])
+def api_reg_otp_send():
+    body = request.get_json(silent=True) or {}
+    login_id = re.sub(r"\s+", "", str(body.get("loginId", "")).strip().lower())
+    name = str(body.get("name", "")).strip()
+    mobile = clean_phone(body.get("mobile", ""))
+    if not login_id or len(mobile) < 10:
+        return jsonify({"error": "Enter valid User ID and 10-digit Mobile No."}), 400
+
+    data, _, _ = get_or_init_state()
+    if any(str(u.get("loginId", "")).strip().lower() == login_id for u in data.get("users", [])):
+        return jsonify({"error": f"User ID '{login_id}' is already taken."}), 409
+
+    token, _ = _get_telegram_config()
+    chat_id = get_tg_link(login_id)
+    if token and not _is_private_chat_id(chat_id):
+        chat_id = _lookup_private_chat_id(token, login_id)
+        if chat_id:
+            save_tg_link(login_id, chat_id)
+
+    if token and not _is_private_chat_id(chat_id):
+        return jsonify({"error": "Link @TriveniUnit5Bot first and tap Start."}), 400
+
+    otp_code = str(secrets.randbelow(900000) + 100000)
+    expires_at = int(time.time()) + OTP_TTL_SECONDS
+    now_str = datetime.now().strftime("%H:%M:%S")
+    mob10 = mobile[-10:]
+
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO reg_otps (login_id, mobile, code, verified, expires_at, created_at) VALUES (?, ?, ?, 0, ?, ?)",
+            (login_id, mob10, otp_code, expires_at, now_str),
+        )
+        conn.commit()
+
+    if token and _is_private_chat_id(chat_id):
+        msg = (
+            f"Triveni Almirah PPC — Registration OTP\n\n"
+            f"Name: {name or login_id}\n"
+            f"User ID: {login_id}\n"
+            f"Mobile: +91 {mob10}\n"
+            f"OTP: {otp_code}\n\n"
+            f"Valid for 10 minutes. Enter this code in the app to verify your mobile number."
+        )
+        _send_telegram_async(token, chat_id, msg)
+
+    return jsonify({"ok": True, "expiresInSec": OTP_TTL_SECONDS})
+
+
+@app.route("/api/auth/reg-otp/verify", methods=["POST"])
+def api_reg_otp_verify():
+    body = request.get_json(silent=True) or {}
+    login_id = re.sub(r"\s+", "", str(body.get("loginId", "")).strip().lower())
+    mobile = clean_phone(body.get("mobile", ""))
+    otp = str(body.get("otp", "")).strip()
+    if not login_id or len(mobile) < 10 or len(otp) != 6:
+        return jsonify({"error": "Enter the 6-digit OTP sent to Telegram."}), 400
+
+    now_ts = int(time.time())
+    mob10 = mobile[-10:]
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT mobile, code, expires_at FROM reg_otps WHERE login_id = ?", (login_id,)
+        ).fetchone()
+        if not row:
+            return jsonify({"error": "No active OTP found. Tap Send OTP first."}), 400
+        if now_ts > row[2]:
+            conn.execute("DELETE FROM reg_otps WHERE login_id = ?", (login_id,))
+            conn.commit()
+            return jsonify({"error": "OTP expired. Tap Resend OTP."}), 400
+        if row[0] != mob10:
+            return jsonify({"error": "Mobile number changed. Tap Resend OTP."}), 400
+        if row[1] != otp:
+            return jsonify({"error": "Incorrect OTP. Please check Telegram and try again."}), 400
+        conn.execute("UPDATE reg_otps SET verified = 1 WHERE login_id = ?", (login_id,))
+        conn.commit()
+    return jsonify({"ok": True, "verified": True})
+
+
 @app.route("/api/auth/register", methods=["POST"])
 def api_auth_register():
     body = request.get_json(silent=True) or {}
@@ -503,6 +592,14 @@ def api_auth_register():
         return jsonify({"error": "Link @TriveniUnit5Bot first and tap Start before registering."}), 400
     if not body.get("joinedGroup"):
         return jsonify({"error": "Please join the Plant Telegram Group first."}), 400
+    if tok_cfg:
+        now_ts = int(time.time())
+        with get_conn() as conn:
+            otp_row = conn.execute(
+                "SELECT mobile, verified, expires_at FROM reg_otps WHERE login_id = ?", (login_id,)
+            ).fetchone()
+        if not otp_row or otp_row[1] != 1 or otp_row[0] != mobile[-10:] or now_ts > otp_row[2]:
+            return jsonify({"error": "Verify your mobile number with Telegram OTP first."}), 400
     if len(pin) < 4:
         return jsonify({"error": "Password must be at least 4 characters."}), 400
     if role == "admin":
@@ -553,6 +650,9 @@ def api_auth_register():
     })
     data["notifications"] = data["notifications"][:60]
     save_doc("ppc/state", data)
+    with get_conn() as conn:
+        conn.execute("DELETE FROM reg_otps WHERE login_id = ?", (login_id,))
+        conn.commit()
     return jsonify({"ok": True, "loginId": login_id})
 
 
