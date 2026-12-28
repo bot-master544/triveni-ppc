@@ -49,11 +49,10 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.28-v8"
-APP_UPDATE_TITLE = "Interactive Vector Tab Icons & Shop Switcher"
+APP_VERSION = "2026.12.28-v9"
+APP_UPDATE_TITLE = "Assign Target Role Display Fix"
 APP_UPDATE_NOTES = (
-    "• Upgraded all Bottom Navigation, Drawer, Header, Home Flow, and Admin Control tabs with interactive duotone vector SVG icons and micro-animations.\n"
-    "• Added a 1-tap interactive 4-Shop switcher bar (Machine Shop, Fabrication, Powder Coating, Fitting Shop) across all shop screens."
+    "• Fixed the second column in Assign Target to show 'Assigned By (Role)' with the exact Role Name of the user assigning the target (e.g. Admin, Manager, or custom role) instead of Designation."
 )
 
 

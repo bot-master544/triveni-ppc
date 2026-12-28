@@ -5269,7 +5269,7 @@ function renderLotRegisterTab(el){
                 <option value="">-- Select Target --</option>
                 ${openTargets.map(t => {
                   const tr = targetRemainingStats(t, null);
-                  return `<option value="${esc(t.id)}"${selTarget && t.id===selTarget.id?" selected":""}>${esc(t.model)} (Rem ${tr.remQty} pcs · ${esc(t.designation || t.member || "")})</option>`;
+                  return `<option value="${esc(t.id)}"${selTarget && t.id===selTarget.id?" selected":""}>${esc(t.model)} (Rem ${tr.remQty} pcs · ${esc(targetAssignerRole(t))})</option>`;
                 }).join("")}
               </select>
             </label>
@@ -5503,7 +5503,7 @@ function renderLotRegisterTab(el){
           <label class="span2">Target / Model
             <select id="mlTarget">
               ${state.targets.length
-                ? state.targets.map(t => `<option value="${esc(t.id)}"${t.id===lot.targetId || normModel(t.model)===normModel(lot.model)?" selected":""}>${esc(t.model)} (${esc(t.designation || t.member || "")})</option>`).join("")
+                ? state.targets.map(t => `<option value="${esc(t.id)}"${t.id===lot.targetId || normModel(t.model)===normModel(lot.model)?" selected":""}>${esc(t.model)} (${esc(targetAssignerRole(t))})</option>`).join("")
                 : `<option value="">${esc(lot.model)}</option>`}
             </select>
           </label>
@@ -5690,10 +5690,24 @@ function isTargetCompleted(target){
   return fitOut.body >= tB && fitOut.door >= tD;
 }
 
+function targetAssignerRole(t){
+  if(!t) return "—";
+  if(t.assignedByRole) return t.assignedByRole;
+  if(t.byUserId){
+    const u = state.users.find(x => x.id === t.byUserId);
+    if(u) return roleLabel(u.role);
+  }
+  if(t.by){
+    const u = state.users.find(x => x.name === t.by);
+    if(u) return roleLabel(u.role);
+  }
+  return t.designation || t.member || t.by || "—";
+}
+
 function renderTargetsTab(el){
   const activeTargets = state.targets.filter(t => !isTargetCompleted(t));
   const completedTargets = state.targets.filter(t => isTargetCompleted(t));
-  const creatorDesig = (state.user && (state.user.designation || roleLabel(state.user.role))) || "Manager";
+  const assignerRole = (state.user && roleLabel(state.user.role)) || "Manager";
   el.innerHTML = `
     ${canAssignTargets() ? `
       <div class="card">
@@ -5702,8 +5716,8 @@ function renderTargetsTab(el){
           <label>Model Name *
             <input id="tgModel" list="modelList" placeholder="Select or type Model Name">
           </label>
-          <label>Created By (Designation)
-            <input id="tgDesignation" value="${esc(creatorDesig)}" readonly>
+          <label>Assigned By (Role)
+            <input id="tgRole" value="${esc(assignerRole)}" readonly>
           </label>
           <label>Body Target Qty *<input type="number" inputmode="numeric" id="tgBody" min="1" value="300"></label>
           <label>Door Target Qty *<input type="number" inputmode="numeric" id="tgDoor" min="1" value="300"></label>
@@ -5727,13 +5741,13 @@ function renderTargetsTab(el){
           ${activeTargets.map(t => {
             const tr = targetRemainingStats(t, null);
             const fullAlloc = tr.remQty === 0;
-            const byDesig = t.designation || t.member || t.by || "—";
+            const byRole = targetAssignerRole(t);
             return `
               <div class="item-row">
                 <div class="item-main">
                   <div class="item-title">
                     <span>${esc(t.model)}</span>
-                    <span class="pill teal">${esc(byDesig)}</span>
+                    <span class="pill teal">${esc(byRole)}</span>
                     <span class="pill ${fullAlloc?"ok":"warn"}">${fullAlloc ? "Lots Assigned · In Shops" : `Unassigned: ${tr.remQty}`}</span>
                   </div>
                   <div class="item-meta">${esc(t.responsibility || "—")} · Due ${esc(t.dueDate)} · Lot Allocated B ${tr.allocBody}/D ${tr.allocDoor}</div>
@@ -5757,14 +5771,14 @@ function renderTargetsTab(el){
         <div class="item-list">
           ${completedTargets.map(t => {
             const tr = targetRemainingStats(t, null);
-            const byDesig = t.designation || t.member || t.by || "—";
+            const byRole = targetAssignerRole(t);
             return `
               <div class="item-row">
                 <div class="item-main">
                   <div class="item-title">
                     <span>${esc(t.model)}</span>
                     <span class="pill ok">Completed</span>
-                    <span class="pill">${esc(byDesig)}</span>
+                    <span class="pill">${esc(byRole)}</span>
                   </div>
                   <div class="item-meta">${esc(t.responsibility || "—")} · Due ${esc(t.dueDate)} · Achieved B ${tr.allocBody}/D ${tr.allocDoor}</div>
                 </div>
@@ -5783,21 +5797,23 @@ function renderTargetsTab(el){
       const model = normModel(document.getElementById("tgModel").value);
       const bodyQty = whole(document.getElementById("tgBody").value);
       const doorQty = whole(document.getElementById("tgDoor").value);
-      const designation = (document.getElementById("tgDesignation") && document.getElementById("tgDesignation").value.trim()) || creatorDesig;
+      const assignedByRole = (document.getElementById("tgRole") && document.getElementById("tgRole").value.trim()) || assignerRole;
       if(!model || (bodyQty <= 0 && doorQty <= 0)){ notify("err", "Enter Model Name and Target Qty > 0."); render(); return; }
       state.targets.unshift({
         id: uid(), model, bodyQty, doorQty,
-        designation,
-        member: designation,
+        assignedByRole,
+        designation: assignedByRole,
+        member: assignedByRole,
         shop: document.getElementById("tgShop").value,
         dueDate: document.getElementById("tgDue").value || state.workDate,
         responsibility: document.getElementById("tgResp").value.trim(),
-        by: state.user.name
+        by: state.user.name,
+        byUserId: state.user.id
       });
-      logAudit("Target Assigned", "Targets", model, `B:${bodyQty}/D:${doorQty} · ${designation}`);
-      pushNotification("target", "New Target Assigned", `${model} · B:${bodyQty}/D:${doorQty} (${designation})`);
+      logAudit("Target Assigned", "Targets", model, `B:${bodyQty}/D:${doorQty} · ${assignedByRole}`);
+      pushNotification("target", "New Target Assigned", `${model} · B:${bodyQty}/D:${doorQty} (${assignedByRole})`);
       saveState(); render();
-      showSubmitPopup("Target Assigned!", `${model} · ${designation}`, `Body: ${bodyQty} · Door: ${doorQty}`);
+      showSubmitPopup("Target Assigned!", `${model} · ${assignedByRole}`, `Body: ${bodyQty} · Door: ${doorQty}`);
     };
   }
 
