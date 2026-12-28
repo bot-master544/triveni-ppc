@@ -219,22 +219,28 @@ def api_otp_request():
         )
         conn.commit()
 
-    # Send OTP strictly to member's personal Telegram Chat ID (NEVER to a group for privacy)
+    # Auto-send OTP ONLY to the user's private Telegram chat (never to a group)
     tg_sent = False
     tg_err = ""
     token, _ = _get_telegram_config()
-    personal_chat = str(user.get("telegramChatId", "")).strip()
-    if token and personal_chat and not personal_chat.startswith("-"):
+    target_chat = str(user.get("telegramChatId", "")).strip()
+    if token and not _is_private_chat_id(target_chat):
+        found_cid = _lookup_private_chat_id(token, login_id)
+        if found_cid:
+            target_chat = found_cid
+            user["telegramChatId"] = found_cid
+            save_doc("ppc/state", data)
+    if token and _is_private_chat_id(target_chat):
         msg = (
             f"Triveni Almirah PPC — Private Password Reset OTP\n\n"
             f"Member: {user.get('name', '')} ({login_id})\n"
             f"OTP: {otp_code}\n"
             f"Valid for 10 minutes. Do not share this code."
         )
-        _send_telegram_async(token, personal_chat, msg)
+        _send_telegram_async(token, target_chat, msg)
         tg_sent = True
-    elif not personal_chat or personal_chat.startswith("-"):
-        tg_err = "Personal Telegram Chat ID not set on this account."
+    elif not _is_private_chat_id(target_chat):
+        tg_err = "Private Telegram chat not linked. Open @TriveniUnit5Bot and tap Start first."
 
     return jsonify({
         "ok": True,
@@ -375,6 +381,40 @@ def _send_telegram_message(token, chat_id, text, timeout=6):
         return False, str(e)
 
 
+def _is_private_chat_id(chat_id):
+    s = str(chat_id or "").strip()
+    return bool(re.fullmatch(r"[1-9][0-9]{4,19}", s))
+
+
+def _lookup_private_chat_id(token, login_id):
+    if not token or not login_id:
+        return ""
+    lid = str(login_id).strip().lower()
+    url = f"https://api.telegram.org/bot{token}/getUpdates?limit=50"
+    try:
+        if _TG_SESSION is not None:
+            resp = _TG_SESSION.get(url, timeout=5)
+            body = resp.json() if resp.ok else {}
+        else:
+            with urllib.request.urlopen(url, timeout=5) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+        if not body.get("ok"):
+            return ""
+        for upd in reversed(body.get("result", [])):
+            msg = upd.get("message") or {}
+            chat = msg.get("chat") or {}
+            if chat.get("type") != "private":
+                continue
+            txt = str(msg.get("text", "")).strip().lower()
+            if txt == f"/start {lid}" or txt == lid:
+                cid = str(chat.get("id", "")).strip()
+                if _is_private_chat_id(cid):
+                    return cid
+    except Exception:
+        pass
+    return ""
+
+
 def _send_telegram_async(token, chat_id, text):
     def _worker():
         _send_telegram_message(token, chat_id, text, timeout=8)
@@ -386,6 +426,7 @@ def api_telegram_send():
     body = request.get_json(silent=True) or {}
     text = str(body.get("text", "")).strip()
     private_only = bool(body.get("privateOnly", False))
+    login_id = str(body.get("loginId", "")).strip().lower()
     if not text:
         return jsonify({"error": "Message text is required."}), 400
     token, default_chat = _get_telegram_config()
@@ -393,8 +434,19 @@ def api_telegram_send():
         return jsonify({"error": "Telegram Bot Token not configured in Admin Control."}), 400
     chat_id = str(body.get("chatId", "")).strip()
     if private_only:
-        if not chat_id or chat_id.startswith("-"):
-            return jsonify({"error": "Personal Telegram Chat ID required (group chats blocked for privacy)."}), 400
+        if not _is_private_chat_id(chat_id) and login_id:
+            found_cid = _lookup_private_chat_id(token, login_id)
+            if found_cid:
+                chat_id = found_cid
+                data, _, _ = get_doc("ppc/state")
+                if isinstance(data, dict) and isinstance(data.get("users"), list):
+                    for u in data["users"]:
+                        if str(u.get("loginId", "")).strip().lower() == login_id:
+                            u["telegramChatId"] = found_cid
+                            save_doc("ppc/state", data)
+                            break
+        if not _is_private_chat_id(chat_id):
+            return jsonify({"error": "Member has not linked their private Telegram chat yet. Ask them to open @TriveniUnit5Bot and tap Start."}), 400
     else:
         chat_id = chat_id or default_chat
         if not chat_id:
