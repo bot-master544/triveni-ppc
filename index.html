@@ -909,6 +909,26 @@ function ensureRoles(roles){
   return list;
 }
 
+function fetchPublicRoles(){
+  if(!window.fetch || location.protocol === "file:") return;
+  fetch("/api/public/roles", {cache:"no-store"})
+    .then(r => r.ok ? r.json() : null)
+    .then(j => {
+      if(j && Array.isArray(j.roles) && j.roles.length){
+        state.roles = ensureRoles(j.roles);
+        const sel = document.getElementById("regRole");
+        if(sel){
+          const prev = sel.value;
+          const opts = state.roles.filter(r => r.key !== "admin");
+          sel.innerHTML = opts.map(r => `<option value="${esc(r.key)}"${r.key === prev ? " selected" : (r.key === "supervisor" && !prev ? " selected" : "")}>${esc(r.name)}</option>`).join("");
+        }else if(!state.user && state.authMode === "register" && !isUserTyping()){
+          render();
+        }
+      }
+    })
+    .catch(() => {});
+}
+
 const LS_KEY = "triveni.ppc.data"; // Permanent storage key across all future updates
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
@@ -1379,7 +1399,7 @@ function renderInstallBannerHtml(){
         ${logoSvg(32)}
         <div>
           <div class="install-banner-title">Install Triveni PPC App</div>
-          <div class="install-banner-sub">Add to Home Screen for 1-tap access &amp; phone alerts</div>
+          
         </div>
       </div>
       <div class="install-banner-actions">
@@ -1724,7 +1744,7 @@ function syncFromServer(forceFull){
               const latest = fresh[0];
               playNotifChime();
               sendDeviceNotification(latest.title, `${latest.detail} (by ${latest.by})`);
-              notify("ok", `🔔 ${latest.title}: ${latest.detail}`);
+              /* Shown in bell badge & device notification */
             }
           }
           _initialSyncDone = true;
@@ -1770,6 +1790,7 @@ function loadState(){
           syncFromServer(true);
         }else{
           state.user = null;
+          fetchPublicRoles();
           syncFromServer(true);
         }
         render();
@@ -1806,7 +1827,7 @@ function saveState(forceReplace=false){
       })
       .catch(() => {
         state.online = false;
-        notify("warn", "Saved on this device only — check internet connection.");
+        /* Offline indicator dot in header shows status */
         if(!isUserTyping()) render();
       });
   }
@@ -2101,7 +2122,6 @@ function downloadLotRegisterCsv(){
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
-  notify("ok", "Lot Register CSV downloaded.");
   render();
 }
 
@@ -2445,7 +2465,7 @@ function render(){
         </div>`;
       wireInstallBanner();
       if(document.getElementById("btnAuthToastX")) document.getElementById("btnAuthToastX").onclick = () => { state.toast = null; render(); };
-      document.getElementById("btnChoiceReg").onclick = () => { state.authMode = "register"; state.toast = null; render(); };
+      document.getElementById("btnChoiceReg").onclick = () => { state.authMode = "register"; state.toast = null; fetchPublicRoles(); render(); };
       document.getElementById("btnChoiceLogin").onclick = () => { state.authMode = "login"; state.toast = null; render(); };
       return;
     }
@@ -2459,11 +2479,9 @@ function render(){
               ${logoSvg(34)}
               <h2 style="font-size:16px">New Registration</h2>
             </div>
-            <div style="background:#eef7fc;border:1.5px solid #0088cc;border-radius:12px;padding:10px 12px;margin-bottom:14px">
-              <div style="font-size:13px;font-weight:800;color:#0c233c">🔒 Private Telegram Alerts (Approval &amp; OTP)</div>
-              <div class="muted" style="margin:2px 0 8px">After entering your User ID below, tap the button to start <b>@${TELEGRAM_BOT_USERNAME}</b> so approvals &amp; OTPs come privately to your personal chat.</div>
+            <div class="step-box step-hidden" id="regTgBox" style="margin-bottom:12px">
               <a id="regBotLink" href="https://t.me/${TELEGRAM_BOT_USERNAME}" target="_blank" rel="noopener" style="text-decoration:none;display:block">
-                <button type="button" class="teal btn-block" style="background:#0088cc;border-color:#0088cc;height:38px;font-size:13.5px">📲 Start @${TELEGRAM_BOT_USERNAME} (Private Chat) →</button>
+                <button type="button" class="teal btn-block" style="background:#0088cc;border-color:#0088cc;height:38px;font-size:13px">📲 Link Private Telegram (@${TELEGRAM_BOT_USERNAME})</button>
               </a>
             </div>
             <div class="form-grid">
@@ -2532,6 +2550,8 @@ function render(){
         const botLinkEl = document.getElementById("regBotLink");
         if(botLinkEl) botLinkEl.href = curUidVal ? `https://t.me/${TELEGRAM_BOT_USERNAME}?start=${encodeURIComponent(curUidVal)}` : `https://t.me/${TELEGRAM_BOT_USERNAME}`;
         const hasUid = hasMob && uidEl.value.trim().length >= 2;
+        const tgBox = document.getElementById("regTgBox");
+        if(tgBox) tgBox.classList.toggle("step-hidden", !hasUid);
         s4El.classList.toggle("step-hidden", !hasUid);
         s5El.classList.toggle("step-hidden", !hasUid);
 
@@ -5061,7 +5081,6 @@ function downloadMatrixReportCsv(mode){
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
-  notify("ok", "Production Report CSV downloaded.");
   render();
 }
 
