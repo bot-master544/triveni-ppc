@@ -508,6 +508,7 @@ button.teal:hover{background:var(--teal-dark)}
 
 <script>
 const COMPANY = "Triveni Almirah Pvt Ltd";
+const TELEGRAM_GROUP_URL = "https://t.me/+KrJy-8yd7WVkZDY1";
 const SHOPS = [
   {key:"mc",  num:1, name:"Machine Shop",   prevName:"Lot Register",   lotRequired:true,  verb:"Produced"},
   {key:"fab", num:2, name:"Fabrication",    prevName:"Machine Shop",   lotRequired:true,  verb:"Fabricated"},
@@ -554,6 +555,7 @@ function ensureUserLoginIds(users){
     if(typeof u.designation !== "string") u.designation = String(u.designation || "").trim();
     if(typeof u.plant !== "string") u.plant = String(u.plant || "").trim();
     if(typeof u.avatar !== "string") u.avatar = String(u.avatar || "");
+    if(typeof u.telegramChatId !== "string") u.telegramChatId = String(u.telegramChatId || "").trim();
   });
 }
 const cleanPhone = s => String(s || "").replace(/[^0-9]/g, "");
@@ -721,7 +723,8 @@ let state = {
   bufferStock: {},
   audit: [],
   notifications: [],
-  loginLogs: []
+  loginLogs: [],
+  telegram: {botToken:"", defaultChatId:""}
 };
 
 let toastTimer = null;
@@ -1250,6 +1253,7 @@ function applyPayload(p){
   if(Array.isArray(p.audit)) state.audit = p.audit;
   if(Array.isArray(p.notifications)) state.notifications = p.notifications;
   if(Array.isArray(p.loginLogs)) state.loginLogs = p.loginLogs;
+  if(p.telegram && typeof p.telegram === "object") state.telegram = Object.assign({botToken:"", defaultChatId:""}, p.telegram);
   if(!state.users.some(u => u.role === "admin")){
     state.users.unshift(JSON.parse(JSON.stringify(DEFAULT_USERS[0])));
   }
@@ -1269,7 +1273,8 @@ function buildPayload(){
     bufferStock: state.bufferStock,
     audit: state.audit,
     notifications: state.notifications,
-    loginLogs: state.loginLogs
+    loginLogs: state.loginLogs,
+    telegram: state.telegram
   };
 }
 
@@ -1775,7 +1780,12 @@ function openMyProfileModal(){
       </div>
       <div id="mpErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
       <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:14px;flex-wrap:wrap">
-        <button type="button" class="ghost sm" id="mpGoPwd">🔑 Change Password</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="ghost sm" id="mpGoPwd">🔑 Change Password</button>
+          <a href="${TELEGRAM_GROUP_URL}" target="_blank" rel="noopener" style="text-decoration:none">
+            <button type="button" class="ghost sm" style="border-color:#0088cc;color:#0088cc">📲 Telegram Group</button>
+          </a>
+        </div>
         <div style="display:flex;gap:8px">
           <button id="mpCancel">Cancel</button>
           <button class="teal" id="mpSave">Save Profile</button>
@@ -1979,9 +1989,16 @@ function render(){
         <div class="login-wrap" style="max-width:430px;margin:5vh auto">
           ${toastHtml}
           <div class="card">
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
               ${logoSvg(34)}
               <h2 style="font-size:16px">New Registration</h2>
+            </div>
+            <div style="background:#eef7fc;border:1.5px solid #0088cc;border-radius:12px;padding:10px 12px;margin-bottom:14px">
+              <div style="font-size:13px;font-weight:800;color:#0c233c">1. Join Plant Telegram Group First</div>
+              <div class="muted" style="margin:2px 0 8px">Join to receive account approval &amp; password reset OTPs.</div>
+              <a href="${TELEGRAM_GROUP_URL}" target="_blank" rel="noopener" style="text-decoration:none;display:block">
+                <button type="button" class="teal btn-block" style="background:#0088cc;border-color:#0088cc;height:38px;font-size:13.5px">📲 Join Telegram Group →</button>
+              </a>
             </div>
             <div class="form-grid">
               <label class="span2 step-box">Full Name *
@@ -2004,6 +2021,9 @@ function render(){
                   <select id="regRole">
                     ${(state.roles || DEFAULT_ROLES).filter(r => r.key !== "admin").map(r => `<option value="${esc(r.key)}"${r.key==="supervisor"?" selected":""}>${esc(r.name)}</option>`).join("")}
                   </select>
+                </label>
+                <label class="span2">Telegram Chat ID (Optional — for instant approval alert)
+                  <input type="text" inputmode="numeric" id="regTgId" placeholder="Telegram Chat ID">
                 </label>
               </div>
 
@@ -2090,8 +2110,9 @@ function render(){
           errEl.textContent = `User ID '${loginId}' is already taken.`;
           return;
         }
+        const telegramChatId = (document.getElementById("regTgId") ? document.getElementById("regTgId").value.trim() : "");
         state.users.push({
-          id: uid(), loginId, name, mobile, pin, role, shop, shift: "AB",
+          id: uid(), loginId, name, mobile, telegramChatId, pin, role, shop, shift: "AB",
           responsibility: "Self-Registered (" + role + ")",
           blocked: false, pending: true
         });
@@ -2114,8 +2135,8 @@ function render(){
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
               ${logoSvg(36)}
               <div>
-                <h2 style="font-size:16px">WhatsApp OTP Password Reset</h2>
-                <div class="muted">${isStep2 ? "Enter the 6-digit OTP received on WhatsApp" : "Verify your details to request an OTP"}</div>
+                <h2 style="font-size:16px">Telegram OTP Password Reset</h2>
+                <div class="muted">${isStep2 ? "Enter the 6-digit OTP sent to Telegram" : "Verify your details to request an OTP"}</div>
               </div>
             </div>
             ${!isStep2 ? `
@@ -2126,14 +2147,14 @@ function render(){
                 <input type="text" id="fpName" placeholder="Exact name registered in app">
               </label>
               <label style="margin-top:10px">Mobile No. *
-                <input type="tel" inputmode="numeric" id="fpMobile" maxlength="15" placeholder="Registered 10-digit WhatsApp number">
+                <input type="tel" inputmode="numeric" id="fpMobile" maxlength="15" placeholder="Registered 10-digit mobile number">
               </label>
-              <button class="teal btn-block" style="margin-top:14px" id="btnReqOtp">Request WhatsApp OTP</button>
+              <button class="teal btn-block" style="margin-top:14px" id="btnReqOtp">Request Telegram OTP</button>
             ` : `
               <label>User ID
                 <input type="text" id="fpUid2" value="${esc(state.otpLoginId)}" readonly>
               </label>
-              <label style="margin-top:10px">6-Digit WhatsApp OTP *
+              <label style="margin-top:10px">6-Digit Telegram OTP *
                 <input type="text" inputmode="numeric" id="fpOtp" maxlength="6" placeholder="Enter 6-digit OTP">
               </label>
               <label style="margin-top:10px">New Password * (4+ chars)
@@ -2148,6 +2169,7 @@ function render(){
             <div id="fpErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
             <div class="auth-links">
               <button type="button" class="link-btn" id="goBackLoginFp">← Back to Sign In</button>
+              <a href="${TELEGRAM_GROUP_URL}" target="_blank" rel="noopener" class="link-btn" style="text-decoration:none;color:#0088cc">📲 Join Telegram Group</a>
             </div>
           </div>
         </div>`;
@@ -2175,17 +2197,17 @@ function render(){
             .then(r => r.json().then(j => ({ok: r.ok, j})))
             .then(({ok, j}) => {
               if(!ok){
-                btn.disabled = false; btn.textContent = "Request WhatsApp OTP";
+                btn.disabled = false; btn.textContent = "Request Telegram OTP";
                 errEl.textContent = j.error || "Could not generate OTP.";
                 return;
               }
               state.otpLoginId = uidRaw;
               state.otpResetStep = 2;
-              notify("ok", "OTP generated (valid 10 min). Ask Admin/Manager to send it to your WhatsApp.");
+              notify("ok", j.telegramSent ? "6-digit OTP sent to Telegram! Check Telegram and enter it below." : "OTP generated (valid 10 min). Ask Admin/Manager to share it from Members.");
               render();
             })
             .catch(() => {
-              btn.disabled = false; btn.textContent = "Request WhatsApp OTP";
+              btn.disabled = false; btn.textContent = "Request Telegram OTP";
               errEl.textContent = "Server unreachable. Check internet connection.";
             });
         };
@@ -2196,7 +2218,7 @@ function render(){
           const newPin = document.getElementById("fpNewPin").value.trim();
           const newPin2 = document.getElementById("fpNewPin2").value.trim();
           const errEl = document.getElementById("fpErr");
-          if(otp.length !== 6){ errEl.textContent = "Enter the 6-digit OTP from WhatsApp."; return; }
+          if(otp.length !== 6){ errEl.textContent = "Enter the 6-digit OTP from Telegram."; return; }
           if(newPin.length < 4){ errEl.textContent = "New password must be at least 4 characters."; return; }
           if(newPin !== newPin2){ errEl.textContent = "New passwords do not match."; return; }
           const btn = document.getElementById("btnVerifyOtp");
@@ -2381,6 +2403,9 @@ function render(){
 
             <div class="menu-sec" style="margin-top:8px">Account</div>
             ${!isStandaloneApp() ? `<button class="menu-item" id="mnuInstallApp"><span>📲 Install App</span><span class="pill teal">Home Screen</span></button>` : ""}
+            <a href="${TELEGRAM_GROUP_URL}" target="_blank" rel="noopener" style="text-decoration:none;display:block">
+              <button type="button" class="menu-item"><span>📲 Plant Telegram Group</span><span class="pill teal">Join</span></button>
+            </a>
             <button class="menu-item" id="mnuMyProfile"><span>👤 My Profile</span><span class="muted">Edit</span></button>
             <button class="menu-item" id="mnuChangePwd"><span>🔑 Change Password</span></button>
             <button class="menu-item danger" id="mnuLogout"><span>Sign Out</span></button>
@@ -3920,9 +3945,9 @@ function renderMembersTab(el){
 
   el.innerHTML = `
     ${canManageMembers() ? `
-      <div class="card" id="otpPendingCard" style="border-left:4px solid #25D366">
+      <div class="card" id="otpPendingCard" style="border-left:4px solid #0088cc">
         <div class="card-hd">
-          <h2>WhatsApp Password Reset OTPs (${(state.pendingOtps || []).length})</h2>
+          <h2>Telegram Password Reset OTPs (${(state.pendingOtps || []).length})</h2>
           <button class="sm" id="btnRefreshOtps">↻ Refresh</button>
         </div>
         <div id="otpPendingBody">
@@ -3930,18 +3955,14 @@ function renderMembersTab(el){
             <div class="item-list">
               ${state.pendingOtps.map(o => {
                 const mins = Math.max(1, Math.ceil((o.expiresInSec || 0) / 60));
-                const msg = encodeURIComponent(`Triveni Almirah PPC — Password Reset OTP for ${o.name} (${o.loginId}): ${o.code}. Valid for ${mins} min. Do not share this code.`);
-                const waUrl = `https://wa.me/91${cleanPhone(o.mobile).slice(-10)}?text=${msg}`;
                 return `
                   <div class="item-row">
                     <div class="item-main">
                       <div class="item-title">${esc(o.name)} <span class="pill teal">OTP: ${esc(o.code)}</span></div>
-                      <div class="item-meta">ID: <b>${esc(o.loginId)}</b> · WhatsApp: <b>+91 ${esc(o.mobile)}</b> · Expires in ~${mins} min</div>
+                      <div class="item-meta">ID: <b>${esc(o.loginId)}</b> · Mob: <b>+91 ${esc(o.mobile)}</b> · Expires in ~${mins} min</div>
                     </div>
                     <div class="item-right">
-                      <a href="${waUrl}" target="_blank" rel="noopener" style="text-decoration:none">
-                        <button type="button" class="ok sm" style="background:#e7f9ee;border-color:#25D366;color:#128C7E">📲 Send on WhatsApp</button>
-                      </a>
+                      <button type="button" class="teal sm" data-tg-otp-uid="${esc(o.loginId)}" data-tg-otp-code="${esc(o.code)}" data-tg-otp-name="${esc(o.name)}">📲 Resend on Telegram</button>
                     </div>
                   </div>`;
               }).join("")}
@@ -3984,7 +4005,8 @@ function renderMembersTab(el){
           <label>Password * (4+ chars)<input id="mbPin" placeholder="Set password"></label>
           <label>Role<select id="mbRole">${roles.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join("")}</select></label>
           <label>Shop<select id="mbShop"><option value="all">All Shops</option>${SHOPS.map(s=>`<option value="${s.key}">${esc(s.name)}</option>`).join("")}</select></label>
-          <label class="span2">Responsibility<input id="mbResp" placeholder="Assigned duty"></label>
+          <label>Telegram Chat ID<input id="mbTgId" inputmode="numeric" placeholder="Optional"></label>
+          <label>Responsibility<input id="mbResp" placeholder="Assigned duty"></label>
         </div>
         <button class="primary btn-block" style="margin-top:10px" id="btnAddMb">+ Add Member</button>
       </div>
@@ -4030,6 +4052,36 @@ function renderMembersTab(el){
         .catch(() => {});
     };
     document.getElementById("btnRefreshOtps").onclick = () => loadPendingOtps(true);
+    el.querySelectorAll("[data-tg-otp-uid]").forEach(btn => {
+      btn.onclick = () => {
+        const lid = btn.dataset.tgOtpUid;
+        const code = btn.dataset.tgOtpCode;
+        const nm = btn.dataset.tgOtpName;
+        const uObj = state.users.find(x => String(x.loginId || "").toLowerCase() === lid.toLowerCase());
+        const chatId = (uObj && uObj.telegramChatId ? uObj.telegramChatId.trim() : "") || ((state.telegram && state.telegram.defaultChatId) || "").trim();
+        if(!chatId){
+          notify("err", "No Telegram Chat ID set for this member or default group.");
+          render(); return;
+        }
+        btn.disabled = true; btn.textContent = "Sending...";
+        const txt = `Triveni Almirah PPC — Password Reset OTP\n\nMember: ${nm} (${lid})\nOTP: ${code}\nValid for 10 minutes. Do not share this code.`;
+        fetch("/api/telegram/send", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({chatId, text: txt})
+        })
+          .then(r => r.json().then(j => ({ok: r.ok, j})))
+          .then(({ok, j}) => {
+            btn.disabled = false; btn.textContent = "📲 Resend on Telegram";
+            if(ok) showSubmitPopup("OTP Sent on Telegram!", `${nm} (${lid})`, `OTP: ${code}`);
+            else showSubmitPopup("Telegram Send Failed", j.error || "Check Bot settings in Admin Control.", "Error", "warn");
+          })
+          .catch(() => {
+            btn.disabled = false; btn.textContent = "📲 Resend on Telegram";
+            showSubmitPopup("Telegram Send Failed", "Server unreachable.", "Error", "warn");
+          });
+      };
+    });
     if(!el.dataset.otpFetched){ el.dataset.otpFetched = "1"; loadPendingOtps(false); }
   }
 
@@ -4040,31 +4092,30 @@ function renderMembersTab(el){
     u.pending = false;
     logAudit("Member Approved", "Members", u.loginId, `${u.name} (${roleLabel(u.role)})`);
     saveState(); render();
-    const mob10 = cleanPhone(u.mobile).slice(-10);
-    if(mob10.length === 10){
-      const appUrl = (location.origin && location.origin !== "null") ? location.origin : "https://trivenialmirah.in";
-      const waMsg = encodeURIComponent(`Hello ${u.name}, your ${COMPANY} PPC account has been APPROVED!\n\nUser ID: ${u.loginId}\nRole: ${roleLabel(u.role)}\nSign in here: ${appUrl}`);
-      const waLink = `https://wa.me/91${mob10}?text=${waMsg}`;
-      const bg = document.createElement("div");
-      bg.className = "submit-pop-bg no-print";
-      bg.innerHTML = `
-        <div class="submit-pop-card">
-          <div class="submit-pop-icon" style="background:var(--ok-bg);border-color:#9ad9b5">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#107c41" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
-          </div>
-          <div class="submit-pop-title">Member Approved!</div>
-          <div class="submit-pop-sub">${esc(u.name)} (${esc(roleLabel(u.role))}) can now sign in.</div>
-          <div class="submit-pop-pill">ID: ${esc(u.loginId)} · +91 ${esc(mob10)}</div>
-          <a href="${waLink}" target="_blank" rel="noopener" style="text-decoration:none;display:block;margin-bottom:8px">
-            <button type="button" class="teal btn-block" style="background:#25D366;border-color:#25D366">📲 Send Approval on WhatsApp</button>
-          </a>
-          <button type="button" class="btn-block" id="btnCloseApprPop">Done</button>
-        </div>`;
-      document.body.appendChild(bg);
-      bg.querySelector("#btnCloseApprPop").onclick = () => bg.remove();
-      bg.onclick = e => { if(e.target === bg) bg.remove(); };
+
+    const appUrl = (location.origin && location.origin !== "null") ? location.origin : "https://trivenialmirah.in";
+    const msgText = `Hello ${u.name}, your ${COMPANY} PPC account has been APPROVED!\n\nUser ID: ${u.loginId}\nRole: ${roleLabel(u.role)}\nSign in: ${appUrl}`;
+    const targetChatId = (u.telegramChatId || "").trim() || ((state.telegram && state.telegram.defaultChatId) || "").trim();
+
+    if(location.protocol !== "file:" && state.telegram && state.telegram.botToken && targetChatId){
+      fetch("/api/telegram/send", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({chatId: targetChatId, text: msgText})
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          if(ok){
+            showSubmitPopup("Approved & Sent on Telegram!", `${u.name} (${roleLabel(u.role)})`, `ID: ${u.loginId} · Sent silently`);
+          }else{
+            showSubmitPopup("Member Approved!", `${u.name} (${roleLabel(u.role)})`, `Telegram failed: ${j.error || "Check Bot settings"}`, "warn");
+          }
+        })
+        .catch(() => {
+          showSubmitPopup("Member Approved!", `${u.name} (${roleLabel(u.role)})`, "Telegram send failed (offline)", "warn");
+        });
     }else{
-      showSubmitPopup("Member Approved!", `${u.name} can now sign in.`, `${u.loginId} · ${roleLabel(u.role)}`);
+      showSubmitPopup("Member Approved!", `${u.name} (${roleLabel(u.role)}) can now sign in.`, `ID: ${u.loginId}`);
     }
   });
 
@@ -4103,7 +4154,8 @@ function renderMembersTab(el){
       if(state.users.some(x => String(x.loginId || "").toLowerCase() === loginId)){
         notify("err", `User ID '${loginId}' is already in use.`); render(); return;
       }
-      state.users.push({id:uid(), loginId, name, mobile, pin, role, shop, shift:"AB", responsibility: responsibility || role, blocked:false, pending:false});
+      const telegramChatId = (document.getElementById("mbTgId") ? document.getElementById("mbTgId").value.trim() : "");
+      state.users.push({id:uid(), loginId, name, mobile, telegramChatId, pin, role, shop, shift:"AB", responsibility: responsibility || role, blocked:false, pending:false});
       logAudit("Member Added", "Members", loginId, `${name} (${role})`);
       saveState(); render();
       showSubmitPopup("Member Added!", `${name} (${role.toUpperCase()})`, `Login ID: ${loginId}`);
@@ -4150,7 +4202,8 @@ function renderMembersTab(el){
               <option value="1"${u.blocked?" selected":""}>Blocked</option>
             </select>
           </label>
-          <label class="span2">Responsibility<input id="umResp" value="${esc(u.responsibility||"")}"></label>
+          <label>Telegram Chat ID<input id="umTgId" inputmode="numeric" value="${esc(u.telegramChatId||"")}" placeholder="Optional"></label>
+          <label>Responsibility<input id="umResp" value="${esc(u.responsibility||"")}"></label>
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
           <button id="umCancel">Cancel</button>
@@ -4176,6 +4229,7 @@ function renderMembersTab(el){
       u.pin = pn;
       u.role = bg.querySelector("#umRole").value;
       u.blocked = bg.querySelector("#umBlk").value === "1";
+      u.telegramChatId = (bg.querySelector("#umTgId") ? bg.querySelector("#umTgId").value.trim() : "");
       u.responsibility = bg.querySelector("#umResp").value.trim();
       close();
       saveState(); render();
@@ -4603,6 +4657,25 @@ function renderAdminTab(el){
 
     <div class="card">
       <div class="card-hd">
+        <h2>Telegram Bot (1-Click Backend Approval)</h2>
+        <span class="pill ${(state.telegram && state.telegram.botToken) ? "ok" : "warn"}">${(state.telegram && state.telegram.botToken) ? "Connected" : "Not Set"}</span>
+      </div>
+      <div class="form-grid">
+        <label class="span2">Telegram Bot Token (from @BotFather)
+          <input id="tgBotToken" type="password" value="${esc((state.telegram && state.telegram.botToken) || "")}" placeholder="123456789:ABCdef...">
+        </label>
+        <label class="span2">Default / Plant Group Chat ID (fallback if member has no Chat ID)
+          <input id="tgDefaultChat" value="${esc((state.telegram && state.telegram.defaultChatId) || "")}" placeholder="e.g. -1001234567890 or 987654321">
+        </label>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="teal" style="flex:1" id="btnSaveTg">Save Telegram</button>
+        <button style="flex:1" id="btnTestTg">Send Test</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd">
         <h2>Login Activity &amp; Info (${(state.loginLogs || []).length})</h2>
         ${(state.loginLogs && state.loginLogs.length) ? `<button class="bad sm" id="btnClearLogs">Clear Logs</button>` : ""}
       </div>
@@ -4715,6 +4788,34 @@ function renderAdminTab(el){
     };
     fr.readAsText(f);
   };
+  if(document.getElementById("btnSaveTg")){
+    document.getElementById("btnSaveTg").onclick = () => {
+      state.telegram = {
+        botToken: document.getElementById("tgBotToken").value.trim(),
+        defaultChatId: document.getElementById("tgDefaultChat").value.trim()
+      };
+      saveState(); render();
+      showSubmitPopup("Telegram Settings Saved!", state.telegram.botToken ? "Bot Token configured." : "Bot Token cleared.", "Admin Control");
+    };
+  }
+  if(document.getElementById("btnTestTg")){
+    document.getElementById("btnTestTg").onclick = () => {
+      const botToken = document.getElementById("tgBotToken").value.trim();
+      const chatId = document.getElementById("tgDefaultChat").value.trim();
+      if(!botToken || !chatId){ notify("err", "Enter Bot Token and Chat ID first."); render(); return; }
+      fetch("/api/telegram/test", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({botToken, chatId})
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          if(ok) showSubmitPopup("Telegram Connected!", "Test message delivered.", `Chat ID: ${chatId}`);
+          else showSubmitPopup("Telegram Test Failed", j.error || "Check token & Chat ID.", "Error", "warn");
+        })
+        .catch(() => showSubmitPopup("Telegram Test Failed", "Server unreachable.", "Error", "warn"));
+    };
+  }
   if(document.getElementById("btnClearLogs")){
     document.getElementById("btnClearLogs").onclick = () => {
       if(!confirm("Clear all login history logs?")) return;
