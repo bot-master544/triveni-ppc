@@ -1057,20 +1057,22 @@ const DEFAULT_FEATURES = {
 };
 
 const ROLE_PERMS = [
-  ["submitReports", "Submit Daily Shop Reports"],
-  ["registerLots",  "Register New Lots (Lot Register)"],
-  ["verifyReports", "Verify Pending Reports"],
-  ["assignTargets", "Assign Production Targets"],
-  ["manageMembers", "Manage Members & Approvals"],
-  ["modifyDelete",  "Modify & Delete Records"],
-  ["viewReports",   "View & Export Reports (PDF/CSV)"]
+  ["submitReports",  "Submit Daily Shop Reports"],
+  ["registerLots",   "Register New Lots (Lot Register)"],
+  ["verifyReports",  "Verify Pending Reports"],
+  ["assignTargets",  "Assign Production Targets"],
+  ["viewMembers",    "Member List (View)"],
+  ["approveMembers", "Member Approval (Approve / Reject & OTP)"],
+  ["modifyMembers",  "Member Modify (Add / Edit / Delete)"],
+  ["modifyDelete",   "Modify & Delete Production Records"],
+  ["viewReports",    "View & Export Reports (PDF/CSV)"]
 ];
 
 const DEFAULT_ROLES = [
-  {key:"admin",      name:"Admin",          level:1, system:true, perms:{submitReports:true,  registerLots:true,  verifyReports:true,  assignTargets:true,  manageMembers:true,  modifyDelete:true,  viewReports:true}},
-  {key:"manager",    name:"Manager",        level:2, system:true, perms:{submitReports:false, registerLots:true,  verifyReports:true,  assignTargets:true,  manageMembers:true,  modifyDelete:false, viewReports:true}},
-  {key:"incharge",   name:"Plant Incharge", level:3, system:true, perms:{submitReports:true,  registerLots:true,  verifyReports:false, assignTargets:false, manageMembers:false, modifyDelete:false, viewReports:true}},
-  {key:"supervisor", name:"Supervisor",     level:4, system:true, perms:{submitReports:true,  registerLots:false, verifyReports:false, assignTargets:false, manageMembers:false, modifyDelete:false, viewReports:true}}
+  {key:"admin",      name:"Admin",          level:1, system:true, perms:{submitReports:true,  registerLots:true,  verifyReports:true,  assignTargets:true,  viewMembers:true,  approveMembers:true,  modifyMembers:true,  modifyDelete:true,  viewReports:true}},
+  {key:"manager",    name:"Manager",        level:2, system:true, perms:{submitReports:false, registerLots:true,  verifyReports:true,  assignTargets:true,  viewMembers:true,  approveMembers:true,  modifyMembers:false, modifyDelete:false, viewReports:true}},
+  {key:"incharge",   name:"Plant Incharge", level:3, system:true, perms:{submitReports:true,  registerLots:true,  verifyReports:false, assignTargets:false, viewMembers:false, approveMembers:false, modifyMembers:false, modifyDelete:false, viewReports:true}},
+  {key:"supervisor", name:"Supervisor",     level:4, system:true, perms:{submitReports:true,  registerLots:false, verifyReports:false, assignTargets:false, viewMembers:false, approveMembers:false, modifyMembers:false, modifyDelete:false, viewReports:true}}
 ];
 
 function ensureRoles(roles){
@@ -1083,7 +1085,12 @@ function ensureRoles(roles){
       found.system = true;
       if(!found.name) found.name = dr.name;
       if(typeof found.level !== "number") found.level = dr.level;
-      found.perms = Object.assign({}, dr.perms, found.perms || {});
+      const rawPerms = found.perms || {};
+      const legacyMM = rawPerms.manageMembers === true;
+      found.perms = Object.assign({}, dr.perms, rawPerms);
+      if(typeof rawPerms.viewMembers !== "boolean" && legacyMM) found.perms.viewMembers = true;
+      if(typeof rawPerms.approveMembers !== "boolean" && legacyMM) found.perms.approveMembers = true;
+      if(typeof rawPerms.modifyMembers !== "boolean" && legacyMM) found.perms.modifyMembers = true;
       if(dr.key === "admin"){
         ROLE_PERMS.forEach(([pk]) => { found.perms[pk] = true; });
         found.level = 1;
@@ -1092,7 +1099,13 @@ function ensureRoles(roles){
   });
   list.forEach(r => {
     r.level = Math.max(1, Math.min(20, Math.round(Number(r.level) || 5)));
-    r.perms = Object.assign({submitReports:false, registerLots:false, verifyReports:false, assignTargets:false, manageMembers:false, modifyDelete:false, viewReports:true}, r.perms || {});
+    const rawPerms = r.perms || {};
+    const legacyMM = rawPerms.manageMembers === true;
+    r.perms = Object.assign({
+      submitReports:false, registerLots:false, verifyReports:false, assignTargets:false,
+      viewMembers:legacyMM, approveMembers:legacyMM, modifyMembers:legacyMM,
+      modifyDelete:false, viewReports:true
+    }, rawPerms);
   });
   list.sort((a, b) => (a.level - b.level) || a.name.localeCompare(b.name));
   return list;
@@ -1492,7 +1505,10 @@ const canModifyOrDelete   = () => hasPerm("modifyDelete");
 const canSubmitShopReport = () => hasPerm("submitReports");
 const canRegisterLots     = () => hasPerm("registerLots");
 const canVerifyReports    = () => hasPerm("verifyReports");
-const canManageMembers    = () => hasPerm("manageMembers");
+const canViewMembers      = () => hasPerm("viewMembers");
+const canApproveMembers   = () => hasPerm("approveMembers");
+const canModifyMembers    = () => hasPerm("modifyMembers");
+const canManageMembers    = () => canViewMembers() || canApproveMembers() || canModifyMembers();
 const canAssignTargets    = () => hasPerm("assignTargets");
 const canViewReports      = () => hasPerm("viewReports");
 
@@ -1760,7 +1776,7 @@ function playNotifChime(){
 
 if("serviceWorker" in navigator && location.protocol !== "file:"){
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    navigator.serviceWorker.register("/sw.js", {updateViaCache: "none"}).then(reg => { if(reg && reg.update) reg.update().catch(() => {}); }).catch(() => {});
   });
 }
 
@@ -1960,7 +1976,7 @@ function openNotificationsModal(activeTab="active"){
 ${esc(n.by)} · ${esc(n.date)} ${esc(n.at)}</div>
                 </div>
                 <div class="item-right">
-                  ${(n.type==="member_reg" && canManageMembers() && !showingHistory) ? `<button type="button" class="ok sm" data-nf-review="${esc(n.id)}">Review →</button>` : ""}
+                  ${(n.type==="member_reg" && canApproveMembers() && !showingHistory) ? `<button type="button" class="ok sm" data-nf-review="${esc(n.id)}">Review →</button>` : ""}
                   ${!showingHistory ? `<button type="button" class="sm" data-nf-read="${esc(n.id)}" title="Move to History">✓ Read</button>` : `<button type="button" class="bad sm" data-nf-del="${esc(n.id)}" title="Delete from History">✕</button>`}
                 </div>
               </div>
@@ -2840,7 +2856,8 @@ function openChangePasswordModal(targetUserId){
   const target = targetUserId ? state.users.find(u => u.id === targetUserId) : state.users.find(u => u.id === state.user.id);
   if(!target) return;
   const isSelf = target.id === state.user.id;
-  if(!isSelf && !isAdmin()) return;
+  const canResetOther = isAdmin() || (canModifyMembers() && target.role !== "admin");
+  if(!isSelf && !canResetOther) return;
 
   const bg = document.createElement("div");
   bg.className = "modal-bg no-print";
@@ -2988,6 +3005,10 @@ function render(){
       if(chAi) chAi.onclick = () => openAiGuideModal();
       const regAi = document.getElementById("btnRegAiGuide");
       if(regAi) regAi.onclick = () => openAiGuideModal();
+      const loginAi = document.getElementById("btnLoginAiGuide");
+      if(loginAi) loginAi.onclick = () => openAiGuideModal();
+      const fpAi = document.getElementById("btnForgotAiGuide");
+      if(fpAi) fpAi.onclick = () => openAiGuideModal();
     };
     const toastHtml = state.toast ? `<div class="toast ${state.toast.kind}" style="margin-bottom:10px"><span>${esc(state.toast.text)}</span><button id="btnAuthToastX">✕</button></div>` : "";
 
@@ -3460,6 +3481,9 @@ function render(){
               <button type="button" class="link-btn" id="goBackLoginFp">← Back to Sign In</button>
               <a id="fpBotLink" href="https://t.me/${TELEGRAM_BOT_USERNAME}" target="_blank" rel="noopener" class="link-btn" style="text-decoration:none;color:#0088cc">🔒 Start @${TELEGRAM_BOT_USERNAME} (Private)</a>
             </div>
+            <button type="button" class="ghost btn-block" style="margin-top:10px;height:38px;font-size:12.5px" id="btnForgotAiGuide">
+              🦉 ${state.aiLang==="hi" ? "OTP या पासवर्ड रीसेट मदद? वाणी से पूछें" : "Need OTP or Reset Help? Ask Vani AI"}
+            </button>
           </div>
         </div>
         ${authAiFabHtml}`;
@@ -3565,6 +3589,9 @@ function render(){
             <button type="button" class="link-btn" id="btnGoReg">← Back</button>
             <button type="button" class="link-btn" id="btnGoForgot">Forgot Password?</button>
           </div>
+          <button type="button" class="ghost btn-block" style="margin-top:10px;height:38px;font-size:12.5px" id="btnLoginAiGuide">
+            🦉 ${state.aiLang==="hi" ? "रजिस्ट्रेशन या लॉगिन मदद? वाणी से पूछें" : "Need Help to Register or Sign In? Ask Vani AI"}
+          </button>
         </div>
       </div>
       ${authAiFabHtml}`;
@@ -3904,7 +3931,7 @@ function renderHomeTab(el){
       <div class="welcome-date">${esc(dateNice)}</div>
     </div>
 
-    ${(canManageMembers() && state.users.some(u => u.pending)) ? `
+    ${(canApproveMembers() && state.users.some(u => u.pending)) ? `
       <div class="toast warn no-print" style="cursor:pointer" data-go="members">
         <span>👤 ${state.users.filter(u => u.pending).length} new member registration(s) waiting for your approval</span>
         <span class="pill warn">Review →</span>
@@ -5541,7 +5568,7 @@ function renderMembersTab(el){
   const visibleUsers = (isAdmin() ? state.users : state.users.filter(u => u.role !== "admin")).filter(u => !u.pending);
 
   el.innerHTML = `
-    ${canManageMembers() ? `
+    ${canApproveMembers() ? `
       <div class="card" id="otpPendingCard" style="border-left:4px solid #0088cc">
         <div class="card-hd">
           <h2>Telegram Password Reset OTPs (${(state.pendingOtps || []).length})</h2>
@@ -5569,7 +5596,7 @@ function renderMembersTab(el){
       </div>
     ` : ""}
 
-    ${(canManageMembers() && pendingUsers.length) ? `
+    ${(canApproveMembers() && pendingUsers.length) ? `
       <div class="card" style="border-left:4px solid var(--warn)">
         <div class="card-hd">
           <h2>Pending Registration Requests (${pendingUsers.length})</h2>
@@ -5592,7 +5619,7 @@ function renderMembersTab(el){
       </div>
     ` : ""}
 
-    ${canManageMembers() ? `
+    ${canModifyMembers() ? `
       <div class="card">
         <div class="card-hd"><h2>Add Member</h2></div>
         <div class="form-grid">
@@ -5610,32 +5637,35 @@ function renderMembersTab(el){
       </div>
     ` : ""}
 
-    <div class="card">
-      <div class="card-hd"><h2>Members (${visibleUsers.length})</h2></div>
-      <div class="item-list">
-        ${visibleUsers.map(u => {
-          const canSeeId = isAdmin() || isMgr() || u.id === state.user.id;
-          return `
-          <div class="item-row">
-            ${avatarHtml(u, "sm")}
-            <div class="item-main">
-              <div class="item-title">${esc(u.name)} <span class="pill">${esc(u.role.toUpperCase())}</span> ${u.id===state.user.id?`<span class="pill teal">You</span>`:""} ${u.blocked?`<span class="pill bad">Blocked</span>`:""}</div>
-              <div class="item-meta">
-                ${canSeeId ? `ID: <b>${esc(u.loginId)}</b> · ` : ""}Shop: <b>${esc(shopNameByKey(u.shop))}</b> · <b>${esc(lineLabel(u.line))}</b> · ${u.designation ? `<b>${esc(u.designation)}</b> · ` : ""}${u.plant ? `Plant: <b>${esc(u.plant)}</b> · ` : ""}${u.mobile ? `Mob: <b>${esc(u.mobile)}</b> · ` : ""}${esc(u.responsibility || "—")}${isAdmin() && u.lastLogin ? ` · Last Login: ${esc(u.lastLogin)}` : ""}
+    ${canViewMembers() ? `
+      <div class="card">
+        <div class="card-hd"><h2>Members (${visibleUsers.length})</h2></div>
+        <div class="item-list">
+          ${visibleUsers.map(u => {
+            const canSeeId = isAdmin() || isMgr() || canApproveMembers() || canModifyMembers() || u.id === state.user.id;
+            const canEditRow = canModifyMembers() && (isAdmin() || u.role !== "admin");
+            return `
+            <div class="item-row">
+              ${avatarHtml(u, "sm")}
+              <div class="item-main">
+                <div class="item-title">${esc(u.name)} <span class="pill">${esc(u.role.toUpperCase())}</span> ${u.id===state.user.id?`<span class="pill teal">You</span>`:""} ${u.blocked?`<span class="pill bad">Blocked</span>`:""}</div>
+                <div class="item-meta">
+                  ${canSeeId ? `ID: <b>${esc(u.loginId)}</b> · ` : ""}Shop: <b>${esc(shopNameByKey(u.shop))}</b> · <b>${esc(lineLabel(u.line))}</b> · ${u.designation ? `<b>${esc(u.designation)}</b> · ` : ""}${u.plant ? `Plant: <b>${esc(u.plant)}</b> · ` : ""}${u.mobile ? `Mob: <b>${esc(u.mobile)}</b> · ` : ""}${esc(u.responsibility || "—")}${isAdmin() && u.lastLogin ? ` · Last Login: ${esc(u.lastLogin)}` : ""}
+                </div>
               </div>
-            </div>
-            <div class="item-right">
-              ${u.id === state.user.id ? `<button class="teal sm" data-pwdmb="${esc(u.id)}">Change Password</button>` : ""}
-              ${(canModifyOrDelete() && u.id !== state.user.id) ? `<button class="sm" data-pwdmb="${esc(u.id)}">Password</button>` : ""}
-              ${canModifyOrDelete() ? `<button class="sm" data-edmb="${esc(u.id)}">Modify</button>` : ""}
-              ${(canModifyOrDelete() && u.id !== state.user.id) ? `<button class="bad sm" data-delmb="${esc(u.id)}">Delete</button>` : ""}
-            </div>
-          </div>`;
-        }).join("")}
+              <div class="item-right">
+                ${u.id === state.user.id ? `<button class="teal sm" data-pwdmb="${esc(u.id)}">Change Password</button>` : ""}
+                ${(canEditRow && u.id !== state.user.id) ? `<button class="sm" data-pwdmb="${esc(u.id)}">Password</button>` : ""}
+                ${canEditRow ? `<button class="sm" data-edmb="${esc(u.id)}">Modify</button>` : ""}
+                ${(canEditRow && u.id !== state.user.id) ? `<button class="bad sm" data-delmb="${esc(u.id)}">Delete</button>` : ""}
+              </div>
+            </div>`;
+          }).join("")}
+        </div>
       </div>
-    </div>`;
+    ` : ""}`;
 
-  if(canManageMembers() && document.getElementById("btnRefreshOtps")){
+  if(canApproveMembers() && document.getElementById("btnRefreshOtps")){
     const loadPendingOtps = (manual) => {
       if(location.protocol === "file:") return;
       fetch("/api/otp/pending", {cache:"no-store"})
@@ -5680,7 +5710,7 @@ function renderMembersTab(el){
   }
 
   el.querySelectorAll("[data-appmb]").forEach(b => b.onclick = () => {
-    if(!canManageMembers()) return;
+    if(!canApproveMembers()) return;
     const u = state.users.find(x => x.id === b.dataset.appmb);
     if(!u) return;
     u.pending = false;
@@ -5715,7 +5745,7 @@ function renderMembersTab(el){
   });
 
   el.querySelectorAll("[data-rejmb]").forEach(b => b.onclick = () => {
-    if(!canManageMembers()) return;
+    if(!canApproveMembers()) return;
     const u = state.users.find(x => x.id === b.dataset.rejmb);
     if(!u) return;
     if(!confirm(`Reject and remove registration for ${u.name}?`)) return;
@@ -5760,9 +5790,9 @@ function renderMembersTab(el){
   }
 
   el.querySelectorAll("[data-delmb]").forEach(b => b.onclick = () => {
-    if(!canModifyOrDelete()) return;
+    if(!canModifyMembers()) return;
     const u = state.users.find(x => x.id === b.dataset.delmb);
-    if(!u || u.id === state.user.id) return;
+    if(!u || u.id === state.user.id || (!isAdmin() && u.role === "admin")) return;
     if(!confirm(`Delete member ${u.name} (ID: ${u.loginId})?`)) return;
     state.users = state.users.filter(x => x.id !== u.id);
     saveState(); render();
@@ -5774,9 +5804,9 @@ function renderMembersTab(el){
   });
 
   el.querySelectorAll("[data-edmb]").forEach(b => b.onclick = () => {
-    if(!canModifyOrDelete()) return;
+    if(!canModifyMembers()) return;
     const u = state.users.find(x => x.id === b.dataset.edmb);
-    if(!u) return;
+    if(!u || (!isAdmin() && u.role === "admin")) return;
     const selfAdmin = u.id === state.user.id;
     const bg = document.createElement("div");
     bg.className = "modal-bg no-print";
@@ -5790,7 +5820,7 @@ function renderMembersTab(el){
           <label>New Password (optional)<input id="umPin" type="password" value="" placeholder="Leave blank to keep"></label>
           <label>Role
             <select id="umRole" ${selfAdmin?"disabled":""}>
-              ${ensureRoles(state.roles).map(r => `<option value="${esc(r.key)}"${u.role===r.key?" selected":""}>${esc(r.name)} (L${r.level})</option>`).join("")}
+              ${(isAdmin() ? ensureRoles(state.roles) : ensureRoles(state.roles).filter(r => r.key !== "admin")).map(r => `<option value="${esc(r.key)}"${u.role===r.key?" selected":""}>${esc(r.name)} (L${r.level})</option>`).join("")}
             </select>
           </label>
           <label>Status
@@ -7091,7 +7121,7 @@ function aiBuildBriefing(){
   if(fitAv.remBody >= 100 || fitAv.remDoor >= 100) bnecks.push(`Fitting (B:${fitAv.remBody}/D:${fitAv.remDoor})`);
 
   const pendingVer = (canViewReports() || canVerifyReports()) ? state.submissions.filter(s => !s.reverted && !s.verified).length : null;
-  const pendingMem = canManageMembers() ? state.users.filter(u => u.pending).length : null;
+  const pendingMem = canApproveMembers() ? state.users.filter(u => u.pending).length : null;
   const todaySubs = state.submissions.filter(s => !s.reverted && s.date === todayISO());
   const todayB = todaySubs.reduce((a, s) => a + whole(s.bodyQty), 0);
   const todayD = todaySubs.reduce((a, s) => a + whole(s.doorQty), 0);
@@ -7841,7 +7871,7 @@ function getAiAnswer(query){
   // 6. Live Pending Verifications / Member Approvals (role-gated)
   if(hasAny(["pending", "verify", "approve", "unverified", "वेरिफाई", "मंजूरी", "पेंडिंग", "अप्रूव"])){
     const pVer = (canViewReports() || canVerifyReports()) ? state.submissions.filter(s => !s.reverted && !s.verified).length : null;
-    const pMem = canManageMembers() ? state.users.filter(u => u.pending).length : null;
+    const pMem = canApproveMembers() ? state.users.filter(u => u.pending).length : null;
     if(pVer !== null || pMem !== null){
       let en = pVer !== null ? `There are ${pVer} report(s) pending verification.` : "";
       let hi = pVer !== null ? `वेरिफिकेशन के लिए ${pVer} रिपोर्ट पेंडिंग हैं।` : "";
@@ -8474,6 +8504,99 @@ function openAiGuideModal(keepChat=false){
   };
 }
 
+/* === ANDROID SYSTEM BACK BUTTON HANDLER === */
+let _lastBackExitAt = 0;
+
+function initAndroidBackHandler(){
+  if(!window.history || !history.pushState) return;
+  try{
+    if(!history.state || !history.state.triveniGuard){
+      history.replaceState({triveniBase: true}, "", location.href);
+      history.pushState({triveniGuard: true}, "", location.href);
+    }
+  }catch(e){}
+
+  window.addEventListener("popstate", () => {
+    const keepInApp = () => {
+      try{ history.pushState({triveniGuard: true}, "", location.href); }catch(e){}
+    };
+
+    if(document.querySelector(".line-setup-bg") || document.querySelector(".almirah-intro-bg")){
+      keepInApp();
+      return;
+    }
+
+    const submitPop = document.querySelector(".submit-pop-bg");
+    if(submitPop){ submitPop.remove(); keepInApp(); return; }
+
+    const aiModal = document.querySelector(".ai-modal-bg");
+    if(aiModal){ aiStopSpeak(); aiStopListen(); aiModal.remove(); keepInApp(); return; }
+
+    const anyModal = document.querySelector(".notif-modal-bg, .modal-bg");
+    if(anyModal){ anyModal.remove(); render(); keepInApp(); return; }
+
+    if(state.tourStep >= 0){
+      state.tourStep = -1;
+      aiStopSpeak();
+      const tb = document.querySelector(".tour-bar");
+      if(tb) tb.remove();
+      keepInApp();
+      return;
+    }
+
+    if(state.menuOpen){
+      state.menuOpen = false;
+      render();
+      keepInApp();
+      return;
+    }
+
+    if(!state.user){
+      if(state.authMode === "forgot" && state.otpResetStep === 2){
+        state.otpResetStep = 1;
+        state.toast = null;
+        render();
+        keepInApp();
+        return;
+      }
+      if(state.authMode !== "choice"){
+        state.authMode = "choice";
+        state.toast = null;
+        render();
+        keepInApp();
+        return;
+      }
+    } else if(state.tab !== "home"){
+      state.tab = "home";
+      state.showEntries = false;
+      state.showExtraForm = false;
+      state.toast = null;
+      render();
+      keepInApp();
+      return;
+    }
+
+    const now = Date.now();
+    if(now - _lastBackExitAt < 2000){
+      _lastBackExitAt = 0;
+      history.back();
+      return;
+    }
+    _lastBackExitAt = now;
+    notify("warn", "Press back again to exit app");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      if(state.toast && state.toast.text === "Press back again to exit app"){
+        state.toast = null;
+        if(!isUserTyping()) render();
+      }
+    }, 2000);
+    render();
+    keepInApp();
+  });
+}
+
+initAndroidBackHandler();
 loadState();
 render();
 </script>

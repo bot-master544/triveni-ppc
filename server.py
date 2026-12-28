@@ -3,6 +3,7 @@ import re
 import time
 import json
 import secrets
+import hashlib
 import base64
 import sqlite3
 import shutil
@@ -46,15 +47,29 @@ _ai_feedback_lock = threading.Lock()
 _tg_notify_lock = threading.Lock()
 _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
+_last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.28-v4"
-APP_UPDATE_TITLE = "App Update — 🦉 Vani AI on Login & Registration Pages"
+APP_VERSION = "2026.12.28-v5"
+APP_UPDATE_TITLE = "App Update — Android Back Fix, Split Member Permissions & Auto Group Push"
 APP_UPDATE_NOTES = (
-    "• Added 🦉 Vani AI Voice Assistant directly on the Login & New Registration pages to guide new members step-by-step (in English & Hindi).\n"
-    "• Interactive 4-step Registration Guide + live 'What's my next step?' helper for Telegram Bot linking, Group joining, OTP verification, and Password setup.\n"
-    "• Updated AI tab & Vani assistant icon to 🦉.\n"
-    "• Telegram Group alerts send ONLY for App Updates, Admin feature/role changes, and Admin update broadcasts."
+    "• Fixed Android system back button: closes popups/menus & navigates back to Home (double-press Back to exit).\n"
+    "• Split Member Permissions into 3 separate controls: Member List, Member Approval (Approve/Reject & OTP), and Member Modify (Add/Edit/Delete).\n"
+    "• Added 🦉 Vani AI Guide directly on Login, Sign In, Registration & Forgot Password pages with fresh no-cache loading.\n"
+    "• System updates now auto-push reliably to the Plant Telegram Group right on server reload."
 )
+
+
+def _get_deploy_id():
+    h = hashlib.sha256()
+    for fname in ("server.py", "index.html"):
+        fpath = os.path.join(BASE_DIR, fname)
+        if os.path.exists(fpath):
+            try:
+                with open(fpath, "rb") as fh:
+                    h.update(fh.read())
+            except Exception:
+                pass
+    return f"{APP_VERSION}:{h.hexdigest()[:8]}"
 
 _last_backup_date = None
 
@@ -93,10 +108,10 @@ DEFAULT_USERS = [
 ]
 
 DEFAULT_ROLES = [
-    {"key": "admin",      "name": "Admin",          "level": 1, "system": True, "perms": {"submitReports": True,  "registerLots": True,  "verifyReports": True,  "assignTargets": True,  "manageMembers": True,  "modifyDelete": True,  "viewReports": True}},
-    {"key": "manager",    "name": "Manager",        "level": 2, "system": True, "perms": {"submitReports": False, "registerLots": True,  "verifyReports": True,  "assignTargets": True,  "manageMembers": True,  "modifyDelete": False, "viewReports": True}},
-    {"key": "incharge",   "name": "Plant Incharge", "level": 3, "system": True, "perms": {"submitReports": True,  "registerLots": True,  "verifyReports": False, "assignTargets": False, "manageMembers": False, "modifyDelete": False, "viewReports": True}},
-    {"key": "supervisor", "name": "Supervisor",     "level": 4, "system": True, "perms": {"submitReports": True,  "registerLots": False, "verifyReports": False, "assignTargets": False, "manageMembers": False, "modifyDelete": False, "viewReports": True}},
+    {"key": "admin",      "name": "Admin",          "level": 1, "system": True, "perms": {"submitReports": True,  "registerLots": True,  "verifyReports": True,  "assignTargets": True,  "viewMembers": True,  "approveMembers": True,  "modifyMembers": True,  "modifyDelete": True,  "viewReports": True}},
+    {"key": "manager",    "name": "Manager",        "level": 2, "system": True, "perms": {"submitReports": False, "registerLots": True,  "verifyReports": True,  "assignTargets": True,  "viewMembers": True,  "approveMembers": True,  "modifyMembers": False, "modifyDelete": False, "viewReports": True}},
+    {"key": "incharge",   "name": "Plant Incharge", "level": 3, "system": True, "perms": {"submitReports": True,  "registerLots": True,  "verifyReports": False, "assignTargets": False, "viewMembers": False, "approveMembers": False, "modifyMembers": False, "modifyDelete": False, "viewReports": True}},
+    {"key": "supervisor", "name": "Supervisor",     "level": 4, "system": True, "perms": {"submitReports": True,  "registerLots": False, "verifyReports": False, "assignTargets": False, "viewMembers": False, "approveMembers": False, "modifyMembers": False, "modifyDelete": False, "viewReports": True}},
 ]
 
 
@@ -198,7 +213,8 @@ def get_or_init_state():
             data["users"] = json.loads(json.dumps(DEFAULT_USERS))
         if not isinstance(data.get("roles"), list) or not data["roles"]:
             data["roles"] = json.loads(json.dumps(DEFAULT_ROLES))
-        if data.get("lastAnnouncedVersion") != APP_VERSION:
+        deploy_id = _get_deploy_id()
+        if data.get("lastAnnouncedVersion") != deploy_id or data.get("lastTgAnnouncedVersion") != deploy_id:
             data, ver, upd = _ensure_app_update_announced(data, ver, upd)
         return data, ver, upd
     fresh = {
@@ -223,8 +239,10 @@ def get_or_init_state():
         "notifications": [],
         "loginLogs": [],
         "telegram": {"botToken": "", "defaultChatId": "", "autoGroupUpdates": True},
-        "lastAnnouncedVersion": APP_VERSION,
+        "lastAnnouncedVersion": _get_deploy_id(),
         "lastAnnouncedAt": now_ist().strftime("%d/%m/%Y, %I:%M %p"),
+        "lastTgAnnouncedVersion": "",
+        "lastTgAnnouncedAt": "",
     }
     fresh["notifications"].insert(0, {
         "id": f"appupd_{int(time.time()*1000)}",
@@ -373,7 +391,14 @@ def _user_has_perm(data, user, perm_key):
     role_obj = next((r for r in roles if r.get("key") == user.get("role")), None)
     if not role_obj:
         role_obj = next((r for r in DEFAULT_ROLES if r.get("key") == user.get("role")), None)
-    return bool(role_obj and isinstance(role_obj.get("perms"), dict) and role_obj["perms"].get(perm_key))
+    if not role_obj or not isinstance(role_obj.get("perms"), dict):
+        return False
+    perms = role_obj["perms"]
+    if perm_key in perms:
+        return bool(perms[perm_key])
+    if perm_key in ("viewMembers", "approveMembers", "modifyMembers"):
+        return bool(perms.get("manageMembers"))
+    return False
 
 
 def _preserve_secrets_on_put(existing, incoming, actor):
@@ -424,6 +449,10 @@ def _preserve_secrets_on_put(existing, incoming, actor):
         incoming["lastAnnouncedVersion"] = existing["lastAnnouncedVersion"]
     if existing.get("lastAnnouncedAt"):
         incoming["lastAnnouncedAt"] = existing["lastAnnouncedAt"]
+    if existing.get("lastTgAnnouncedVersion"):
+        incoming["lastTgAnnouncedVersion"] = existing["lastTgAnnouncedVersion"]
+    if existing.get("lastTgAnnouncedAt"):
+        incoming["lastTgAnnouncedAt"] = existing["lastTgAnnouncedAt"]
 
     # Preserve Gemini API key when incoming is blank (unless Admin clears via /api/ai/config)
     ex_ai = existing.get("ai") if isinstance(existing.get("ai"), dict) else {}
@@ -466,18 +495,25 @@ def add_headers(response):
 
 @app.route("/")
 def index():
-    return send_from_directory(BASE_DIR, "index.html")
+    _maybe_auto_announce_update()
+    resp = send_from_directory(BASE_DIR, "index.html")
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    resp.headers["Pragma"] = "no-cache"
+    resp.headers["Expires"] = "0"
+    return resp
 
 
 @app.route("/manifest.json")
 def manifest_file():
-    return send_from_directory(BASE_DIR, "manifest.json", mimetype="application/manifest+json")
+    resp = send_from_directory(BASE_DIR, "manifest.json", mimetype="application/manifest+json")
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
 
 
 @app.route("/sw.js")
 def sw_file():
     resp = send_from_directory(BASE_DIR, "sw.js", mimetype="application/javascript")
-    resp.headers["Cache-Control"] = "no-cache"
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     return resp
 
 
@@ -767,12 +803,15 @@ def api_auth_change_password():
         return jsonify({"error": "New password must be at least 4 characters."}), 400
 
     is_self = (target_id == actor.get("id"))
-    if not is_self and actor.get("role") != "admin":
-        return jsonify({"error": "Only Admin can reset another member's password."}), 403
-
     target = next((u for u in data.get("users", []) if u.get("id") == target_id), None)
     if not target:
         return jsonify({"error": "Member not found."}), 404
+    if not is_self:
+        can_reset_other = (actor.get("role") == "admin") or (
+            _user_has_perm(data, actor, "modifyMembers") and target.get("role") != "admin"
+        )
+        if not can_reset_other:
+            return jsonify({"error": "Permission denied to reset this member's password."}), 403
 
     if is_self and not _verify_user_pin(target, old_pin):
         return jsonify({"error": "Current password is incorrect."}), 400
@@ -1066,7 +1105,7 @@ def api_otp_request():
 def api_otp_pending():
     data, _, _ = get_or_init_state()
     actor = _get_current_user(data)
-    if not actor or not _user_has_perm(data, actor, "manageMembers"):
+    if not actor or not _user_has_perm(data, actor, "approveMembers"):
         return jsonify({"error": "Permission denied."}), 403
     now_ts = int(time.time())
     with get_conn() as conn:
@@ -1272,32 +1311,73 @@ def _notify_group_async(data, title, detail="", actor_name="", category="update"
 
 
 def _ensure_app_update_announced(data, ver, upd):
+    global _last_tg_auto_attempt
+    deploy_id = _get_deploy_id()
     with _app_update_lock:
         fresh, fresh_v, fresh_u = get_doc("ppc/state")
         if isinstance(fresh, dict):
             data, ver, upd = fresh, fresh_v, fresh_u
-        if data.get("lastAnnouncedVersion") == APP_VERSION:
-            return data, ver, upd
-        data["lastAnnouncedVersion"] = APP_VERSION
-        data["lastAnnouncedAt"] = now_ist().strftime("%d/%m/%Y, %I:%M %p")
-        notif = {
-            "id": f"appupd_{int(time.time()*1000)}",
-            "type": "app_update",
-            "title": APP_UPDATE_TITLE,
-            "detail": f"v{APP_VERSION}\n{APP_UPDATE_NOTES}",
-            "roles": None,
-            "by": "System Update",
-            "byId": "",
-            "at": now_ist().strftime("%I:%M %p"),
-            "date": now_ist().strftime("%Y-%m-%d"),
-            "readBy": [],
-        }
-        notifs = data.get("notifications") if isinstance(data.get("notifications"), list) else []
-        notifs.insert(0, notif)
-        data["notifications"] = notifs[:80]
-        ver, upd = save_doc("ppc/state", data)
-    _notify_group_async(data, APP_UPDATE_TITLE, f"Version: {APP_VERSION}\n\n{APP_UPDATE_NOTES}", "System Update", "app_update")
+        changed = False
+
+        if data.get("lastAnnouncedVersion") != deploy_id:
+            data["lastAnnouncedVersion"] = deploy_id
+            data["lastAnnouncedAt"] = now_ist().strftime("%d/%m/%Y, %I:%M %p")
+            notif = {
+                "id": f"appupd_{int(time.time()*1000)}",
+                "type": "app_update",
+                "title": APP_UPDATE_TITLE,
+                "detail": f"v{APP_VERSION}\n{APP_UPDATE_NOTES}",
+                "roles": None,
+                "by": "System Update",
+                "byId": "",
+                "at": now_ist().strftime("%I:%M %p"),
+                "date": now_ist().strftime("%Y-%m-%d"),
+                "readBy": [],
+            }
+            notifs = data.get("notifications") if isinstance(data.get("notifications"), list) else []
+            notifs.insert(0, notif)
+            data["notifications"] = notifs[:80]
+            changed = True
+
+        tg_cfg = data.get("telegram") if isinstance(data.get("telegram"), dict) else {}
+        need_tg = (data.get("lastTgAnnouncedVersion") != deploy_id) and (tg_cfg.get("autoGroupUpdates", True) is not False)
+        now_ts = time.time()
+        if need_tg and (now_ts - _last_tg_auto_attempt >= 60.0):
+            token, default_chat = _get_telegram_config()
+            if token and default_chat:
+                _last_tg_auto_attempt = now_ts
+                msg = _format_group_msg(
+                    APP_UPDATE_TITLE,
+                    f"Version: {APP_VERSION}\n\n{APP_UPDATE_NOTES}",
+                    "System Update",
+                    "app_update",
+                )
+                ok, err = _send_telegram_message(token, default_chat, msg, timeout=8)
+                if ok:
+                    data["lastTgAnnouncedVersion"] = deploy_id
+                    data["lastTgAnnouncedAt"] = now_ist().strftime("%d/%m/%Y, %I:%M %p")
+                    changed = True
+                    print(f"[AutoUpdate] Telegram group push sent for {deploy_id}", flush=True)
+                else:
+                    print(f"[AutoUpdate] Telegram group push FAILED for {deploy_id}: {err}", flush=True)
+            else:
+                print("[AutoUpdate] Skipped Telegram push: bot token or group chat ID missing", flush=True)
+
+        if changed:
+            ver, upd = save_doc("ppc/state", data)
     return data, ver, upd
+
+
+def _maybe_auto_announce_update():
+    try:
+        data, ver, upd = get_doc("ppc/state")
+        if not isinstance(data, dict):
+            return
+        deploy_id = _get_deploy_id()
+        if data.get("lastAnnouncedVersion") != deploy_id or data.get("lastTgAnnouncedVersion") != deploy_id:
+            _ensure_app_update_announced(data, ver, upd)
+    except Exception as e:
+        print(f"[AutoUpdate] Error: {e}", flush=True)
 
 
 def _tg_check_rate_limit(user_id):
@@ -1409,7 +1489,7 @@ def api_telegram_set_webhook():
 def api_telegram_send():
     data, _, _ = get_or_init_state()
     actor = _get_current_user(data)
-    if not actor or not _user_has_perm(data, actor, "manageMembers"):
+    if not actor or not _user_has_perm(data, actor, "approveMembers"):
         return jsonify({"error": "Permission denied."}), 403
 
     body = request.get_json(silent=True) or {}
@@ -1513,10 +1593,10 @@ def api_telegram_broadcast():
         "readBy": [],
     })
     data["notifications"] = notifs[:80]
+    deploy_id = _get_deploy_id()
     if mark_ver:
-        data["lastAnnouncedVersion"] = APP_VERSION
+        data["lastAnnouncedVersion"] = deploy_id
         data["lastAnnouncedAt"] = now_ist().strftime("%d/%m/%Y, %I:%M %p")
-    new_v, _ = save_doc("ppc/state", data)
 
     token, default_chat = _get_telegram_config()
     tg_sent = False
@@ -1524,10 +1604,15 @@ def api_telegram_broadcast():
     if token and default_chat:
         msg = _format_group_msg(title, detail, by_name, "app_update")
         tg_sent, err = _send_telegram_message(token, default_chat, msg, timeout=8)
-        if not tg_sent:
+        if tg_sent and mark_ver:
+            data["lastTgAnnouncedVersion"] = deploy_id
+            data["lastTgAnnouncedAt"] = now_ist().strftime("%d/%m/%Y, %I:%M %p")
+        elif not tg_sent:
             tg_err = err or "Telegram send failed."
     else:
         tg_err = "Bot Token or Plant Group Chat ID is not configured."
+
+    new_v, _ = save_doc("ppc/state", data)
 
     return jsonify({"ok": True, "v": new_v, "telegramSent": tg_sent, "telegramError": tg_err})
 
@@ -1579,7 +1664,11 @@ def _ai_tab_allowed(data, actor, tab_key):
         return None
     if tab_key == "admin" and actor.get("role") != "admin":
         return "home"
-    if tab_key == "members" and not _user_has_perm(data, actor, "manageMembers"):
+    if tab_key == "members" and not (
+        _user_has_perm(data, actor, "viewMembers")
+        or _user_has_perm(data, actor, "approveMembers")
+        or _user_has_perm(data, actor, "modifyMembers")
+    ):
         return "home"
     if tab_key == "reports" and not _user_has_perm(data, actor, "viewReports"):
         return "home"
@@ -1759,7 +1848,9 @@ def _build_ai_plant_context(data, actor):
             "registerLots": _user_has_perm(data, actor, "registerLots"),
             "verifyReports": _user_has_perm(data, actor, "verifyReports"),
             "assignTargets": _user_has_perm(data, actor, "assignTargets"),
-            "manageMembers": _user_has_perm(data, actor, "manageMembers"),
+            "viewMembers": _user_has_perm(data, actor, "viewMembers"),
+            "approveMembers": _user_has_perm(data, actor, "approveMembers"),
+            "modifyMembers": _user_has_perm(data, actor, "modifyMembers"),
             "viewReports": _user_has_perm(data, actor, "viewReports"),
         },
         "summary": {
@@ -1778,7 +1869,7 @@ def _build_ai_plant_context(data, actor):
     }
     if _user_has_perm(data, actor, "viewReports") or _user_has_perm(data, actor, "verifyReports"):
         ctx["summary"]["pendingVerifications"] = sum(1 for s in subs if not s.get("verified"))
-    if _user_has_perm(data, actor, "manageMembers"):
+    if _user_has_perm(data, actor, "approveMembers"):
         ctx["summary"]["pendingMembers"] = sum(
             1 for u in (data.get("users") or []) if isinstance(u, dict) and u.get("pending")
         )
@@ -2257,6 +2348,7 @@ def api_backup():
 
 
 init_db()
+_maybe_auto_announce_update()
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
