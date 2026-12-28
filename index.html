@@ -756,6 +756,32 @@ body.dark .bnav-btn.active{
   background:rgba(20,184,166,.18);
   color:#2dd4bf;
 }
+
+/* === SEARCH, BOTTLENECK, OFFLINE QUEUE & 7-DAY CHART === */
+.search-bar{
+  width:100%;height:38px;padding:0 12px;margin-bottom:10px;
+  border-radius:10px;border:1.5px solid var(--line);
+  background:var(--input);font-size:13.5px;color:var(--text);
+}
+.flow-step.bottleneck{border-left:5px solid var(--bad)!important}
+.chart-wrap{
+  display:grid;grid-template-columns:repeat(7,1fr);gap:6px;
+  align-items:end;height:126px;padding:10px 4px 4px;
+}
+.chart-col{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.chart-bars{display:flex;align-items:flex-end;gap:3px;height:86px;width:100%;justify-content:center}
+.chart-bar{
+  width:11px;min-height:3px;border-radius:4px 4px 2px 2px;
+  transition:height .35s ease;
+}
+.chart-bar.a{background:linear-gradient(180deg,#14b8a6,#0d9488)}
+.chart-bar.b{background:linear-gradient(180deg,#38bdf8,#0284c7)}
+.chart-lbl{font-size:10px;font-weight:700;color:var(--muted);white-space:nowrap}
+.chart-val{font-size:9.5px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.chart-legend{display:flex;gap:12px;align-items:center;font-size:11.5px;font-weight:700;color:var(--muted)}
+.chart-dot{width:9px;height:9px;border-radius:3px;display:inline-block;margin-right:4px}
+.chart-dot.a{background:#0d9488}
+.chart-dot.b{background:#0284c7}
 </style>
 </head>
 <body>
@@ -813,7 +839,7 @@ function ensureUserLoginIds(users){
         lid = base || ("user" + (idx + 1));
       }
     }
-    if(!String(u.pin ?? "").trim()){
+    if(location.protocol === "file:" && !String(u.pin ?? "").trim()){
       const defUser = DEFAULT_USERS.find(d => d.id === u.id || d.loginId === lid);
       u.pin = defUser ? defUser.pin : "1234";
     }
@@ -971,6 +997,10 @@ let state = {
   menuOpen: false,
   showExtraForm: false,
   showEntries: false,
+  entrySearch: "",
+  entryLimit: 20,
+  lotSearch: "",
+  offlineQueue: [],
   workDate: todayISO(),
   reportMode: "weekly",
   reportWeekEnd: todayISO(),
@@ -1564,6 +1594,95 @@ function hasLocalRecords(){
          (state.extraProductions && state.extraProductions.length > 0);
 }
 
+const OFFLINE_Q_KEY = "triveni.ppc.offlineQueue";
+function loadOfflineQueue(){
+  try{
+    const q = JSON.parse(localStorage.getItem(OFFLINE_Q_KEY) || "[]");
+    state.offlineQueue = Array.isArray(q) ? q : [];
+  }catch(e){ state.offlineQueue = []; }
+}
+function saveOfflineQueue(){
+  try{ localStorage.setItem(OFFLINE_Q_KEY, JSON.stringify(state.offlineQueue || [])); }catch(e){}
+}
+let _flushingQueue = false;
+function flushOfflineQueue(){
+  if(_flushingQueue || !state.user || location.protocol === "file:") return;
+  if(!state.offlineQueue || !state.offlineQueue.length) return;
+  _flushingQueue = true;
+  const item = state.offlineQueue[0];
+  fetch("/api/submissions", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(item)
+  })
+    .then(r => r.ok ? r.json() : null)
+    .then(res => {
+      _flushingQueue = false;
+      if(res && res.ok){
+        state.offlineQueue.shift();
+        saveOfflineQueue();
+        if(typeof res.v === "number") state.serverVer = res.v;
+        if(state.offlineQueue.length){
+          flushOfflineQueue();
+        }else{
+          notify("ok", "✓ Offline queued reports synced to server!");
+          syncFromServer(true);
+        }
+      }
+    })
+    .catch(() => { _flushingQueue = false; });
+}
+
+function submitShopReportAtomic(subObj, auditAction, auditShop, auditRef, auditDetail, notifTitle, notifDetail){
+  const auditObj = {
+    id: uid(),
+    at: new Date().toLocaleString("en-IN"),
+    by: state.user ? `${state.user.name} (${state.user.role})` : "System",
+    action: auditAction, shop: auditShop, ref: auditRef, detail: auditDetail
+  };
+  const notifObj = {
+    id: uid(),
+    type: "report",
+    title: notifTitle,
+    detail: notifDetail,
+    roles: null,
+    by: state.user ? state.user.name : "System",
+    byId: state.user ? state.user.id : "",
+    at: new Date().toLocaleTimeString("en-IN", {hour:"2-digit", minute:"2-digit"}),
+    date: todayISO(),
+    readBy: state.user ? [state.user.id] : []
+  };
+  state.submissions.unshift(subObj);
+  state.audit.unshift(auditObj);
+  state.audit = state.audit.slice(0, 350);
+  state.notifications.unshift(notifObj);
+  state.notifications = state.notifications.slice(0, 60);
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(buildPayload())); }catch(e){}
+
+  if(location.protocol === "file:") return;
+  const reqBody = {submission: subObj, audit: auditObj, notification: notifObj};
+  fetch("/api/submissions", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(reqBody)
+  })
+    .then(r => {
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    })
+    .then(res => {
+      state.online = true;
+      if(res && typeof res.v === "number") state.serverVer = res.v;
+    })
+    .catch(() => {
+      state.online = false;
+      state.offlineQueue.push(reqBody);
+      saveOfflineQueue();
+      notify("warn", "Offline — report queued and will auto-sync when connection returns.");
+      if(!isUserTyping()) render();
+    });
+}
+
 function syncFromServer(forceFull){
   if(!window.fetch || location.protocol === "file:"){
     state.online = false;
@@ -1576,16 +1695,27 @@ function syncFromServer(forceFull){
       if(!j) return;
       const wasOnline = state.online;
       state.online = true;
+      if(j.authenticated === false && state.user){
+        state.user = null;
+        state.authMode = "login";
+        try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){}
+        if(!isUserTyping()) render();
+        return;
+      }
       if(j.docs){
         const doc = j.docs["ppc/state"] || j.docs["ppc_v8/state"] || j.docs["ppc_v7/state"] || j.docs["ppc_v6/state"] || j.docs["allshops/state"];
         if(doc){
           const prevNotifIds = new Set((state.notifications || []).map(n => n.id));
           state.serverVer = typeof j.v === "number" ? j.v : state.serverVer;
           applyPayload(doc);
+          (state.offlineQueue || []).forEach(q => {
+            if(q && q.submission && !state.submissions.some(s => s.id === q.submission.id)){
+              state.submissions.unshift(q.submission);
+            }
+          });
           try{ localStorage.setItem(LS_KEY, JSON.stringify(buildPayload())); }catch(e){}
-          /* Keep logged-in user object refreshed */
           if(state.user){
-            const refreshedMe = state.users.find(u => u.id === state.user.id || u.name === state.user.name);
+            const refreshedMe = state.users.find(u => u.id === state.user.id);
             if(refreshedMe) state.user = refreshedMe;
           }
           if(_initialSyncDone && state.user){
@@ -1598,15 +1728,14 @@ function syncFromServer(forceFull){
             }
           }
           _initialSyncDone = true;
+          if(state.offlineQueue && state.offlineQueue.length) flushOfflineQueue();
           if(!isUserTyping()) render();
-        }else if(hasLocalRecords()){
-          /* First time switching main PC to server.py: push existing local browser records up to SQLite DB so other devices see them! */
-          saveState();
         }else if(!wasOnline && !isUserTyping()){
           render();
         }
       }else if(typeof j.v === "number"){
         state.serverVer = j.v;
+        if(state.offlineQueue && state.offlineQueue.length) flushOfflineQueue();
         if(!wasOnline && !isUserTyping()) render();
       }
     })
@@ -1619,30 +1748,50 @@ function syncFromServer(forceFull){
 }
 
 function loadState(){
+  loadOfflineQueue();
   try{
     const raw = localStorage.getItem(LS_KEY) || localStorage.getItem("triveni.ppc.v8") || localStorage.getItem("triveni.ppc.v7") || localStorage.getItem("triveni.ppc.v6");
     if(raw) applyPayload(JSON.parse(raw));
   }catch(e){}
-  try{
-    const savedUid = localStorage.getItem("triveni.ppc.session");
-    if(savedUid){
-      const found = state.users.find(u => u.id === savedUid && !u.blocked && !u.pending);
-      if(found) state.user = found;
-    }
-  }catch(e){}
-  syncFromServer(true);
-  /* Poll server every 3 seconds so phones & other PCs auto-update live */
+  if(location.protocol === "file:"){
+    try{
+      const savedUid = localStorage.getItem("triveni.ppc.session");
+      if(savedUid){
+        const found = state.users.find(u => u.id === savedUid && !u.blocked && !u.pending);
+        if(found) state.user = found;
+      }
+    }catch(e){}
+  }else{
+    fetch("/api/auth/me", {cache:"no-store"})
+      .then(r => r.ok ? r.json() : null)
+      .then(j => {
+        if(j && j.authenticated && j.user){
+          state.user = j.user;
+          syncFromServer(true);
+        }else{
+          state.user = null;
+          syncFromServer(true);
+        }
+        render();
+      })
+      .catch(() => syncFromServer(true));
+  }
   setInterval(() => syncFromServer(false), 6000);
   document.addEventListener("visibilitychange", () => {
     if(!document.hidden) syncFromServer(false);
   });
+  window.addEventListener("online", () => {
+    flushOfflineQueue();
+    syncFromServer(false);
+  });
 }
 
-function saveState(){
+function saveState(forceReplace=false){
   const payload = buildPayload();
   try{ localStorage.setItem(LS_KEY, JSON.stringify(payload)); }catch(e){}
   if(window.fetch && location.protocol !== "file:"){
-    fetch("/api/doc?path=ppc/state", {
+    const q = `/api/doc?path=ppc/state&base_v=${encodeURIComponent(state.serverVer)}${forceReplace ? "&force=1" : ""}`;
+    fetch(q, {
       method:"PUT",
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify(payload)
@@ -2181,21 +2330,48 @@ function openChangePasswordModal(targetUserId){
 
   const submitPwd = () => {
     const errEl = bg.querySelector("#cpErr");
-    if(isSelf){
-      const oldVal = bg.querySelector("#cpOld").value.trim();
-      if(oldVal !== String(target.pin)){
-        errEl.textContent = "Current password is incorrect.";
-        return;
-      }
-    }
+    const oldVal = isSelf ? bg.querySelector("#cpOld").value.trim() : "";
     const newVal = bg.querySelector("#cpNew").value.trim();
     const cfmVal = bg.querySelector("#cpConfirm").value.trim();
+    if(isSelf && !oldVal){
+      errEl.textContent = "Enter your current password.";
+      return;
+    }
     if(newVal.length < 4){
       errEl.textContent = "New password must be at least 4 characters.";
       return;
     }
     if(newVal !== cfmVal){
       errEl.textContent = "New password and confirmation do not match.";
+      return;
+    }
+    if(location.protocol !== "file:"){
+      const saveBtn = bg.querySelector("#cpSave");
+      saveBtn.disabled = true; saveBtn.textContent = "Updating...";
+      fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({targetUserId: target.id, oldPin: oldVal, newPin: newVal})
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          if(!ok){
+            saveBtn.disabled = false; saveBtn.textContent = "Update Password";
+            errEl.textContent = j.error || "Could not update password.";
+            return;
+          }
+          close();
+          syncFromServer(true);
+          showSubmitPopup("Password Updated!", isSelf ? "Your password has been changed securely." : `Password updated for ${target.name}.`, target.loginId);
+        })
+        .catch(() => {
+          saveBtn.disabled = false; saveBtn.textContent = "Update Password";
+          errEl.textContent = "Server unreachable. Check internet connection.";
+        });
+      return;
+    }
+    if(isSelf && oldVal !== String(target.pin)){
+      errEl.textContent = "Current password is incorrect.";
       return;
     }
     target.pin = newVal;
@@ -2399,11 +2575,35 @@ function render(){
           errEl.textContent = "Passwords do not match.";
           return;
         }
+        const telegramChatId = (document.getElementById("regTgId") ? document.getElementById("regTgId").value.trim() : "");
+        if(location.protocol !== "file:"){
+          btnEl.disabled = true; btnEl.textContent = "Submitting...";
+          fetch("/api/auth/register", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({name, mobile, loginId, pin, role, shop, telegramChatId})
+          })
+            .then(r => r.json().then(j => ({ok: r.ok, j})))
+            .then(({ok, j}) => {
+              if(!ok){
+                btnEl.disabled = false; btnEl.textContent = "Submit Registration";
+                errEl.textContent = j.error || "Registration failed.";
+                return;
+              }
+              state.authMode = "login";
+              render();
+              showSubmitPopup("Registration Submitted!", `${name} (${role})`, "Pending Admin/Manager Approval");
+            })
+            .catch(() => {
+              btnEl.disabled = false; btnEl.textContent = "Submit Registration";
+              errEl.textContent = "Server unreachable. Check internet connection.";
+            });
+          return;
+        }
         if(state.users.some(x => String(x.loginId || "").toLowerCase() === loginId)){
           errEl.textContent = `User ID '${loginId}' is already taken.`;
           return;
         }
-        const telegramChatId = (document.getElementById("regTgId") ? document.getElementById("regTgId").value.trim() : "");
         state.users.push({
           id: uid(), loginId, name, mobile, telegramChatId, pin, role, shop, shift: "AB",
           responsibility: "Self-Registered (" + role + ")",
@@ -2582,41 +2782,47 @@ function render(){
         errEl.textContent = "Enter User ID and Password.";
         return;
       }
+      const device = /Mobile|Android|iPhone|iPad/i.test(navigator.userAgent || "") ? "Mobile" : "Desktop";
+      if(location.protocol !== "file:"){
+        const btn = document.getElementById("btnSignIn");
+        btn.disabled = true; btn.textContent = "Signing in...";
+        fetch("/api/auth/login", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({loginId: uidRaw, pin, device})
+        })
+          .then(r => r.json().then(j => ({ok: r.ok, j})))
+          .then(({ok, j}) => {
+            if(!ok){
+              btn.disabled = false; btn.textContent = "Sign In";
+              errEl.textContent = j.error || "Invalid User ID or Password.";
+              return;
+            }
+            state.user = j.user;
+            state.tab = "home";
+            state.menuOpen = false;
+            state.toast = null;
+            syncFromServer(true);
+            render();
+            playAlmirahOpenAnimation(j.user.name);
+          })
+          .catch(() => {
+            btn.disabled = false; btn.textContent = "Sign In";
+            errEl.textContent = "Server unreachable. Check internet connection.";
+          });
+        return;
+      }
       const u = state.users.find(x => String(x.loginId || "").toLowerCase() === uidRaw);
       if(!u || String(u.pin) !== pin){
         errEl.textContent = "Invalid User ID or Password.";
         return;
       }
-      if(u.pending){
-        errEl.textContent = "Account is pending Admin/Manager approval.";
-        return;
-      }
-      if(u.blocked){
-        errEl.textContent = "Account disabled.";
-        return;
-      }
-      const nowStr = new Date().toLocaleString("en-IN");
-      u.lastLogin = nowStr;
-      if(!Array.isArray(state.loginLogs)) state.loginLogs = [];
-      state.loginLogs.unshift({
-        id: uid(),
-        userId: u.id,
-        loginId: u.loginId,
-        name: u.name,
-        role: u.role,
-        at: nowStr,
-        date: todayISO(),
-        device: /Mobile|Android|iPhone|iPad/i.test(navigator.userAgent || "") ? "Mobile" : "Desktop"
-      });
-      state.loginLogs = state.loginLogs.slice(0, 100);
+      if(u.pending){ errEl.textContent = "Account is pending Admin/Manager approval."; return; }
+      if(u.blocked){ errEl.textContent = "Account disabled."; return; }
       state.user = u;
       try{ localStorage.setItem("triveni.ppc.session", u.id); }catch(e){}
-      state.tab = "home";
-      state.menuOpen = false;
-      state.toast = null;
-      saveState();
-      render();
-      playAlmirahOpenAnimation(u.name);
+      state.tab = "home"; state.menuOpen = false; state.toast = null;
+      saveState(); render(); playAlmirahOpenAnimation(u.name);
     };
     document.getElementById("btnSignIn").onclick = doLogin;
     document.getElementById("loginUid").onkeydown = e => { if(e.key === "Enter") document.getElementById("loginPin").focus(); };
@@ -2786,7 +2992,7 @@ function render(){
       document.getElementById("mnuMyProfile").onclick = () => { state.menuOpen = false; render(); openMyProfileModal(); };
     }
     document.getElementById("mnuChangePwd").onclick = () => { state.menuOpen = false; render(); openChangePasswordModal(); };
-    document.getElementById("mnuLogout").onclick = () => { state.user = null; state.authMode = "choice"; try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){} state.menuOpen = false; state.toast = null; render(); };
+    document.getElementById("mnuLogout").onclick = () => { if(location.protocol !== "file:") fetch("/api/auth/logout", {method:"POST"}).catch(()=>{}); state.user = null; state.authMode = "choice"; try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){} state.menuOpen = false; state.toast = null; render(); };
   }
 
   const body = document.getElementById("pageBody");
@@ -2903,24 +3109,77 @@ function renderHomeTab(el){
       </div>
     </div>
 
+    ${(state.offlineQueue && state.offlineQueue.length) ? `
+      <div class="toast warn no-print">
+        <span>⏳ ${state.offlineQueue.length} offline report(s) queued — will auto-sync when online</span>
+        <button type="button" class="sm teal" id="btnRetryQueue">Sync Now</button>
+      </div>
+    ` : ""}
+
     <div class="flow-wrap">
-      ${stages.map((s, idx) => `
-        <div class="flow-step ${s.hasStock ? "ready" : "empty"}" data-go="${s.key}">
+      ${stages.map((s, idx) => {
+        const isBottleneck = s.key !== "mc" && (s.avB >= 100 || s.avD >= 100);
+        return `
+        <div class="flow-step ${isBottleneck ? "bottleneck" : (s.hasStock ? "ready" : "empty")}" data-go="${s.key}">
           <div class="flow-top">
             <div class="flow-name"><span class="flow-num">${s.num}</span><span>${esc(s.name)}</span></div>
-            <span class="compact-stat">Avail B ${s.avB} · D ${s.avD}</span>
+            <div style="display:flex;align-items:center;gap:5px">
+              ${isBottleneck ? `<span class="pill bad">⚠ Bottleneck</span>` : ""}
+              <span class="compact-stat">Avail B ${s.avB} · D ${s.avD}</span>
+            </div>
           </div>
           <div class="flow-metrics" style="grid-template-columns:1fr 1fr">
             <div class="flow-box"><small>${esc(s.doneLabel)}</small><b>B ${s.doneB} · D ${s.doneD}</b></div>
-            <div class="flow-box"><small>${esc(s.availLabel)}</small><b style="color:${s.hasStock?"var(--teal-dark)":"var(--muted)"}">B ${s.avB} · D ${s.avD}</b></div>
+            <div class="flow-box"><small>${esc(s.availLabel)}</small><b style="color:${isBottleneck?"var(--bad)":(s.hasStock?"var(--teal-dark)":"var(--muted)")}">B ${s.avB} · D ${s.avD}</b></div>
           </div>
         </div>
-        ${idx < stages.length - 1 ? `<div class="flow-arrow">↓</div>` : ""}
-      `).join("")}
+        ${idx < stages.length - 1 ? `<div class="flow-arrow">↓</div>` : ""}`;
+      }).join("")}
     </div>
+
+    ${(() => {
+      const days = [];
+      for(let i = 6; i >= 0; i--){
+        const dt = shiftDateISO(todayISO(), -i);
+        let a = 0, b = 0;
+        state.submissions.forEach(s => {
+          if(s.reverted || s.date !== dt) return;
+          const q = whole(s.bodyQty);
+          if(s.shift === "B") b += q; else a += q;
+        });
+        days.push({dt, lbl: dt.slice(8) + "/" + dt.slice(5,7), a, b});
+      }
+      const maxVal = Math.max(10, ...days.map(d => Math.max(d.a, d.b)));
+      return `
+        <div class="card">
+          <div class="card-hd">
+            <h2>7-Day Output (Body · All Shops)</h2>
+            <div class="chart-legend">
+              <span><span class="chart-dot a"></span>Shift A</span>
+              <span><span class="chart-dot b"></span>Shift B</span>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            ${days.map(d => {
+              const ha = Math.max(3, Math.round((d.a / maxVal) * 80));
+              const hb = Math.max(3, Math.round((d.b / maxVal) * 80));
+              return `
+                <div class="chart-col" title="${esc(d.dt)} · Shift A: ${d.a} · Shift B: ${d.b}">
+                  <div class="chart-val">${d.a + d.b > 0 ? (d.a + d.b) : ""}</div>
+                  <div class="chart-bars">
+                    <div class="chart-bar a" style="height:${d.a > 0 ? ha : 3}px;opacity:${d.a > 0 ? 1 : .2}"></div>
+                    <div class="chart-bar b" style="height:${d.b > 0 ? hb : 3}px;opacity:${d.b > 0 ? 1 : .2}"></div>
+                  </div>
+                  <div class="chart-lbl">${esc(d.lbl)}</div>
+                </div>`;
+            }).join("")}
+          </div>
+        </div>`;
+    })()}
   `;
 
   wireInstallBanner();
+  if(document.getElementById("btnRetryQueue")){ document.getElementById("btnRetryQueue").onclick = flushOfflineQueue; }
   if(document.getElementById("btnWelcomeProfile")){
     document.getElementById("btnWelcomeProfile").onclick = () => openMyProfileModal();
   }
@@ -3060,7 +3319,7 @@ function renderMachineShopTab(el){
       }
       state.workDate = date;
       state.selectedMcLotId = "";
-      state.submissions.unshift({
+      submitShopReportAtomic({
         id: uid(), shop:"mc", shopName:"Machine Shop", date, shift,
         lotId: selLot.id, lotNo: selLot.lotRangeLabel, group: selLot.group,
         model: normModel(model), bodyQty, doorQty,
@@ -3069,10 +3328,8 @@ function renderMachineShopTab(el){
         custom: readCustomFieldValues(document.getElementById("mcCard")),
         submittedBy: state.user.name, submittedAt: new Date().toLocaleString("en-IN"),
         verified: false, verifiedBy:"", verifiedAt:"", reverted:false
-      });
-      logAudit("Submitted", "Machine Shop", selLot.lotRangeLabel, `Shift ${shift} · B:${bodyQty}/D:${doorQty}`);
-      pushNotification("report", "Machine Shop Report", `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
-      saveState(); render();
+      }, "Submitted", "Machine Shop", selLot.lotRangeLabel, `Shift ${shift} · B:${bodyQty}/D:${doorQty}`, "Machine Shop Report", `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
+      render();
       showSubmitPopup("Report Submitted!", `Machine Shop · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`, "ok", "fab", "2. Fabrication →");
     };
   }
@@ -3202,7 +3459,7 @@ function renderFabricationTab(el){
       }
       state.workDate = date;
       state.selectedFabLotId = "";
-      state.submissions.unshift({
+      submitShopReportAtomic({
         id: uid(), shop:"fab", shopName:"Fabrication", date, shift,
         lotId: selLot.id, lotNo: selLot.lotRangeLabel, group: selLot.group,
         model: normModel(model), bodyQty, doorQty,
@@ -3211,10 +3468,8 @@ function renderFabricationTab(el){
         custom: readCustomFieldValues(document.getElementById("fabCard")),
         submittedBy: state.user.name, submittedAt: new Date().toLocaleString("en-IN"),
         verified: false, verifiedBy:"", verifiedAt:"", reverted:false
-      });
-      logAudit("Submitted", "Fabrication", selLot.lotRangeLabel, `Shift ${shift} · B:${bodyQty}/D:${doorQty}`);
-      pushNotification("report", "Fabrication Report", `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
-      saveState(); render();
+      }, "Submitted", "Fabrication", selLot.lotRangeLabel, `Shift ${shift} · B:${bodyQty}/D:${doorQty}`, "Fabrication Report", `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
+      render();
       showSubmitPopup("Report Submitted!", `Fabrication · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`, "ok", "nc", "3. Powder Coating →");
     };
   }
@@ -3351,7 +3606,7 @@ function renderDownstreamShopTab(el, shopKey){
         render(); return;
       }
       state.workDate = date;
-      state.submissions.unshift({
+      submitShopReportAtomic({
         id: uid(), shop:shopKey, shopName:meta.name, date, shift,
         lotId:"", lotNo:"—", group:"—",
         model: normModel(model), bodyQty, doorQty,
@@ -3361,10 +3616,8 @@ function renderDownstreamShopTab(el, shopKey){
         custom: readCustomFieldValues(document.getElementById("dsCard_" + shopKey)),
         submittedBy: state.user.name, submittedAt: new Date().toLocaleString("en-IN"),
         verified:false, verifiedBy:"", verifiedAt:"", reverted:false
-      });
-      logAudit("Submitted", meta.name, normModel(model), `Shift ${shift} · B:${bodyQty}/D:${doorQty}`);
-      pushNotification("report", `${meta.name} Report`, `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
-      saveState(); render();
+      }, "Submitted", meta.name, normModel(model), `Shift ${shift} · B:${bodyQty}/D:${doorQty}`, `${meta.name} Report`, `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
+      render();
       showSubmitPopup("Report Submitted!", `${meta.name} · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`, "ok", nextTabKey, nextTabLbl);
     };
   }
@@ -3451,9 +3704,21 @@ function renderExtraListHtml(list){
    - ONLY Admin: can Modify (Edit) or Delete data */
 function renderSubmissionsListHtml(list, showLot, showShopName){
   if(!list.length) return `<div class="muted">No entries yet.</div>`;
+  const q = String(state.entrySearch || "").trim().toLowerCase();
+  const filtered = q ? list.filter(s =>
+    String(s.model || "").toLowerCase().includes(q) ||
+    String(s.lotNo || "").toLowerCase().includes(q) ||
+    String(s.date || "").toLowerCase().includes(q) ||
+    ("shift " + String(s.shift || "")).toLowerCase().includes(q) ||
+    String(s.submittedBy || "").toLowerCase().includes(q)
+  ) : list;
+  const limit = state.entryLimit || 20;
+  const shown = filtered.slice(0, limit);
   return `
+    <input type="search" class="search-bar no-print" id="subSearchInput" value="${esc(state.entrySearch || "")}" placeholder="🔍 Search by Model, Lot No., Date, or Shift...">
+    ${!shown.length ? `<div class="muted">No matching entries found.</div>` : `
     <div class="item-list">
-      ${list.map(s => {
+      ${shown.map(s => {
         const hasLot = s.lotNo && s.lotNo !== "—" && s.lotNo !== "— (No Lot)";
         const shade = (s.shop === "nc") ? ` · B:${s.bodyColor}/D:${s.doorColor}` : (s.shop === "fit" ? ` · ${s.doorColor}` : "");
         return `
@@ -3483,10 +3748,27 @@ function renderSubmissionsListHtml(list, showLot, showShopName){
             </div>
           </div>`;
       }).join("")}
-    </div>`;
+    </div>
+    ${filtered.length > shown.length ? `<button type="button" class="ghost btn-block no-print" style="margin-top:10px" id="btnLoadMoreSubs">Load More (${filtered.length - shown.length} remaining)</button>` : ""}
+    `}`;
 }
 
 function wireSubmissionActions(root){
+  const sIn = root.querySelector("#subSearchInput");
+  if(sIn){
+    sIn.oninput = e => {
+      state.entrySearch = e.target.value;
+      state.entryLimit = 20;
+      const pos = e.target.selectionStart;
+      render();
+      const again = document.getElementById("subSearchInput");
+      if(again){ again.focus(); try{ again.setSelectionRange(pos, pos); }catch(err){} }
+    };
+  }
+  const lmBtn = root.querySelector("#btnLoadMoreSubs");
+  if(lmBtn){
+    lmBtn.onclick = () => { state.entryLimit = (state.entryLimit || 20) + 20; render(); };
+  }
   root.querySelectorAll("[data-ver]").forEach(btn => btn.onclick = () => {
     if(!canVerifyReports()) return;
     const s = state.submissions.find(x => x.id === btn.dataset.ver);
@@ -3495,8 +3777,16 @@ function wireSubmissionActions(root){
     s.verified = true;
     s.verifiedBy = state.user.name;
     s.verifiedAt = new Date().toLocaleString("en-IN");
-    logAudit("Verified", s.shopName, s.lotNo && s.lotNo !== "—" ? s.lotNo : s.model, `B:${s.bodyQty}/D:${s.doorQty}`);
-    saveState(); render();
+    if(location.protocol !== "file:"){
+      fetch(`/api/submissions/${encodeURIComponent(s.id)}/verify`, {method: "POST"})
+        .then(r => r.ok ? r.json() : null)
+        .then(res => { if(res && typeof res.v === "number") state.serverVer = res.v; })
+        .catch(() => saveState());
+    }else{
+      logAudit("Verified", s.shopName, s.lotNo && s.lotNo !== "—" ? s.lotNo : s.model, `B:${s.bodyQty}/D:${s.doorQty}`);
+      saveState();
+    }
+    render();
     showSubmitPopup("Report Verified!", `${s.shopName} · ${s.model}`, `Body: ${s.bodyQty} · Door: ${s.doorQty}`);
   });
 
@@ -3507,7 +3797,7 @@ function wireSubmissionActions(root){
     if(!confirm(`Delete ${s.shopName} entry (${s.model} · B:${s.bodyQty}/D:${s.doorQty})?`)) return;
     state.submissions = state.submissions.filter(x => x.id !== s.id);
     logAudit("Deleted", s.shopName, s.model, `B:${s.bodyQty}/D:${s.doorQty}`);
-    saveState(); render();
+    saveState(true); render();
     showSubmitPopup("Entry Deleted!", `${s.shopName} · ${s.model}`, `Body: ${s.bodyQty} · Door: ${s.doorQty}`, "warn");
   });
 
@@ -3932,7 +4222,7 @@ All related production across Machine Shop, Fabrication, Powder Coating, and Fit
     const res = cascadeDeleteLot(lot);
     const summary = `Deleted ${res.removedSubs} production entry(s)` + (res.trimmedSubs ? `, adjusted ${res.trimmedSubs} downstream entry(s)` : "") + (res.removedExtras ? `, ${res.removedExtras} extra entry(s)` : "");
     logAudit("Admin Deleted Lot & Production", "Lot Register", lot.lotRangeLabel, `${lot.model} · ${summary}`);
-    saveState(); render();
+    saveState(true); render();
     showSubmitPopup("Lot Deleted!", `${lot.lotRangeLabel} · ${lot.model}`, summary, "warn");
   });
 
@@ -4351,7 +4641,7 @@ function renderMembersTab(el){
             <div class="item-main">
               <div class="item-title">${esc(u.name)} <span class="pill">${esc(u.role.toUpperCase())}</span> ${u.id===state.user.id?`<span class="pill teal">You</span>`:""} ${u.blocked?`<span class="pill bad">Blocked</span>`:""}</div>
               <div class="item-meta">
-                ${canSeeId ? `ID: <b>${esc(u.loginId)}</b> · ` : ""}${u.designation ? `<b>${esc(u.designation)}</b> · ` : ""}${u.plant ? `Plant: <b>${esc(u.plant)}</b> · ` : ""}${u.mobile ? `Mob: <b>${esc(u.mobile)}</b> · ` : ""}${esc(u.responsibility || "—")}${isAdmin() ? ` · Password: ${esc(u.pin)}${u.lastLogin ? " · Last Login: " + esc(u.lastLogin) : ""}` : ""}
+                ${canSeeId ? `ID: <b>${esc(u.loginId)}</b> · ` : ""}${u.designation ? `<b>${esc(u.designation)}</b> · ` : ""}${u.plant ? `Plant: <b>${esc(u.plant)}</b> · ` : ""}${u.mobile ? `Mob: <b>${esc(u.mobile)}</b> · ` : ""}${esc(u.responsibility || "—")}${isAdmin() && u.lastLogin ? ` · Last Login: ${esc(u.lastLogin)}` : ""}
               </div>
             </div>
             <div class="item-right">
@@ -4421,7 +4711,7 @@ function renderMembersTab(el){
     const msgText = `Hello ${u.name}, your ${COMPANY} PPC account has been APPROVED!\n\nUser ID: ${u.loginId}\nRole: ${roleLabel(u.role)}\nSign in: ${appUrl}`;
     const targetChatId = (u.telegramChatId || "").trim();
 
-    if(location.protocol !== "file:" && state.telegram && state.telegram.botToken){
+    if(location.protocol !== "file:" && state.telegram && (state.telegram.configured || state.telegram.botToken)){
       fetch("/api/telegram/send", {
         method: "POST",
         headers: {"Content-Type": "application/json"},
@@ -4514,7 +4804,7 @@ function renderMembersTab(el){
           <label>Name<input id="umName" value="${esc(u.name)}"></label>
           <label>Mobile No.<input type="tel" inputmode="numeric" id="umMobile" maxlength="15" value="${esc(u.mobile||"")}" placeholder="10-digit mobile"></label>
           <label>Login User ID<input id="umLoginId" autocapitalize="none" spellcheck="false" value="${esc(u.loginId)}"></label>
-          <label>Password<input id="umPin" value="${esc(u.pin)}"></label>
+          <label>New Password (optional)<input id="umPin" type="password" value="" placeholder="Leave blank to keep"></label>
           <label>Role
             <select id="umRole" ${selfAdmin?"disabled":""}>
               ${ensureRoles(state.roles).map(r => `<option value="${esc(r.key)}"${u.role===r.key?" selected":""}>${esc(r.name)} (L${r.level})</option>`).join("")}
@@ -4543,7 +4833,7 @@ function renderMembersTab(el){
       const mob = cleanPhone(bg.querySelector("#umMobile").value);
       const lid = bg.querySelector("#umLoginId").value.trim().toLowerCase().replace(/\s+/g, "");
       const pn = bg.querySelector("#umPin").value.trim();
-      if(!nm || !lid || pn.length < 4){ alert("Enter Name, User ID, and 4+ char Password."); return; }
+      if(!nm || !lid || (pn && pn.length < 4)){ alert("Enter Name, User ID, and 4+ char Password (or leave blank to keep)."); return; }
       if(state.users.some(x => x.id !== u.id && String(x.loginId || "").toLowerCase() === lid)){
         alert(`User ID '${lid}' is already taken.`); return;
       }
@@ -4981,20 +5271,21 @@ function renderAdminTab(el){
 
     <div class="card">
       <div class="card-hd">
-        <h2>Telegram Bot (1-Click Backend Approval)</h2>
-        <span class="pill ${(state.telegram && state.telegram.botToken) ? "ok" : "warn"}">${(state.telegram && state.telegram.botToken) ? "Connected" : "Not Set"}</span>
+        <h2>Telegram Bot (Private Approvals &amp; OTPs)</h2>
+        <span class="pill ${(state.telegram && (state.telegram.configured || state.telegram.botToken)) ? "ok" : "warn"}">${(state.telegram && (state.telegram.configured || state.telegram.botToken)) ? "Connected" : "Not Set"}</span>
       </div>
       <div class="form-grid">
         <label class="span2">Telegram Bot Token (from @BotFather)
-          <input id="tgBotToken" type="password" value="${esc((state.telegram && state.telegram.botToken) || "")}" placeholder="123456789:ABCdef...">
+          <input id="tgBotToken" type="password" value="${esc((state.telegram && state.telegram.botToken) || "")}" placeholder="${(state.telegram && state.telegram.configured) ? "Saved securely on server (leave blank to keep)" : "123456789:ABCdef..."}">
         </label>
-        <label class="span2">Default / Plant Group Chat ID (fallback if member has no Chat ID)
-          <input id="tgDefaultChat" value="${esc((state.telegram && state.telegram.defaultChatId) || "")}" placeholder="e.g. -1001234567890 or 987654321">
+        <label class="span2">Default / Test Chat ID
+          <input id="tgDefaultChat" value="${esc((state.telegram && state.telegram.defaultChatId) || "")}" placeholder="e.g. -1005955167740 or personal Chat ID">
         </label>
       </div>
-      <div style="display:flex;gap:8px;margin-top:10px">
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
         <button class="teal" style="flex:1" id="btnSaveTg">Save Telegram</button>
         <button style="flex:1" id="btnTestTg">Send Test</button>
+        <button class="primary" style="flex:1 1 100%" id="btnSetWebhook">🔗 Enable Instant DM Webhook</button>
       </div>
     </div>
 
@@ -5114,19 +5405,38 @@ function renderAdminTab(el){
   };
   if(document.getElementById("btnSaveTg")){
     document.getElementById("btnSaveTg").onclick = () => {
+      const tok = document.getElementById("tgBotToken").value.trim();
       state.telegram = {
-        botToken: document.getElementById("tgBotToken").value.trim(),
+        botToken: tok,
+        configured: !!(tok || (state.telegram && state.telegram.configured)),
         defaultChatId: document.getElementById("tgDefaultChat").value.trim()
       };
       saveState(); render();
-      showSubmitPopup("Telegram Settings Saved!", state.telegram.botToken ? "Bot Token configured." : "Bot Token cleared.", "Admin Control");
+      showSubmitPopup("Telegram Settings Saved!", state.telegram.configured ? "Bot Token saved securely on server." : "Settings saved.", "Admin Control");
+    };
+  }
+  if(document.getElementById("btnSetWebhook")){
+    document.getElementById("btnSetWebhook").onclick = () => {
+      const botToken = document.getElementById("tgBotToken").value.trim();
+      fetch("/api/telegram/set-webhook", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({botToken})
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          if(ok) showSubmitPopup("Webhook Enabled!", "Members will link instantly when they tap Start.", j.webhookUrl || "");
+          else showSubmitPopup("Webhook Failed", j.error || "Check Bot Token.", "Error", "warn");
+        })
+        .catch(() => showSubmitPopup("Webhook Failed", "Server unreachable.", "Error", "warn"));
     };
   }
   if(document.getElementById("btnTestTg")){
     document.getElementById("btnTestTg").onclick = () => {
       const botToken = document.getElementById("tgBotToken").value.trim();
       const chatId = document.getElementById("tgDefaultChat").value.trim();
-      if(!botToken || !chatId){ notify("err", "Enter Bot Token and Chat ID first."); render(); return; }
+      const hasSaved = !!(state.telegram && (state.telegram.configured || state.telegram.botToken));
+      if((!botToken && !hasSaved) || !chatId){ notify("err", "Enter Bot Token and Chat ID first."); render(); return; }
       fetch("/api/telegram/test", {
         method: "POST",
         headers: {"Content-Type": "application/json"},
@@ -5152,7 +5462,7 @@ function renderAdminTab(el){
     if(!canModifyOrDelete()) return;
     if(!confirm("Delete all lots, targets, submissions, and extra records?")) return;
     state.targets = []; state.lots = []; state.submissions = []; state.extraProductions = []; state.bufferStock = {}; state.audit = [];
-    saveState(); render();
+    saveState(true); render();
     showSubmitPopup("All Data Deleted!", "All lots, targets & submissions wiped.", "Admin Reset", "warn");
   };
 }
