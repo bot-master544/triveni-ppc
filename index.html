@@ -2483,14 +2483,14 @@ function openMyProfileModal(){
             <option value="AB"${(!me.shift || me.shift==="AB")?" selected":""}>Shift AB</option>
           </select>
         </label>
-        <label>Guru Voice Language
+        <label>Vani Voice Language
           <select id="mpAiLang">
             <option value="both"${normalizeAiLang(me.aiLang || state.aiLang)==="both"?" selected":""}>Both (English + हिन्दी)</option>
             <option value="en"${normalizeAiLang(me.aiLang || state.aiLang)==="en"?" selected":""}>English</option>
             <option value="hi"${normalizeAiLang(me.aiLang || state.aiLang)==="hi"?" selected":""}>हिन्दी (Hindi)</option>
           </select>
         </label>
-        <label>Guru Voice Audio
+        <label>Vani Voice Audio
           <select id="mpAiVoice">
             <option value="1"${(me.aiVoice !== false && state.aiVoice)?" selected":""}>ON (Speak Aloud)</option>
             <option value="0"${(me.aiVoice === false || !state.aiVoice)?" selected":""}>OFF (Text Only)</option>
@@ -3405,7 +3405,7 @@ function render(){
             <button class="menu-item" id="mnuPrintMonthly"><span>🖨 Monthly Report</span><span class="muted">PDF</span></button>
 
             <div class="menu-sec" style="margin-top:8px">Help &amp; Demo</div>
-            <button class="menu-item" id="mnuAiGuide"><span>🤖 ${state.aiLang==="hi"?"गुरु — वॉइस असिस्टेंट":(state.aiLang==="en"?"Guru — Voice Assistant":"Guru / गुरु — Voice")}</span><span class="pill teal">Demo</span></button>
+            <button class="menu-item" id="mnuAiGuide"><span>🤖 ${state.aiLang==="hi"?"वाणी — वॉइस असिस्टेंट":(state.aiLang==="en"?"Vani — Voice Assistant":"Vani / वाणी — Voice")}</span><span class="pill teal">Demo</span></button>
 
             <div class="menu-sec" style="margin-top:8px">Account</div>
             ${!isStandaloneApp() ? `<button class="menu-item" id="mnuInstallApp"><span>📲 Install App</span><span class="pill teal">Home Screen</span></button>` : ""}
@@ -3449,7 +3449,7 @@ function render(){
         ${(canVerifyReports() && pendingCount) ? `<span class="bn-badge">${pendingCount}</span>` : ""}
       </button>
     </nav>
-    <button type="button" class="ai-fab ${!hasUserSeenTour() ? "pulse" : ""} no-print" id="btnAiFab" title="Guru — Hindi &amp; English Voice Assistant" aria-label="Open Guru AI Voice Assistant"><span style="font-size:17px;line-height:1">🤖</span><span>${state.aiLang==="hi"?"गुरु":"Guru"}</span></button>`;
+    <button type="button" class="ai-fab ${!hasUserSeenTour() ? "pulse" : ""} no-print" id="btnAiFab" title="Vani — Hindi &amp; English Voice Assistant" aria-label="Open Vani AI Voice Assistant"><span style="font-size:17px;line-height:1">🤖</span><span>${state.aiLang==="hi"?"वाणी":"Vani"}</span></button>`;
 
   document.getElementById("btnMenu").onclick = () => { state.menuOpen = true; render(); };
   if(document.getElementById("btnAiFab")){
@@ -5992,7 +5992,7 @@ function renderAdminTab(el){
           <span class="pill ${isConn ? "ok" : "warn"}" id="admAiBadge">${esc(srcLbl)}</span>
         </div>
         <div class="muted" style="margin-bottom:10px">
-          Guru answers live stock, lots &amp; briefings locally (0 API calls), and uses Google AI Studio for natural Hindi/Hinglish follow-ups &amp; voice transcription on Android &amp; iOS.
+          Vani answers live stock, lots &amp; briefings locally (0 API calls), and uses Google AI Studio for natural Hindi/Hinglish follow-ups &amp; voice transcription on Android &amp; iOS.
         </div>
         <div class="form-grid">
           <label class="span2">Google AI Studio API Key (GEMINI_API_KEY)
@@ -6008,7 +6008,7 @@ function renderAdminTab(el){
 
       <div class="card" id="admAiFbCard">
         <div class="card-hd">
-          <h2>Guru Feedback (👍 / 👎)</h2>
+          <h2>Vani Feedback (👍 / 👎)</h2>
           <button class="sm" id="btnRefreshAiFb">↻ Refresh</button>
         </div>
         <div id="admAiFbBody" class="muted">Tap Refresh to load recent shop-floor feedback.</div>
@@ -6258,7 +6258,7 @@ function renderAdminTab(el){
         .then(j => {
           state.ai = {configured: !!j.configured, source: j.source || "", geminiApiKey: ""};
           render();
-          showSubmitPopup("API Key Cleared", state.ai.configured ? "Using server environment key." : "Guru switched to Local-Only mode.", "Admin Control", "warn");
+          showSubmitPopup("API Key Cleared", state.ai.configured ? "Using server environment key." : "Vani switched to Local-Only mode.", "Admin Control", "warn");
         })
         .catch(() => {});
     };
@@ -6775,7 +6775,7 @@ function applyAiFormPrefill(pf){
         if(b){ b.value = pf.bodyQty; b.dispatchEvent(new Event("input")); }
         if(d){ d.value = pf.doorQty; d.dispatchEvent(new Event("input")); }
       }
-      notify("ok", "Form pre-filled by Guru — verify numbers and tap Submit.");
+      notify("ok", "Form pre-filled by Vani — verify numbers and tap Submit.");
     }catch(e){}
   }, 60);
 }
@@ -6784,9 +6784,9 @@ const AI_TOUR_STEPS = [
   {
     tab: "home",
     titleEn: "1. Home — Live Plant Process Flow",
-    txtEn: "Welcome! I am Guru. Home shows live stock moving from Machine Shop to Fabrication, Powder Coating, and Fitting Shop, plus a 7-day chart. Tap any card to open it.",
+    txtEn: "Welcome! I am Vani. Home shows live stock moving from Machine Shop to Fabrication, Powder Coating, and Fitting Shop, plus a 7-day chart. Tap any card to open it.",
     titleHi: "1. होम — लाइव प्लांट प्रोसेस फ्लो",
-    txtHi: "नमस्ते! मैं गुरु हूँ। यह होम स्क्रीन है। यहाँ मशीन शॉप से फैब्रिकेशन, पाउडर कोटिंग और फिटिंग शॉप तक का लाइव स्टॉक दिखता है। किसी भी कार्ड पर टैप करके उसे खोलें।"
+    txtHi: "नमस्ते! मैं वाणी हूँ। यह होम स्क्रीन है। यहाँ मशीन शॉप से फैब्रिकेशन, पाउडर कोटिंग और फिटिंग शॉप तक का लाइव स्टॉक दिखता है। किसी भी कार्ड पर टैप करके उसे खोलें।"
   },
   {
     tab: "lots",
@@ -6841,7 +6841,7 @@ function renderTourBar(){
   bar.className = "tour-bar no-print";
   bar.innerHTML = `
     <div class="tour-top" style="flex-wrap:wrap">
-      <span class="tour-step-pill">🤖 ${mode==="hi" ? "गुरु डेमो" : "Guru Demo"} ${state.tourStep + 1} / ${AI_TOUR_STEPS.length}</span>
+      <span class="tour-step-pill">🤖 ${mode==="hi" ? "वाणी डेमो" : "Vani Demo"} ${state.tourStep + 1} / ${AI_TOUR_STEPS.length}</span>
       <div style="display:flex;gap:5px;align-items:center">
         ${aiLangSegHtml()}
         <button type="button" class="sm" id="btnTourSpeak" title="Replay voice" style="background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.25);color:#fff;padding:0 8px">🔊</button>
@@ -6864,7 +6864,7 @@ function renderTourBar(){
       saveUserAiPref(btn.dataset.ailang, state.aiVoice);
       renderTourBar();
       const fabSpan = document.querySelector("#btnAiFab span:last-child");
-      if(fabSpan) fabSpan.textContent = state.aiLang === "hi" ? "गुरु" : "Guru";
+      if(fabSpan) fabSpan.textContent = state.aiLang === "hi" ? "वाणी" : "Vani";
     };
   });
   bar.querySelector("#btnTourSpeak").onclick = speakCurrent;
@@ -6888,8 +6888,8 @@ function renderTourBar(){
       render();
       showSubmitPopup(
         mode==="hi" ? "डेमो पूरा हुआ!" : "Demo Complete!",
-        mode==="hi" ? "मदद के लिए कभी भी गुरु पर टैप करें।" : "Guru is ready whenever you need help.",
-        mode==="hi" ? "🤖 गुरु तैयार है" : "Tap 🤖 Guru anytime"
+        mode==="hi" ? "मदद के लिए कभी भी वाणी पर टैप करें।" : "Vani is ready whenever you need help.",
+        mode==="hi" ? "🤖 वाणी तैयार है" : "Tap 🤖 Vani anytime"
       );
     }else{
       state.tourStep++;
@@ -6931,7 +6931,7 @@ function getAiAnswer(query){
     saveUserAiPref("hi", state.aiVoice);
     return {
       confident: true, source: "local",
-      textEn: "Switched Guru to Hindi voice.",
+      textEn: "Switched Vani to Hindi voice.",
       textHi: "अब मैं केवल हिन्दी में बोलकर और लिखकर मदद करूँगा।",
       goTab: null, labelEn: "", labelHi: "", langChanged: true
     };
@@ -6940,7 +6940,7 @@ function getAiAnswer(query){
     saveUserAiPref("en", state.aiVoice);
     return {
       confident: true, source: "local",
-      textEn: "Switched Guru to English voice.",
+      textEn: "Switched Vani to English voice.",
       textHi: "अब मैं केवल अंग्रेजी में बोलकर और लिखकर मदद करूँगा।",
       goTab: null, labelEn: "", labelHi: "", langChanged: true
     };
@@ -6949,8 +6949,8 @@ function getAiAnswer(query){
     saveUserAiPref("both", state.aiVoice);
     return {
       confident: true, source: "local",
-      textEn: "Guru is now set to Both English and Hindi.",
-      textHi: "अब गुरु अंग्रेजी और हिन्दी दोनों में बोलकर बताएगा।",
+      textEn: "Vani is now set to Both English and Hindi.",
+      textHi: "अब वाणी अंग्रेजी और हिन्दी दोनों में बोलकर बताएगा।",
       goTab: null, labelEn: "", labelHi: "", langChanged: true
     };
   }
@@ -6958,6 +6958,61 @@ function getAiAnswer(query){
   // 1. Voice-to-Form Pre-fill (e.g. "Machine Shop Shift A 7K00011226 body 40 door 40")
   const prefillAns = aiTryVoiceFormPrefill(raw);
   if(prefillAns) return prefillAns;
+
+  // 1b. Direct Voice Commands (Open tabs, Dark/Light mode, Start Demo)
+  if(hasAny(["dark mode", "डार्क मोड", "night mode"])){
+    return {
+      confident: true, source: "local", autoAction: "dark",
+      textEn: "Turning on Dark Mode.",
+      textHi: "डार्क मोड चालू कर रही हूँ।",
+      goTab: null, labelEn: "", labelHi: ""
+    };
+  }
+  if(hasAny(["light mode", "लाइट मोड", "day mode"])){
+    return {
+      confident: true, source: "local", autoAction: "light",
+      textEn: "Turning on Light Mode.",
+      textHi: "लाइट मोड चालू कर रही हूँ।",
+      goTab: null, labelEn: "", labelHi: ""
+    };
+  }
+  if(hasAny(["start demo", "voice demo", "demo chalu", "डेमो चालू", "डेमो शुरू", "tour"])){
+    return {
+      confident: true, source: "local", autoAction: "demo",
+      textEn: "Starting the 5-step Vani voice demo.",
+      textHi: "5 स्टेप वाणी वॉइस डेमो शुरू कर रही हूँ।",
+      goTab: null, labelEn: "", labelHi: ""
+    };
+  }
+  const isNavCmd = hasAny(["open ", "go to ", "show ", "kholo", "khol ", "dikhao", "chalo", "खोलो", "खोलें", "दिखाओ", "चलो", "जाओ"]);
+  if(isNavCmd){
+    const navTargets = [
+      {tab:"mc",      en:"Machine Shop",   hi:"मशीन शॉप",     keys:["machine", "mc", "press", "मशीन"]},
+      {tab:"fab",     en:"Fabrication",    hi:"फैब्रिकेशन",   keys:["fabrication", "fab", "weld", "फैब्रिकेशन"]},
+      {tab:"nc",      en:"Powder Coating", hi:"पाउडर कोटिंग", keys:["powder", "coating", "paint", "nc", "पाउडर", "कोटिंग"]},
+      {tab:"fit",     en:"Fitting Shop",   hi:"फिटिंग शॉप",   keys:["fitting", "fit", "फिटिंग"]},
+      {tab:"lots",    en:"Lot Register",   hi:"लॉट रजिस्टर",  keys:["lot", "register", "लॉट", "रजिस्टर"]},
+      {tab:"stock",   en:"Shop Stock",     hi:"शॉप स्टॉक",    keys:["stock", "स्टॉक"]},
+      {tab:"targets", en:"Targets",        hi:"टारगेट",       keys:["target", "टारगेट"]},
+      {tab:"reports", en:"Reports",        hi:"रिपोर्ट्स",    keys:["report", "रिपोर्ट"]},
+      {tab:"members", en:"Members",        hi:"मेंबर्स",      keys:["member", "मेंबर"]},
+      {tab:"admin",   en:"Admin Control",  hi:"एडमिन कंट्रोल",keys:["admin", "setting", "एडमिन", "सेटिंग"]},
+      {tab:"home",    en:"Home",           hi:"होम",          keys:["home", "dashboard", "होम"]}
+    ];
+    for(const nt of navTargets){
+      if(nt.keys.some(k => q.includes(k))){
+        if(nt.tab === "admin" && !isAdmin()) break;
+        if(nt.tab === "members" && !canManageMembers()) break;
+        if(nt.tab === "reports" && !canViewReports()) break;
+        return {
+          confident: true, source: "local", autoGo: true,
+          textEn: `Opening ${nt.en}.`,
+          textHi: `${nt.hi} खोल रही हूँ।`,
+          goTab: nt.tab, labelEn: `Open ${nt.en} →`, labelHi: `${nt.hi} खोलें →`
+        };
+      }
+    }
+  }
 
   // 2. Shift Briefing / Bottlenecks / Plant Status
   if(hasAny(["briefing", "summary", "bottleneck", "aaj ka haal", "plant status", "ब्रीफिंग", "आज का हाल", "बॉटलनेक", "स्टेटस"])){
@@ -7144,11 +7199,11 @@ function getAiAnswer(query){
   }
 
   // 14. Greeting / Identity
-  if(hasAny(["who are you", "your name", "naam", "guru", "namaste", "नमस्ते", "गुरु", "कौन हो", "नाम"]) || ["hi","hello","hey","hlo"].includes(q)){
+  if(hasAny(["who are you", "your name", "naam", "vani", "namaste", "नमस्ते", "वाणी", "कौन हो", "नाम"]) || ["hi","hello","hey","hlo"].includes(q)){
     return {
       confident: true, source: "local",
-      textEn: "I am Guru, your Triveni PPC voice assistant. Ask me live stock, lot status, shift briefing, or speak a shop entry to pre-fill.",
-      textHi: "मैं गुरु हूँ, आपका Triveni PPC वॉइस असिस्टेंट। मुझसे लाइव स्टॉक, लॉट स्टेटस, ब्रीफिंग पूछें या बोलकर रिपोर्ट फॉर्म भरवाएं।",
+      textEn: "I am Vani, your Triveni PPC voice assistant. Ask me live stock, lot status, shift briefing, or speak a shop entry to pre-fill.",
+      textHi: "मैं वाणी हूँ, आपका Triveni PPC वॉइस असिस्टेंट। मुझसे लाइव स्टॉक, लॉट स्टेटस, ब्रीफिंग पूछें या बोलकर रिपोर्ट फॉर्म भरवाएं।",
       goTab: null, labelEn: "", labelHi: ""
     };
   }
@@ -7156,8 +7211,8 @@ function getAiAnswer(query){
   // Low-confidence fallback -> eligible for Google AI Studio (/api/ai/chat)
   return {
     confident: false, source: "local",
-    textEn: "Ask Guru about live stock, lot status, shift briefing, downloading PDF/CSV, or say 'Machine Shop Shift A body 40 door 40' to pre-fill.",
-    textHi: "गुरु से लाइव स्टॉक, लॉट स्टेटस, आज का हाल, PDF डाउनलोड पूछें या बोलकर शॉप रिपोर्ट फॉर्म भरवाएं।",
+    textEn: "Ask Vani about live stock, lot status, shift briefing, downloading PDF/CSV, or say 'Machine Shop Shift A body 40 door 40' to pre-fill.",
+    textHi: "वाणी से लाइव स्टॉक, लॉट स्टेटस, आज का हाल, PDF डाउनलोड पूछें या बोलकर शॉप रिपोर्ट फॉर्म भरवाएं।",
     goTab: null, labelEn: "", labelHi: ""
   };
 }
@@ -7218,8 +7273,8 @@ function openAiGuideModal(keepChat=false){
       .catch(() => { _aiServerReady = false; });
   }
 
-  const greetEn = `Hello ${uName}! I am Guru. Ask live stock, lot status, shift briefing, or tap 🎙 to speak.`;
-  const greetHi = `नमस्ते ${uName}! मैं गुरु हूँ। लाइव स्टॉक, लॉट स्टेटस या आज का हाल पूछें, या बोलने के लिए 🎙 दबाएं।`;
+  const greetEn = `Hello ${uName}! I am Vani. Ask live stock, lot status, shift briefing, or tap 🎙 to speak.`;
+  const greetHi = `नमस्ते ${uName}! मैं वाणी हूँ। लाइव स्टॉक, लॉट स्टेटस या आज का हाल पूछें, या बोलने के लिए 🎙 दबाएं।`;
 
   if(!keepChat){
     _aiChatHistory = [{role:"bot", query:"", ans:{textEn: greetEn, textHi: greetHi, goTab:null, labelEn:"", labelHi:"", source:"local"}}];
@@ -7236,7 +7291,7 @@ function openAiGuideModal(keepChat=false){
       <div class="card-hd" style="margin-bottom:0;gap:6px">
         <div style="display:flex;align-items:center;gap:7px">
           <span style="font-size:20px">🤖</span>
-          <h2 style="font-size:15px">${mode==="hi" ? "गुरु — AI गाइड" : (mode==="en" ? "Guru — AI Guide" : "Guru / गुरु")}</h2>
+          <h2 style="font-size:15px">${mode==="hi" ? "वाणी — AI गाइड" : (mode==="en" ? "Vani — AI Guide" : "Vani / वाणी")}</h2>
         </div>
         <div style="display:flex;gap:5px;align-items:center">
           <button type="button" class="sm ${state.aiVoice ? "ok" : ""}" id="btnAiVoice" title="Toggle voice audio" style="padding:0 8px">${state.aiVoice ? "🔊" : "🔇"}</button>
@@ -7249,7 +7304,7 @@ function openAiGuideModal(keepChat=false){
         ${aiLangSegHtml()}
       </div>
 
-      <button type="button" class="teal btn-block" id="btnStartDemo" style="height:40px;font-size:13.5px">${isHi ? "▶ गुरु लाइव वॉइस डेमो (5 स्टेप)" : (mode==="both" ? "▶ Start Guru Demo (EN + हिन्दी)" : "▶ Start Guru Voice Demo (5 Steps)")}</button>
+      <button type="button" class="teal btn-block" id="btnStartDemo" style="height:40px;font-size:13.5px">${isHi ? "▶ वाणी लाइव वॉइस डेमो (5 स्टेप)" : (mode==="both" ? "▶ Start Vani Demo (EN + हिन्दी)" : "▶ Start Vani Voice Demo (5 Steps)")}</button>
 
       <div class="ai-chat-box" id="aiChatBox"></div>
 
@@ -7367,7 +7422,7 @@ function openAiGuideModal(keepChat=false){
     if(localAns.langChanged){
       _aiChatHistory.push({role:"bot", query:q, ans:localAns});
       const fabSpan = document.querySelector("#btnAiFab span:last-child");
-      if(fabSpan) fabSpan.textContent = state.aiLang === "hi" ? "गुरु" : "Guru";
+      if(fabSpan) fabSpan.textContent = state.aiLang === "hi" ? "वाणी" : "Vani";
       openAiGuideModal(true);
       aiSpeakPair(localAns.textEn, localAns.textHi);
       return;
@@ -7380,13 +7435,24 @@ function openAiGuideModal(keepChat=false){
       renderChatMsg({role:"bot", query:q, ans:localAns});
       chatBox.scrollTop = chatBox.scrollHeight;
       aiSpeakPair(localAns.textEn, localAns.textHi);
+      if(localAns.autoAction === "dark"){
+        try{ localStorage.setItem("triveni.ppc.theme", "dark"); }catch(e){}
+        applyTheme();
+      }else if(localAns.autoAction === "light"){
+        try{ localStorage.setItem("triveni.ppc.theme", "light"); }catch(e){}
+        applyTheme();
+      }else if(localAns.autoAction === "demo"){
+        setTimeout(() => { markUserSeenTour(); aiStopListen(); bg.remove(); state.tourStep = 0; goTourStep(); }, 600);
+      }else if(localAns.autoGo && localAns.goTab){
+        setTimeout(() => { state.tab = localAns.goTab; aiStopListen(); bg.remove(); render(); }, 650);
+      }
       return;
     }
 
     // Call Google AI Studio backend (/api/ai/chat) for natural Hindi/Hinglish/open questions
     const thinkingDiv = document.createElement("div");
     thinkingDiv.className = "ai-msg bot";
-    thinkingDiv.textContent = isHi ? "गुरु सोच रहा है..." : "Guru is thinking...";
+    thinkingDiv.textContent = isHi ? "वाणी सोच रहा है..." : "Vani is thinking...";
     chatBox.appendChild(thinkingDiv);
     chatBox.scrollTop = chatBox.scrollHeight;
 
@@ -7439,54 +7505,142 @@ function openAiGuideModal(keepChat=false){
       const nextLang = normalizeAiLang(btn.dataset.ailang);
       saveUserAiPref(nextLang, state.aiVoice);
       const fabSpan = document.querySelector("#btnAiFab span:last-child");
-      if(fabSpan) fabSpan.textContent = nextLang === "hi" ? "गुरु" : "Guru";
+      if(fabSpan) fabSpan.textContent = nextLang === "hi" ? "वाणी" : "Vani";
       openAiGuideModal(true);
       aiSpeakPair("English voice ready.", "हिन्दी आवाज़ तैयार है।");
     };
   });
 
-  const startBrowserSpeechFallback = () => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if(!SR){
+  const startCloudRecorder = () => {
+    if(location.protocol === "file:" || !isMediaRecorderSupported()){
       renderStatusNote(isHi ? "यह ब्राउज़र वॉइस माइक सपोर्ट नहीं करता।" : "Voice mic not supported in this browser.");
       return;
     }
-    setTimeout(() => {
-      try{
-        const rec = new SR();
-        _aiRecog = rec;
+    navigator.mediaDevices.getUserMedia({audio: true})
+      .then(stream => {
+        _aiRecStream = stream;
+        const picked = pickRecorderMime();
+        const opts = picked.mime ? {mimeType: picked.mime} : undefined;
+        const rec = opts ? new MediaRecorder(stream, opts) : new MediaRecorder(stream);
+        _aiRecorder = rec;
         _aiListening = true;
-        rec.lang = _aiMicLang || (isHi ? "hi-IN" : "en-IN");
-        rec.interimResults = false;
-        rec.maxAlternatives = 1;
-        micBtn.classList.add("listening");
-        renderStatusNote(rec.lang === "hi-IN" ? "🎙 हिन्दी में बोलें... (सुन रहा हूँ)" : "🎙 Listening in English / Hinglish...");
-        rec.onresult = (ev) => {
-          const transcript = ev && ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
-          aiStopListen();
-          micBtn.classList.remove("listening");
-          renderStatusNote();
-          if(transcript) ask(transcript);
-        };
-        rec.onerror = (ev) => {
-          aiStopListen();
-          micBtn.classList.remove("listening");
-          const code = ev && ev.error ? ev.error : "";
-          renderStatusNote(code === "not-allowed"
-            ? (isHi ? "कृपया माइक्रोफ़ोन की अनुमति (Allow) दें।" : "Please allow microphone permission in browser settings.")
-            : (isHi ? "आवाज़ साफ सुनाई नहीं दी — दोबारा टैप करें।" : "Could not hear clearly — tap mic and try again."));
-        };
-        rec.onend = () => {
+        const chunks = [];
+        rec.ondataavailable = (ev) => { if(ev.data && ev.data.size > 0) chunks.push(ev.data); };
+        rec.onstop = () => {
           _aiListening = false;
+          clearTimeout(_aiRecTimer);
           micBtn.classList.remove("listening");
+          try{ stream.getTracks().forEach(t => t.stop()); }catch(e){}
+          _aiRecStream = null;
+          _aiRecorder = null;
+          if(!chunks.length){ renderStatusNote(); return; }
+          const mimeOut = (rec.mimeType || picked.mime || "audio/webm").split(";")[0];
+          const blob = new Blob(chunks, {type: mimeOut});
+          const ext = mimeOut.includes("mp4") ? ".m4a" : (mimeOut.includes("ogg") ? ".ogg" : ".webm");
+          renderStatusNote(isHi ? "⏳ आवाज़ समझ रही हूँ..." : "⏳ Transcribing voice...");
+          const fd = new FormData();
+          fd.append("audio", blob, "clip" + ext);
+          fd.append("lang", state.aiLang);
+          fetch("/api/ai/stt", {method: "POST", body: fd})
+            .then(r => r.json().then(j => ({ok: r.ok, j})))
+            .then(({ok, j}) => {
+              renderStatusNote();
+              if(ok && j && j.ok && j.text){
+                _aiServerReady = true;
+                ask(j.text);
+              }else{
+                if(j && j.reason === "no_key") _aiServerReady = false;
+                renderStatusNote((j && j.error) || (isHi ? "आवाज़ साफ सुनाई नहीं दी — दोबारा बोलें।" : "Could not hear clearly — try again."));
+              }
+            })
+            .catch(() => {
+              renderStatusNote(isHi ? "ऑफ़लाइन — दोबारा प्रयास करें।" : "Offline — please try again.");
+            });
         };
         rec.start();
-      }catch(e){
+        micBtn.classList.add("listening");
+        renderStatusNote(isHi ? "🎙 रिकॉर्डिंग चालू (रोकने के लिए दोबारा दबाएं, अधिकतम 8s)..." : "🎙 Recording... tap mic to stop (max 8s)");
+        _aiRecTimer = setTimeout(() => {
+          if(_aiRecorder && _aiRecorder.state === "recording") _aiRecorder.stop();
+        }, 8000);
+      })
+      .catch(() => {
+        renderStatusNote(isHi ? "कृपया माइक्रोफ़ोन की अनुमति (Allow) दें।" : "Please allow microphone permission in browser settings.");
+      });
+  };
+
+  const startBrowserSpeechSync = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SR){
+      startCloudRecorder();
+      return;
+    }
+    try{
+      const rec = new SR();
+      _aiRecog = rec;
+      _aiListening = true;
+      let latestTranscript = "";
+      let submitted = false;
+      rec.lang = _aiMicLang || (isHi ? "hi-IN" : "en-IN");
+      rec.continuous = false;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      micBtn.classList.add("listening");
+      renderStatusNote(rec.lang === "hi-IN" ? "🎙 हिन्दी में बोलें... (सुन रही हूँ)" : "🎙 Listening... speak your command");
+      rec.onresult = (ev) => {
+        let interim = "";
+        let finalTxt = "";
+        for(let i = ev.resultIndex; i < ev.results.length; i++){
+          const t = ev.results[i][0] ? ev.results[i][0].transcript : "";
+          if(ev.results[i].isFinal) finalTxt += t;
+          else interim += t;
+        }
+        latestTranscript = (finalTxt || interim).trim();
+        if(latestTranscript){
+          inp.value = latestTranscript;
+          renderStatusNote("🎙 " + latestTranscript);
+        }
+        if(finalTxt.trim() && !submitted){
+          submitted = true;
+          aiStopListen();
+          micBtn.classList.remove("listening");
+          inp.value = "";
+          renderStatusNote();
+          ask(finalTxt.trim());
+        }
+      };
+      rec.onerror = (ev) => {
+        const code = ev && ev.error ? ev.error : "";
         aiStopListen();
         micBtn.classList.remove("listening");
+        if((code === "service-not-allowed" || code === "network" || code === "audio-capture") && _aiServerReady === true && isMediaRecorderSupported()){
+          startCloudRecorder();
+          return;
+        }
+        renderStatusNote(code === "not-allowed"
+          ? (isHi ? "कृपया माइक्रोफ़ोन की अनुमति (Allow) दें।" : "Please allow microphone permission in browser settings.")
+          : (isHi ? "आवाज़ साफ सुनाई नहीं दी — दोबारा टैप करें।" : "Could not hear clearly — tap mic and try again."));
+      };
+      rec.onend = () => {
+        _aiListening = false;
+        micBtn.classList.remove("listening");
+        if(latestTranscript && !submitted){
+          submitted = true;
+          inp.value = "";
+          renderStatusNote();
+          ask(latestTranscript);
+        }
+      };
+      rec.start();
+    }catch(e){
+      aiStopListen();
+      micBtn.classList.remove("listening");
+      if(_aiServerReady === true && isMediaRecorderSupported()){
+        startCloudRecorder();
+      }else{
         renderStatusNote(isHi ? "माइक्रोफ़ोन शुरू नहीं हो सका।" : "Could not start microphone.");
       }
-    }, 300); // 300ms post-TTS delay prevents iOS Safari mic hang
+    }
   };
 
   if(micBtn){
@@ -7503,66 +7657,12 @@ function openAiGuideModal(keepChat=false){
         return;
       }
       aiStopSpeak();
-
-      // Prefer MediaRecorder -> /api/ai/stt (works reliably on both Android Chrome & iOS Safari)
-      const useCloudStt = location.protocol !== "file:" && isMediaRecorderSupported() && (_aiServerReady !== false);
-      if(!useCloudStt){
-        startBrowserSpeechFallback();
-        return;
+      // Call SpeechRecognition synchronously inside click gesture (fixes iOS Safari & Android Chrome voice command bug)
+      if(isSpeechRecogSupported()){
+        startBrowserSpeechSync();
+      }else{
+        startCloudRecorder();
       }
-      navigator.mediaDevices.getUserMedia({audio: true})
-        .then(stream => {
-          _aiRecStream = stream;
-          const picked = pickRecorderMime();
-          const opts = picked.mime ? {mimeType: picked.mime} : undefined;
-          const rec = opts ? new MediaRecorder(stream, opts) : new MediaRecorder(stream);
-          _aiRecorder = rec;
-          _aiListening = true;
-          const chunks = [];
-          rec.ondataavailable = (ev) => { if(ev.data && ev.data.size > 0) chunks.push(ev.data); };
-          rec.onstop = () => {
-            _aiListening = false;
-            clearTimeout(_aiRecTimer);
-            micBtn.classList.remove("listening");
-            try{ stream.getTracks().forEach(t => t.stop()); }catch(e){}
-            _aiRecStream = null;
-            _aiRecorder = null;
-            if(!chunks.length){ renderStatusNote(); return; }
-            const mimeOut = (rec.mimeType || picked.mime || "audio/webm").split(";")[0];
-            const blob = new Blob(chunks, {type: mimeOut});
-            const ext = mimeOut.includes("mp4") ? ".m4a" : (mimeOut.includes("ogg") ? ".ogg" : ".webm");
-            renderStatusNote(isHi ? "⏳ आवाज़ समझ रहा हूँ..." : "⏳ Transcribing voice...");
-            const fd = new FormData();
-            fd.append("audio", blob, "clip" + ext);
-            fd.append("lang", state.aiLang);
-            fetch("/api/ai/stt", {method: "POST", body: fd})
-              .then(r => r.json().then(j => ({ok: r.ok, j})))
-              .then(({ok, j}) => {
-                renderStatusNote();
-                if(ok && j && j.ok && j.text){
-                  _aiServerReady = true;
-                  ask(j.text);
-                }else if(j && j.fallback){
-                  if(j.reason === "no_key") _aiServerReady = false;
-                  renderStatusNote(isHi ? "क्लाउड माइक उपलब्ध नहीं — ब्राउज़र माइक के लिए दोबारा टैप करें।" : "Cloud mic busy — tap mic again to use device mic.");
-                }else{
-                  renderStatusNote((j && j.error) || (isHi ? "आवाज़ साफ सुनाई नहीं दी — दोबारा बोलें।" : "Could not hear clearly — try again."));
-                }
-              })
-              .catch(() => {
-                renderStatusNote(isHi ? "ऑफ़लाइन — ब्राउज़र माइक के लिए दोबारा टैप करें।" : "Offline — tap mic again for device voice.");
-              });
-          };
-          rec.start();
-          micBtn.classList.add("listening");
-          renderStatusNote(isHi ? "🎙 रिकॉर्डिंग चालू (रोकने के लिए दोबारा दबाएं, अधिकतम 10s)..." : "🎙 Recording... tap mic to stop (max 10s)");
-          _aiRecTimer = setTimeout(() => {
-            if(_aiRecorder && _aiRecorder.state === "recording") _aiRecorder.stop();
-          }, 10000);
-        })
-        .catch(() => {
-          startBrowserSpeechFallback();
-        });
     };
   }
 
