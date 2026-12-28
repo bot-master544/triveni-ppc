@@ -1023,6 +1023,7 @@ function ensureUserLoginIds(users){
     if(typeof u.telegramChatId !== "string") u.telegramChatId = String(u.telegramChatId || "").trim();
     if(u.aiLang !== "en" && u.aiLang !== "hi" && u.aiLang !== "both") u.aiLang = "";
     if(typeof u.aiVoice !== "boolean") u.aiVoice = true;
+    if(u.line !== "body" && u.line !== "door" && u.line !== "both") u.line = "both";
   });
 }
 const cleanPhone = s => String(s || "").replace(/[^0-9]/g, "");
@@ -1053,7 +1054,7 @@ const DEFAULT_ROLES = [
   {key:"admin",      name:"Admin",          level:1, system:true, perms:{submitReports:true,  registerLots:true,  verifyReports:true,  assignTargets:true,  manageMembers:true,  modifyDelete:true,  viewReports:true}},
   {key:"manager",    name:"Manager",        level:2, system:true, perms:{submitReports:false, registerLots:true,  verifyReports:true,  assignTargets:true,  manageMembers:true,  modifyDelete:false, viewReports:true}},
   {key:"incharge",   name:"Plant Incharge", level:3, system:true, perms:{submitReports:true,  registerLots:true,  verifyReports:false, assignTargets:false, manageMembers:false, modifyDelete:false, viewReports:true}},
-  {key:"supervisor", name:"Supervisor",     level:4, system:true, perms:{submitReports:false, registerLots:false, verifyReports:false, assignTargets:false, manageMembers:false, modifyDelete:false, viewReports:true}}
+  {key:"supervisor", name:"Supervisor",     level:4, system:true, perms:{submitReports:true,  registerLots:false, verifyReports:false, assignTargets:false, manageMembers:false, modifyDelete:false, viewReports:true}}
 ];
 
 function ensureRoles(roles){
@@ -1232,7 +1233,7 @@ function buildAutoLotRange(group, startSeq, qty, mmyy){
 let state = {
   user: null,
   authMode: "choice",
-  regDraft: {name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false},
+  regDraft: {name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", line:"both", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false},
   otpResetStep: 1,
   otpLoginId: "",
   pendingOtps: [],
@@ -1473,6 +1474,30 @@ const canManageMembers    = () => hasPerm("manageMembers");
 const canAssignTargets    = () => hasPerm("assignTargets");
 const canViewReports      = () => hasPerm("viewReports");
 
+function shopNameByKey(sk){
+  if(!sk || sk === "all") return "All Shops";
+  const f = SHOPS.find(s => s.key === sk);
+  return f ? f.name : sk;
+}
+function lineLabel(ln){
+  if(ln === "body") return "Body Line";
+  if(ln === "door") return "Door Line";
+  return "Both Lines";
+}
+function canSubmitForShop(shopKey){
+  if(!canSubmitShopReport()) return false;
+  if(isAdmin() || isInch()) return true;
+  const uShop = (state.user && state.user.shop) || "all";
+  return uShop === "all" || uShop === shopKey;
+}
+function userAllowedLines(){
+  if(isAdmin() || isInch()) return {body:true, door:true};
+  const ln = (state.user && state.user.line) || "both";
+  if(ln === "body") return {body:true, door:false};
+  if(ln === "door") return {body:false, door:true};
+  return {body:true, door:true};
+}
+
 function logAudit(action, shop, ref, detail){
   state.audit.unshift({
     id: uid(),
@@ -1489,7 +1514,35 @@ function getVisibleNotifications(){
   const list = state.notifications || [];
   if(!state.user) return [];
   const role = state.user.role;
-  return list.filter(n => !Array.isArray(n.roles) || !n.roles.length || n.roles.includes(role));
+  const myId = state.user.id;
+  return list.filter(n => {
+    if(Array.isArray(n.deletedBy) && n.deletedBy.includes(myId)) return false;
+    return !Array.isArray(n.roles) || !n.roles.length || n.roles.includes(role);
+  });
+}
+
+function deleteNotifHistoryItem(notifId){
+  if(!state.user) return;
+  const n = (state.notifications || []).find(x => x.id === notifId);
+  if(!n) return;
+  if(!Array.isArray(n.deletedBy)) n.deletedBy = [];
+  if(!n.deletedBy.includes(state.user.id)){
+    n.deletedBy.push(state.user.id);
+    saveState();
+  }
+}
+
+function clearAllNotifHistory(){
+  if(!state.user) return;
+  let changed = false;
+  getHistoryNotifications().forEach(n => {
+    if(!Array.isArray(n.deletedBy)) n.deletedBy = [];
+    if(!n.deletedBy.includes(state.user.id)){
+      n.deletedBy.push(state.user.id);
+      changed = true;
+    }
+  });
+  if(changed) saveState();
 }
 
 function isNotifReadByMe(n){
@@ -1725,6 +1778,7 @@ function openNotificationsModal(activeTab="active"){
               : `<button class="teal sm" id="btnEnableSysNotif">🔔 Enable Device Alerts</button>`)
           : `<span class="muted">Add to Home Screen for device alerts.</span>`}
         ${(!showingHistory && unread.length) ? `<button class="sm" id="btnMarkRead">✓ Mark All Read</button>` : ""}
+        ${(showingHistory && history.length) ? `<button class="bad sm" id="btnClearHistory">🗑 Delete History</button>` : ""}
       </div>
       <div style="overflow-y:auto;flex:1">
         ${list.length ? `
@@ -1740,7 +1794,7 @@ function openNotificationsModal(activeTab="active"){
                 </div>
                 <div class="item-right">
                   ${(n.type==="member_reg" && canManageMembers() && !showingHistory) ? `<button type="button" class="ok sm" data-nf-review="${esc(n.id)}">Review →</button>` : ""}
-                  ${!showingHistory ? `<button type="button" class="sm" data-nf-read="${esc(n.id)}" title="Move to History">✓ Read</button>` : `<span class="pill">Read</span>`}
+                  ${!showingHistory ? `<button type="button" class="sm" data-nf-read="${esc(n.id)}" title="Move to History">✓ Read</button>` : `<button type="button" class="bad sm" data-nf-del="${esc(n.id)}" title="Delete from History">✕</button>`}
                 </div>
               </div>
             `).join("")}
@@ -1778,6 +1832,21 @@ function openNotificationsModal(activeTab="active"){
       render();
     };
   }
+  if(bg.querySelector("#btnClearHistory")){
+    bg.querySelector("#btnClearHistory").onclick = () => {
+      if(!confirm("Delete all notification history?")) return;
+      clearAllNotifHistory();
+      openNotificationsModal("history");
+      render();
+    };
+  }
+  bg.querySelectorAll("[data-nf-del]").forEach(b => {
+    b.onclick = () => {
+      deleteNotifHistoryItem(b.dataset.nfDel);
+      openNotificationsModal("history");
+      render();
+    };
+  });
   if(bg.querySelector("#btnEnableSysNotif")){
     bg.querySelector("#btnEnableSysNotif").onclick = () => {
       Notification.requestPermission().then(res => {
@@ -1952,7 +2021,7 @@ function loadRegDraft(){
     if(!raw) return;
     const j = JSON.parse(raw);
     if(j && j.regDraft && typeof j.regDraft === "object"){
-      state.regDraft = Object.assign({name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false}, j.regDraft);
+      state.regDraft = Object.assign({name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", line:"both", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false}, j.regDraft);
     }
     if(j && j.authMode === "register" && !state.user){
       state.authMode = "register";
@@ -1960,7 +2029,7 @@ function loadRegDraft(){
   }catch(e){}
 }
 function clearRegDraft(){
-  state.regDraft = {name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false};
+  state.regDraft = {name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", line:"both", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false};
   try{ sessionStorage.removeItem(REG_DRAFT_KEY); }catch(e){}
 }
 
@@ -2483,6 +2552,16 @@ function openMyProfileModal(){
             <option value="AB"${(!me.shift || me.shift==="AB")?" selected":""}>Shift AB</option>
           </select>
         </label>
+        <label>Assigned Shop
+          <input value="${esc(shopNameByKey(me.shop))}" readonly>
+        </label>
+        <label>Working Line
+          <select id="mpLine">
+            <option value="both"${(!me.line || me.line==="both")?" selected":""}>Both Lines (Body + Door)</option>
+            <option value="body"${me.line==="body"?" selected":""}>Body Line Only</option>
+            <option value="door"${me.line==="door"?" selected":""}>Door Line Only</option>
+          </select>
+        </label>
         <label>Vani Voice Language
           <select id="mpAiLang">
             <option value="both"${normalizeAiLang(me.aiLang || state.aiLang)==="both"?" selected":""}>Both (English + हिन्दी)</option>
@@ -2566,6 +2645,7 @@ function openMyProfileModal(){
     me.responsibility = desig || me.responsibility || me.role;
     me.mobile = mob;
     me.shift = shf;
+    if(bg.querySelector("#mpLine")) me.line = bg.querySelector("#mpLine").value;
     me.avatar = draftAvatar;
     const selLang = bg.querySelector("#mpAiLang") ? bg.querySelector("#mpAiLang").value : state.aiLang;
     const selVoice = bg.querySelector("#mpAiVoice") ? bg.querySelector("#mpAiVoice").value === "1" : state.aiVoice;
@@ -2812,6 +2892,13 @@ function render(){
                     ${(state.roles || DEFAULT_ROLES).filter(r => r.key !== "admin").map(r => `<option value="${esc(r.key)}"${(d.role || "supervisor")===r.key?" selected":""}>${esc(r.name)}</option>`).join("")}
                   </select>
                 </label>
+                <label class="span2">Working Line (Body / Door)
+                  <select id="regLine">
+                    <option value="both"${(!d.line || d.line==="both")?" selected":""}>Both Lines (Body + Door)</option>
+                    <option value="body"${d.line==="body"?" selected":""}>Body Line Only</option>
+                    <option value="door"${d.line==="door"?" selected":""}>Door Line Only</option>
+                  </select>
+                </label>
               </div>
 
               <div class="span2 form-grid step-box step-hidden" id="regStep5">
@@ -2836,6 +2923,7 @@ function render(){
       const uidEl  = document.getElementById("regUid");
       const shopEl = document.getElementById("regShop");
       const roleEl = document.getElementById("regRole");
+      const lineEl = document.getElementById("regLine");
       const pinEl  = document.getElementById("regPin");
       const pin2El = document.getElementById("regPin2");
       const s2El   = document.getElementById("regStep2");
@@ -2878,6 +2966,7 @@ function render(){
         d.regOtp = otpIn ? otpIn.value.trim() : "";
         d.shop = shopEl.value;
         d.role = roleEl.value;
+        d.line = lineEl ? lineEl.value : "both";
         d.pin = pinEl.value;
         d.pin2 = pin2El.value;
         saveRegDraft();
@@ -3041,6 +3130,7 @@ function render(){
       uidEl.oninput = () => { d.uidTouched = true; syncRegSteps(); };
       shopEl.onchange = syncRegSteps;
       roleEl.onchange = syncRegSteps;
+      if(lineEl) lineEl.onchange = syncRegSteps;
       pinEl.oninput = syncRegSteps;
       pin2El.oninput = syncRegSteps;
 
@@ -3080,7 +3170,7 @@ function render(){
           fetch("/api/auth/register", {
             method: "POST",
             headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({name, mobile, loginId, pin, role, shop, joinedGroup: d.grpJoined})
+            body: JSON.stringify({name, mobile, loginId, pin, role, shop, line: d.line || "both", joinedGroup: d.grpJoined})
           })
             .then(r => r.json().then(j => ({ok: r.ok, j})))
             .then(({ok, j}) => {
@@ -3105,7 +3195,7 @@ function render(){
           return;
         }
         state.users.push({
-          id: uid(), loginId, name, mobile, telegramChatId: "", pin, role, shop, shift: "AB",
+          id: uid(), loginId, name, mobile, telegramChatId: "", pin, role, shop, line: d.line || "both", shift: "AB",
           responsibility: "Self-Registered (" + role + ")",
           blocked: false, pending: true
         });
@@ -3726,7 +3816,7 @@ function renderMachineShopTab(el){
   const extras = state.extraProductions.filter(x => x.shop === "mc" && (!x.lotId || openLotIds.has(x.lotId)));
 
   el.innerHTML = `
-    ${canSubmitShopReport() ? `
+    ${canSubmitForShop("mc") ? `
       <div class="card" id="mcCard">
         <div class="card-hd">
           <h2>1. Machine Shop</h2>
@@ -3760,12 +3850,16 @@ function renderMachineShopTab(el){
               </label>
             </div>
 
+            ${(() => {
+              const al = userAllowedLines();
+              return `
             <div class="span2 form-grid step-box step-hidden" id="mcStep3">
-              <label>Body Produced *<input type="number" inputmode="numeric" id="mcBody" min="0" max="${st.remBody}" value="0" ${hasLotStock?"":"disabled"}></label>
-              <label>Door Produced *<input type="number" inputmode="numeric" id="mcDoor" min="0" max="${st.remDoor}" value="0" ${hasLotStock?"":"disabled"}></label>
+              <label style="${al.body?"":"display:none"}">Body Produced${al.door?"":" *"}<input type="number" inputmode="numeric" id="mcBody" min="0" max="${st.remBody}" value="0" ${(hasLotStock && al.body)?"":"disabled"}></label>
+              <label style="${al.door?"":"display:none"}">Door Produced${al.body?"":" *"}<input type="number" inputmode="numeric" id="mcDoor" min="0" max="${st.remDoor}" value="0" ${(hasLotStock && al.door)?"":"disabled"}></label>
               ${state.features.enableCustomShopNotes ? `<label class="span2">Remark<input id="mcNote" placeholder="Optional"></label>` : ""}
               ${renderCustomFieldInputs("mc")}
-            </div>
+            </div>`;
+            })()}
           </div>
           <button class="teal btn-block step-box step-hidden" style="margin-top:12px" id="btnSaveMc" ${hasLotStock?"":"disabled"}>Submit &amp; Continue</button>
         `}
@@ -3884,7 +3978,7 @@ function renderFabricationTab(el){
   const extras = state.extraProductions.filter(x => x.shop === "fab" && (!x.lotId || openLotIds.has(x.lotId)));
 
   el.innerHTML = `
-    ${canSubmitShopReport() ? `
+    ${canSubmitForShop("fab") ? `
       <div class="card" id="fabCard">
         <div class="card-hd">
           <h2>2. Fabrication</h2>
@@ -3941,12 +4035,16 @@ function renderFabricationTab(el){
               </label>
             </div>
 
+            ${(() => {
+              const al = userAllowedLines();
+              return `
             <div class="span2 form-grid step-box step-hidden" id="fabStep3">
-              <label>Body Fabricated *<input type="number" inputmode="numeric" id="fabBody" min="0" max="${fb.remBody}" value="0"></label>
-              <label>Door Fabricated *<input type="number" inputmode="numeric" id="fabDoor" min="0" max="${fb.remDoor}" value="0"></label>
+              <label style="${al.body?"":"display:none"}">Body Fabricated${al.door?"":" *"}<input type="number" inputmode="numeric" id="fabBody" min="0" max="${fb.remBody}" value="0" ${al.body?"":"disabled"}></label>
+              <label style="${al.door?"":"display:none"}">Door Fabricated${al.body?"":" *"}<input type="number" inputmode="numeric" id="fabDoor" min="0" max="${fb.remDoor}" value="0" ${al.door?"":"disabled"}></label>
               ${state.features.enableCustomShopNotes ? `<label class="span2">Remark<input id="fabNote" placeholder="Optional"></label>` : ""}
               ${renderCustomFieldInputs("fab")}
-            </div>
+            </div>`;
+            })()}
           </div>
           <button class="teal btn-block step-box step-hidden" style="margin-top:12px" id="btnSaveFab">Submit &amp; Continue</button>
         `}
@@ -4077,7 +4175,7 @@ function renderDownstreamShopTab(el, shopKey){
   const nextTabLbl = shopKey === "nc" ? "4. Fitting Shop →" : "View Reports →";
 
   el.innerHTML = `
-    ${canSubmitShopReport() ? `
+    ${canSubmitForShop(shopKey) ? `
       <div class="card" id="dsCard_${shopKey}">
         <div class="card-hd">
           <h2>${meta.num}. ${esc(meta.name)}</h2>
@@ -4113,9 +4211,13 @@ function renderDownstreamShopTab(el, shopKey){
               </label>
             </div>
 
+            ${(() => {
+              const al = userAllowedLines();
+              return `
             <div class="span2 form-grid step-box step-hidden" id="dsStep3">
-              <label>Body ${esc(meta.verb)} *<input type="number" inputmode="numeric" id="dsBody" min="0" value="0"></label>
-              <label>Door ${esc(meta.verb)} *<input type="number" inputmode="numeric" id="dsDoor" min="0" value="0"></label>
+              <label style="${al.body?"":"display:none"}">Body ${esc(meta.verb)}${al.door?"":" *"}<input type="number" inputmode="numeric" id="dsBody" min="0" value="0" ${al.body?"":"disabled"}></label>
+              <label style="${al.door?"":"display:none"}">Door ${esc(meta.verb)}${al.body?"":" *"}<input type="number" inputmode="numeric" id="dsDoor" min="0" value="0" ${al.door?"":"disabled"}></label>`;
+            })()}
               ${shopKey === "nc" && state.features.enablePowderColorShades ? `
                 <label>Body Shade<select id="dsBodyColor">${BODY_COLORS.map(c=>`<option>${esc(c)}</option>`).join("")}</select></label>
                 <label>Door Shade<select id="dsDoorColor">${DOOR_COLORS.map(c=>`<option>${esc(c)}</option>`).join("")}</select></label>
@@ -4283,7 +4385,8 @@ Shades: B ${bodyColor} / D ${doorColor}`)) return;
 
 /* Collapsible Extra Production Card (Admin-only Delete) */
 function renderExtraCardHtml(shopKey, shopName){
-  if(!canSubmitShopReport()) return "";
+  if(!canSubmitForShop(shopKey)) return "";
+  const al = userAllowedLines();
   return `
     <div class="card extra">
       <div class="card-hd"><h2>Extra Production — ${esc(shopName)}</h2><span class="pill warn">Extra</span></div>
@@ -4297,8 +4400,8 @@ function renderExtraCardHtml(shopKey, shopName){
           </select>
         </label>
         <label class="span2">Model *<input id="exModel_${shopKey}" list="modelList" placeholder="Model Name"></label>
-        <label>Extra Body Qty<input type="number" inputmode="numeric" id="exBody_${shopKey}" min="0" value="0"></label>
-        <label>Extra Door Qty<input type="number" inputmode="numeric" id="exDoor_${shopKey}" min="0" value="0"></label>
+        <label style="${al.body?"":"display:none"}">Extra Body Qty<input type="number" inputmode="numeric" id="exBody_${shopKey}" min="0" value="0" ${al.body?"":"disabled"}></label>
+        <label style="${al.door?"":"display:none"}">Extra Door Qty<input type="number" inputmode="numeric" id="exDoor_${shopKey}" min="0" value="0" ${al.door?"":"disabled"}></label>
         <label class="span2">Reason *<input id="exReason_${shopKey}" placeholder="Reason"></label>
       </div>
       <button class="ok btn-block" style="margin-top:10px" id="btnAddEx_${shopKey}">Save Extra Production</button>
@@ -5277,6 +5380,7 @@ function renderMembersTab(el){
           <label>Password * (4+ chars)<input id="mbPin" placeholder="Set password"></label>
           <label>Role<select id="mbRole">${roles.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join("")}</select></label>
           <label>Shop<select id="mbShop"><option value="all">All Shops</option>${SHOPS.map(s=>`<option value="${s.key}">${esc(s.name)}</option>`).join("")}</select></label>
+          <label>Working Line<select id="mbLine"><option value="both">Both Lines</option><option value="body">Body Line</option><option value="door">Door Line</option></select></label>
           <label>Telegram Chat ID<input id="mbTgId" inputmode="numeric" placeholder="Optional"></label>
           <label>Responsibility<input id="mbResp" placeholder="Assigned duty"></label>
         </div>
@@ -5295,7 +5399,7 @@ function renderMembersTab(el){
             <div class="item-main">
               <div class="item-title">${esc(u.name)} <span class="pill">${esc(u.role.toUpperCase())}</span> ${u.id===state.user.id?`<span class="pill teal">You</span>`:""} ${u.blocked?`<span class="pill bad">Blocked</span>`:""}</div>
               <div class="item-meta">
-                ${canSeeId ? `ID: <b>${esc(u.loginId)}</b> · ` : ""}${u.designation ? `<b>${esc(u.designation)}</b> · ` : ""}${u.plant ? `Plant: <b>${esc(u.plant)}</b> · ` : ""}${u.mobile ? `Mob: <b>${esc(u.mobile)}</b> · ` : ""}${esc(u.responsibility || "—")}${isAdmin() && u.lastLogin ? ` · Last Login: ${esc(u.lastLogin)}` : ""}
+                ${canSeeId ? `ID: <b>${esc(u.loginId)}</b> · ` : ""}Shop: <b>${esc(shopNameByKey(u.shop))}</b> · <b>${esc(lineLabel(u.line))}</b> · ${u.designation ? `<b>${esc(u.designation)}</b> · ` : ""}${u.plant ? `Plant: <b>${esc(u.plant)}</b> · ` : ""}${u.mobile ? `Mob: <b>${esc(u.mobile)}</b> · ` : ""}${esc(u.responsibility || "—")}${isAdmin() && u.lastLogin ? ` · Last Login: ${esc(u.lastLogin)}` : ""}
               </div>
             </div>
             <div class="item-right">
@@ -5423,7 +5527,8 @@ function renderMembersTab(el){
         notify("err", `User ID '${loginId}' is already in use.`); render(); return;
       }
       const telegramChatId = (document.getElementById("mbTgId") ? document.getElementById("mbTgId").value.trim() : "");
-      state.users.push({id:uid(), loginId, name, mobile, telegramChatId, pin, role, shop, shift:"AB", responsibility: responsibility || role, blocked:false, pending:false});
+      const line = document.getElementById("mbLine") ? document.getElementById("mbLine").value : "both";
+      state.users.push({id:uid(), loginId, name, mobile, telegramChatId, pin, role, shop, line, shift:"AB", responsibility: responsibility || role, blocked:false, pending:false});
       logAudit("Member Added", "Members", loginId, `${name} (${role})`);
       saveState(); render();
       showSubmitPopup("Member Added!", `${name} (${role.toUpperCase()})`, `Login ID: ${loginId}`);
@@ -5470,6 +5575,16 @@ function renderMembersTab(el){
               <option value="1"${u.blocked?" selected":""}>Blocked</option>
             </select>
           </label>
+          <label>Shop
+            <select id="umShop"><option value="all"${(!u.shop||u.shop==="all")?" selected":""}>All Shops</option>${SHOPS.map(s=>`<option value="${s.key}"${u.shop===s.key?" selected":""}>${esc(s.name)}</option>`).join("")}</select>
+          </label>
+          <label>Working Line
+            <select id="umLine">
+              <option value="both"${(!u.line||u.line==="both")?" selected":""}>Both Lines</option>
+              <option value="body"${u.line==="body"?" selected":""}>Body Line</option>
+              <option value="door"${u.line==="door"?" selected":""}>Door Line</option>
+            </select>
+          </label>
           <label>Telegram Chat ID<input id="umTgId" inputmode="numeric" value="${esc(u.telegramChatId||"")}" placeholder="Optional"></label>
           <label>Responsibility<input id="umResp" value="${esc(u.responsibility||"")}"></label>
         </div>
@@ -5497,6 +5612,8 @@ function renderMembersTab(el){
       u.pin = pn;
       u.role = bg.querySelector("#umRole").value;
       u.blocked = bg.querySelector("#umBlk").value === "1";
+      if(bg.querySelector("#umShop")) u.shop = bg.querySelector("#umShop").value;
+      if(bg.querySelector("#umLine")) u.line = bg.querySelector("#umLine").value;
       u.telegramChatId = (bg.querySelector("#umTgId") ? bg.querySelector("#umTgId").value.trim() : "");
       u.responsibility = bg.querySelector("#umResp").value.trim();
       close();
