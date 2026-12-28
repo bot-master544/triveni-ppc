@@ -47,15 +47,14 @@ _tg_notify_lock = threading.Lock()
 _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 
-APP_VERSION = "2026.12.28-v2"
-APP_UPDATE_TITLE = "App Update — Working Line Setup & Group Alerts"
+APP_VERSION = "2026.12.28-v3"
+APP_UPDATE_TITLE = "App Update — 🦉 Vani AI & Focused Group Alerts"
 APP_UPDATE_NOTES = (
-    "• Supervisors must select their working line (Body / Door / Both) if not yet assigned — saved permanently in profile.\n"
-    "• Supervisors can submit Body or Door reports for their assigned shop; Plant Incharge can report for every shop.\n"
-    "• Auto Telegram group + in-app notification updates for every app change & daily activity.\n"
-    "• Notification History now includes Delete History & single-item delete.\n"
-    "• Targets record creator's Designation instead of Responsible Member.\n"
-    "• Voice assistant renamed to Vani (वाणी) with fixed voice commands & female voice."
+    "• Updated AI tab & Vani voice assistant icon to 🦉.\n"
+    "• Telegram Group alerts now fire ONLY for App Updates, Admin feature/role changes, and Admin update broadcasts (no daily report spam).\n"
+    "• Supervisors select their working line (Body / Door / Both) once on login — saved permanently in profile.\n"
+    "• Supervisors report Body or Door for their assigned shop; Plant Incharge reports for every shop.\n"
+    "• Notification History supports Delete History & single-item delete."
 )
 
 _last_backup_date = None
@@ -748,14 +747,6 @@ def api_auth_register():
     })
     data["notifications"] = data["notifications"][:80]
     save_doc("ppc/state", data)
-    line_txt = "Body Line" if line == "body" else ("Door Line" if line == "door" else ("Both Lines" if line == "both" else "Not selected yet"))
-    _notify_group_async(
-        data,
-        "New Member Registration",
-        f"{name} ({role.upper()}) · Shop: {shop} · Line: {line_txt} (Pending Approval)",
-        name,
-        "member_reg",
-    )
     with get_conn() as conn:
         conn.execute("DELETE FROM reg_otps WHERE login_id = ?", (login_id,))
         conn.commit()
@@ -844,13 +835,6 @@ def api_auth_set_line():
     })
     data["notifications"] = data["notifications"][:80]
     new_v, _ = save_doc("ppc/state", data)
-    _notify_group_async(
-        data,
-        "Working Line Selected",
-        f"{actor.get('name')} ({actor.get('role', '').upper()}) · Shop: {shop_txt} · {line_txt}",
-        actor.get("name", ""),
-        "member",
-    )
     return jsonify({"ok": True, "user": _sanitize_user(actor), "v": new_v})
 
 
@@ -956,14 +940,8 @@ def api_create_submission():
         if isinstance(notif_item, dict):
             data.setdefault("notifications", []).insert(0, notif_item)
             data["notifications"] = data["notifications"][:80]
-            tg_title = str(notif_item.get("title") or f"{sub.get('shopName', sub.get('shop'))} Report")
-            tg_detail = str(notif_item.get("detail") or f"{sub.get('model')} (Shift {sub.get('shift','')}) · B:{sub_b}/D:{sub_d}")
-        else:
-            tg_title = f"{sub.get('shopName', sub.get('shop'))} Report"
-            tg_detail = f"{sub.get('model')} (Shift {sub.get('shift','')}) · B:{sub_b}/D:{sub_d}"
 
         new_v, _ = save_doc("ppc/state", data)
-        _notify_group_async(data, tg_title, tg_detail, actor.get("name", ""), "report")
         return jsonify({"ok": True, "v": new_v, "id": sub["id"]})
     return jsonify({"ok": True, "v": get_version("ppc/state"), "id": sub["id"], "duplicate": True})
 
@@ -1014,7 +992,6 @@ def api_verify_submission(sub_id):
     })
     data["notifications"] = data["notifications"][:80]
     new_v, _ = save_doc("ppc/state", data)
-    _notify_group_async(data, "Report Verified", v_detail, actor.get("name", ""), "verify")
     return jsonify({"ok": True, "v": new_v})
 
 
@@ -1497,8 +1474,8 @@ def api_telegram_test():
 def api_telegram_notify_group():
     data, _, _ = get_or_init_state()
     actor = _get_current_user(data)
-    if not actor:
-        return jsonify({"error": "Authentication required."}), 401
+    if not actor or actor.get("role") != "admin":
+        return jsonify({"error": "Only Admin feature/app updates can be sent to the Telegram group."}), 403
     if not _tg_check_rate_limit(actor.get("id")):
         return jsonify({"ok": False, "sent": False, "reason": "rate_limit"}), 429
     body = request.get_json(silent=True) or {}
