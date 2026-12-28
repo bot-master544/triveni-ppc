@@ -27,6 +27,15 @@ SECRET_FILE = os.path.join(BASE_DIR, ".secret_key")
 ALLOWED_PATHS = {"ppc/state", "ppc_v8/state", "ppc_v7/state", "ppc_v6/state", "allshops/state"}
 MAX_BACKUPS = 14
 OTP_TTL_SECONDS = 600  # 10 minutes
+GROQ_API_BASE = "https://api.groq.com/openai/v1"
+GROQ_CHAT_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
+GROQ_STT_MODELS = ["whisper-large-v3-turbo", "whisper-large-v3"]
+AI_MAX_AUDIO_BYTES = 2 * 1024 * 1024  # 2 MB cap (~10s mobile clip is ~50-200 KB)
+AI_RATE_LIMIT_PER_MIN = 12  # per-user guard to protect Groq Free 10 RPM org cap
+AI_VALID_TABS = {"home", "mc", "fab", "nc", "fit", "lots", "stock", "targets", "reports", "members", "admin"}
+_ai_rate_lock = threading.Lock()
+_ai_user_reqs = {}
+_ai_feedback_lock = threading.Lock()
 
 _last_backup_date = None
 
@@ -113,6 +122,17 @@ def init_db():
                 code TEXT NOT NULL,
                 verified INTEGER NOT NULL DEFAULT 0,
                 expires_at INTEGER NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS ai_feedback (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                query TEXT NOT NULL,
+                reply_source TEXT NOT NULL,
+                rating TEXT NOT NULL,
+                lang TEXT NOT NULL,
+                role TEXT NOT NULL,
                 created_at TEXT NOT NULL
             )
         """)
@@ -284,6 +304,14 @@ def _sanitize_state(data):
         tg["configured"] = has_tok
         tg["botToken"] = ""
         out["telegram"] = tg
+    ai_cfg = out.get("ai") if isinstance(out.get("ai"), dict) else {}
+    env_groq = os.environ.get("GROQ_API_KEY", "").strip()
+    saved_groq = str(ai_cfg.get("groqApiKey", "")).strip()
+    out["ai"] = {
+        "configured": bool(env_groq or saved_groq),
+        "source": "env" if env_groq else ("admin" if saved_groq else ""),
+        "groqApiKey": "",
+    }
     return out
 
 
@@ -344,6 +372,18 @@ def _preserve_secrets_on_put(existing, incoming, actor):
             in_tg["botToken"] = ex_tg["botToken"]
         in_tg.pop("configured", None)
         incoming["telegram"] = in_tg
+
+    # Preserve Groq AI API key when incoming is blank (unless Admin clears via /api/ai/config)
+    ex_ai = existing.get("ai") if isinstance(existing.get("ai"), dict) else {}
+    in_ai = incoming.get("ai") if isinstance(incoming.get("ai"), dict) else {}
+    if actor and actor.get("role") != "admin":
+        if ex_ai:
+            incoming["ai"] = ex_ai
+        else:
+            incoming.pop("ai", None)
+    else:
+        kept_key = str(in_ai.get("groqApiKey", "")).strip() or str(ex_ai.get("groqApiKey", "")).strip()
+        incoming["ai"] = {"groqApiKey": kept_key}
 
     # Non-admins cannot alter role hierarchy
     if actor and actor.get("role") != "admin" and isinstance(existing.get("roles"), list):
@@ -1216,6 +1256,688 @@ def api_telegram_test():
     )
     if not ok:
         return jsonify({"error": err or "Telegram test failed."}), 502
+    return jsonify({"ok": True})
+
+
+
+# === GURU HYBRID AI (GROQ FREE TIER: WHISPER STT + CHAT + FEEDBACK) ===
+def _get_groq_api_key(data=None):
+    env_key = os.environ.get("GROQ_API_KEY", "").strip()
+    if env_key:
+        return env_key, "env"
+    if data is None:
+        data, _, _ = get_doc("ppc/state")
+    if isinstance(data, dict) and isinstance(data.get("ai"), dict):
+        saved = str(data["ai"].get("groqApiKey", "")).strip()
+        if saved:
+            return saved, "admin"
+    return "", ""
+
+
+def _ai_check_rate_limit(user_id):
+    now = time.time()
+    key = str(user_id or "anon")
+    with _ai_rate_lock:
+        recent = [t for t in _ai_user_reqs.get(key, []) if now - t < 60.0]
+        if len(recent) >= AI_RATE_LIMIT_PER_MIN:
+            _ai_user_reqs[key] = recent
+            return False
+        recent.append(now)
+        _ai_user_reqs[key] = recent
+        return True
+
+
+def _ai_whole(v):
+    try:
+        n = float(v)
+        if n != n:  # NaN check
+            return 0
+        return max(0, int(round(n)))
+    except Exception:
+        return 0
+
+
+def _ai_norm_model(m):
+    return str(m or "").strip().upper()
+
+
+def _ai_tab_allowed(data, actor, tab_key):
+    if not tab_key or tab_key not in AI_VALID_TABS:
+        return None
+    if tab_key == "admin" and actor.get("role") != "admin":
+        return "home"
+    if tab_key == "members" and not _user_has_perm(data, actor, "manageMembers"):
+        return "home"
+    if tab_key == "reports" and not _user_has_perm(data, actor, "viewReports"):
+        return "home"
+    return tab_key
+
+
+def _build_ai_plant_context(data, actor):
+    """Build a compact, role-gated, PII-free live plant summary for Groq AI."""
+    today = datetime.now().strftime("%Y-%m-%d")
+    features = data.get("features") if isinstance(data.get("features"), dict) else {}
+    must_ver = bool(features.get("requireVerifiedForDownstream", False))
+    use_buf = bool(features.get("enableBufferOpeningStock", True))
+
+    lots = [l for l in (data.get("lots") or []) if isinstance(l, dict) and not l.get("archived")]
+    subs = [s for s in (data.get("submissions") or []) if isinstance(s, dict) and not s.get("reverted")]
+    targets = [t for t in (data.get("targets") or []) if isinstance(t, dict)]
+    buf_map = data.get("bufferStock") if isinstance(data.get("bufferStock"), dict) else {}
+
+    def shop_lot_tot(shop_k, lot_id, only_ver=False):
+        b = d = 0
+        for s in subs:
+            if s.get("shop") != shop_k or s.get("lotId") != lot_id:
+                continue
+            if only_ver and not s.get("verified"):
+                continue
+            b += _ai_whole(s.get("bodyQty"))
+            d += _ai_whole(s.get("doorQty"))
+        return b, d
+
+    def shop_model_tot(shop_k, model_n=None, only_ver=False):
+        b = d = 0
+        for s in subs:
+            if s.get("shop") != shop_k:
+                continue
+            if only_ver and not s.get("verified"):
+                continue
+            if model_n and _ai_norm_model(s.get("model")) != model_n:
+                continue
+            b += _ai_whole(s.get("bodyQty"))
+            d += _ai_whole(s.get("doorQty"))
+        return b, d
+
+    def downstream_avail(shop_k, model_n=None):
+        prev_k = "mc" if shop_k == "fab" else ("fab" if shop_k == "nc" else "nc")
+        up_b, up_d = shop_model_tot(prev_k, model_n, must_ver)
+        bf_b = bf_d = 0
+        if use_buf:
+            lot_by_id = {l.get("id"): l for l in (data.get("lots") or []) if isinstance(l, dict)}
+            for k, v in buf_map.items():
+                if not isinstance(v, dict):
+                    continue
+                if shop_k == "fab" and k.startswith("fab_lot__"):
+                    lid = k[len("fab_lot__"):]
+                    lo = lot_by_id.get(lid)
+                    if not model_n or (lo and _ai_norm_model(lo.get("model")) == model_n):
+                        bf_b += _ai_whole(v.get("bodyQty"))
+                        bf_d += _ai_whole(v.get("doorQty"))
+                elif "__" in k and not k.startswith("fab_lot__"):
+                    sk, mk = k.split("__", 1)
+                    if sk == shop_k and (not model_n or _ai_norm_model(mk) == model_n):
+                        bf_b += _ai_whole(v.get("bodyQty"))
+                        bf_d += _ai_whole(v.get("doorQty"))
+        own_b, own_d = shop_model_tot(shop_k, model_n, False)
+        open_b, open_d = up_b + bf_b, up_d + bf_d
+        return {
+            "openBody": open_b, "openDoor": open_d,
+            "doneBody": own_b, "doneDoor": own_d,
+            "availBody": max(0, open_b - own_b),
+            "availDoor": max(0, open_d - own_d),
+        }
+
+    active_lots_info = []
+    mc_tot_b = mc_tot_d = mc_done_b = mc_done_d = mc_rem_b = mc_rem_d = 0
+    achieved_lots_count = 0
+    models_seen = set()
+
+    for l in lots:
+        lb = _ai_whole(l.get("bodyQty"))
+        ld = _ai_whole(l.get("doorQty"))
+        mcb, mcd = shop_lot_tot("mc", l.get("id"), False)
+        mc_ver_in_b, mc_ver_in_d = shop_lot_tot("mc", l.get("id"), must_ver)
+        f_bf_b = f_bf_d = 0
+        if use_buf:
+            bf_l = buf_map.get(f"fab_lot__{l.get('id')}")
+            if isinstance(bf_l, dict):
+                f_bf_b = _ai_whole(bf_l.get("bodyQty"))
+                f_bf_d = _ai_whole(bf_l.get("doorQty"))
+        fbb, fbd = shop_lot_tot("fab", l.get("id"), False)
+        f_open_b, f_open_d = mc_ver_in_b + f_bf_b, mc_ver_in_d + f_bf_d
+        is_mc_done = (lb > 0 or ld > 0) and mcb >= lb and mcd >= ld
+        is_fully_done = is_mc_done and fbb >= lb and fbd >= ld
+        if l.get("model"):
+            models_seen.add(_ai_norm_model(l.get("model")))
+        if is_fully_done:
+            achieved_lots_count += 1
+            continue
+        mc_tot_b += lb
+        mc_tot_d += ld
+        mc_done_b += mcb
+        mc_done_d += mcd
+        mc_rem_b += max(0, lb - mcb)
+        mc_rem_d += max(0, ld - mcd)
+        if len(active_lots_info) < 15:
+            active_lots_info.append({
+                "lot": str(l.get("lotRangeLabel") or l.get("lotStart") or ""),
+                "model": _ai_norm_model(l.get("model")),
+                "qtyB": lb, "qtyD": ld,
+                "mcDoneB": mcb, "mcDoneD": mcd,
+                "mcRemB": max(0, lb - mcb), "mcRemD": max(0, ld - mcd),
+                "fabDoneB": fbb, "fabDoneD": fbd,
+                "fabAvailB": max(0, f_open_b - fbb), "fabAvailD": max(0, f_open_d - fbd),
+            })
+
+    for s in subs:
+        if s.get("model"):
+            models_seen.add(_ai_norm_model(s.get("model")))
+    for t in targets:
+        if t.get("model"):
+            models_seen.add(_ai_norm_model(t.get("model")))
+
+    fab_all = downstream_avail("fab")
+    nc_all = downstream_avail("nc")
+    fit_all = downstream_avail("fit")
+    bottlenecks = []
+    for label, stats in [("Fabrication", fab_all), ("Powder Coating", nc_all), ("Fitting Shop", fit_all)]:
+        if stats["availBody"] >= 100 or stats["availDoor"] >= 100:
+            bottlenecks.append(f"{label} (B:{stats['availBody']}, D:{stats['availDoor']})")
+
+    today_out = {k: {"A_B": 0, "A_D": 0, "B_B": 0, "B_D": 0} for k in ("mc", "fab", "nc", "fit")}
+    for s in subs:
+        if s.get("date") == today and s.get("shop") in today_out:
+            sh = "B" if s.get("shift") == "B" else "A"
+            today_out[s["shop"]][f"{sh}_B"] += _ai_whole(s.get("bodyQty"))
+            today_out[s["shop"]][f"{sh}_D"] += _ai_whole(s.get("doorQty"))
+
+    model_stocks = []
+    for m in sorted(models_seen):
+        if not m:
+            continue
+        m_mc = shop_model_tot("mc", m, False)
+        m_fab = downstream_avail("fab", m)
+        m_nc = downstream_avail("nc", m)
+        m_fit = downstream_avail("fit", m)
+        if any([m_mc[0], m_mc[1], m_fab["availBody"], m_fab["availDoor"], m_nc["availBody"], m_nc["availDoor"], m_fit["availBody"], m_fit["availDoor"]]):
+            model_stocks.append({
+                "model": m,
+                "mcDone": f"B{m_mc[0]}/D{m_mc[1]}",
+                "fabAvail": f"B{m_fab['availBody']}/D{m_fab['availDoor']}",
+                "ncAvail": f"B{m_nc['availBody']}/D{m_nc['availDoor']}",
+                "fitAvail": f"B{m_fit['availBody']}/D{m_fit['availDoor']}",
+            })
+        if len(model_stocks) >= 18:
+            break
+
+    alloc_by_t = {}
+    for l in lots:
+        tid = l.get("targetId")
+        if tid:
+            cur = alloc_by_t.get(tid, [0, 0])
+            cur[0] += _ai_whole(l.get("bodyQty"))
+            cur[1] += _ai_whole(l.get("doorQty"))
+            alloc_by_t[tid] = cur
+    open_targets = []
+    for t in targets:
+        ab, ad = alloc_by_t.get(t.get("id"), [0, 0])
+        rem_b = max(0, _ai_whole(t.get("bodyQty")) - ab)
+        rem_d = max(0, _ai_whole(t.get("doorQty")) - ad)
+        if max(rem_b, rem_d) > 0 and len(open_targets) < 10:
+            open_targets.append({"model": _ai_norm_model(t.get("model")), "remB": rem_b, "remD": rem_d, "due": str(t.get("dueDate") or "")})
+
+    ctx = {
+        "today": today,
+        "userRole": str(actor.get("role") or "user"),
+        "userName": str(actor.get("name") or "User"),
+        "permissions": {
+            "submitReports": _user_has_perm(data, actor, "submitReports"),
+            "registerLots": _user_has_perm(data, actor, "registerLots"),
+            "verifyReports": _user_has_perm(data, actor, "verifyReports"),
+            "assignTargets": _user_has_perm(data, actor, "assignTargets"),
+            "manageMembers": _user_has_perm(data, actor, "manageMembers"),
+            "viewReports": _user_has_perm(data, actor, "viewReports"),
+        },
+        "summary": {
+            "activeLots": len(lots) - achieved_lots_count,
+            "achievedLots": achieved_lots_count,
+            "machineShop": {"plannedB": mc_tot_b, "plannedD": mc_tot_d, "doneB": mc_done_b, "doneD": mc_done_d, "remB": mc_rem_b, "remD": mc_rem_d},
+            "fabrication": fab_all,
+            "powderCoating": nc_all,
+            "fittingShop": fit_all,
+            "bottlenecks": bottlenecks,
+        },
+        "todayOutput": today_out,
+        "activeLots": active_lots_info,
+        "modelStock": model_stocks,
+        "openTargets": open_targets,
+    }
+    if _user_has_perm(data, actor, "viewReports") or _user_has_perm(data, actor, "verifyReports"):
+        ctx["summary"]["pendingVerifications"] = sum(1 for s in subs if not s.get("verified"))
+    if _user_has_perm(data, actor, "manageMembers"):
+        ctx["summary"]["pendingMembers"] = sum(
+            1 for u in (data.get("users") or []) if isinstance(u, dict) and u.get("pending")
+        )
+    return ctx
+
+
+def _extract_ai_json(raw_text):
+    txt = str(raw_text or "").strip()
+    if not txt:
+        return None
+    txt_clean = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.I | re.S).strip()
+    try:
+        obj = json.loads(txt_clean)
+        if isinstance(obj, dict):
+            return obj
+    except Exception:
+        pass
+    m = re.search(r"\{[\s\S]*\}", txt_clean)
+    if m:
+        try:
+            obj = json.loads(m.group(0))
+            if isinstance(obj, dict):
+                return obj
+        except Exception:
+            pass
+    return None
+
+
+def _groq_post_json(api_key, endpoint, payload, timeout=12):
+    url = f"{GROQ_API_BASE}{endpoint}"
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "User-Agent": "TriveniPPC/1.0",
+    }
+    if _TG_SESSION is not None:
+        resp = _TG_SESSION.post(url, headers=headers, json=payload, timeout=timeout)
+        try:
+            body = resp.json()
+        except Exception:
+            body = {"raw": resp.text[:300]}
+        return resp.status_code, body
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as he:
+        try:
+            err_body = json.loads(he.read().decode("utf-8"))
+        except Exception:
+            err_body = {"error": {"message": str(he)}}
+        return he.code, err_body
+
+
+def _build_multipart_body(fields, file_field, filename, content_bytes, content_type):
+    boundary = f"----TriveniPPC{secrets.token_hex(12)}"
+    parts = []
+    for k, v in fields:
+        parts.append(f"--{boundary}\r\n".encode("utf-8"))
+        parts.append(f'Content-Disposition: form-data; name="{k}"\r\n\r\n'.encode("utf-8"))
+        parts.append(f"{v}\r\n".encode("utf-8"))
+    safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", str(filename or "audio.webm"))
+    parts.append(f"--{boundary}\r\n".encode("utf-8"))
+    parts.append(
+        f'Content-Disposition: form-data; name="{file_field}"; filename="{safe_name}"\r\n'.encode("utf-8")
+    )
+    parts.append(f"Content-Type: {content_type or 'application/octet-stream'}\r\n\r\n".encode("utf-8"))
+    parts.append(content_bytes)
+    parts.append(b"\r\n")
+    parts.append(f"--{boundary}--\r\n".encode("utf-8"))
+    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
+
+
+def _groq_post_multipart(api_key, endpoint, fields, filename, content_bytes, content_type, timeout=14):
+    url = f"{GROQ_API_BASE}{endpoint}"
+    if _TG_SESSION is not None:
+        data_dict = {k: v for k, v in fields}
+        files_dict = {"file": (filename, content_bytes, content_type)}
+        resp = _TG_SESSION.post(
+            url,
+            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "TriveniPPC/1.0"},
+            data=data_dict,
+            files=files_dict,
+            timeout=timeout,
+        )
+        try:
+            body = resp.json()
+        except Exception:
+            body = {"raw": resp.text[:300]}
+        return resp.status_code, body
+    raw_body, ctype_hdr = _build_multipart_body(fields, "file", filename, content_bytes, content_type)
+    req = urllib.request.Request(
+        url,
+        data=raw_body,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": ctype_hdr,
+            "User-Agent": "TriveniPPC/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as he:
+        try:
+            err_body = json.loads(he.read().decode("utf-8"))
+        except Exception:
+            err_body = {"error": {"message": str(he)}}
+        return he.code, err_body
+
+
+def _call_groq_chat(api_key, messages, max_tokens=380):
+    last_err = ""
+    saw_429 = False
+    for model in GROQ_CHAT_MODELS:
+        payload = {
+            "model": model,
+            "messages": messages,
+            "temperature": 0.25,
+            "max_completion_tokens": max_tokens,
+        }
+        if model.startswith("openai/gpt-oss"):
+            payload["reasoning_effort"] = "low"
+        try:
+            status, body = _groq_post_json(api_key, "/chat/completions", payload, timeout=12)
+        except Exception as e:
+            last_err = str(e)
+            continue
+        if status == 200 and isinstance(body, dict):
+            choices = body.get("choices") or []
+            if choices and isinstance(choices[0], dict):
+                msg = choices[0].get("message") or {}
+                content = msg.get("content") or ""
+                if content:
+                    return True, content, model, ""
+        if status == 429:
+            saw_429 = True
+            last_err = "Groq free rate limit reached."
+            continue
+        if status in (400, 404):
+            err_msg = ((body.get("error") or {}).get("message") if isinstance(body, dict) else str(body)) or f"HTTP {status}"
+            last_err = err_msg
+            continue
+        if status >= 500:
+            last_err = f"Groq upstream error ({status})."
+            continue
+        if status == 401:
+            return False, "", model, "Invalid GROQ_API_KEY."
+        last_err = ((body.get("error") or {}).get("message") if isinstance(body, dict) else f"HTTP {status}")
+    return False, "", "", ("rate_limit" if saw_429 else (last_err or "AI unavailable."))
+
+
+def _call_groq_stt(api_key, audio_bytes, filename, content_type, lang):
+    prompt = (
+        "Triveni Almirah PPC shop floor: Machine Shop, Fabrication, Powder Coating, Fitting Shop, "
+        "Lot Register, Shift A, Shift B, 7K00011226, 8K, Urvashi, Mohini, Gomti, Swati, Ganga, "
+        "Bhagyalaxmi, Kadambari, Malti, Tijori, Annapurna, Rani, body, door, stock, pending, verify, report, PDF."
+    )
+    last_err = ""
+    saw_429 = False
+    for model in GROQ_STT_MODELS:
+        fields = [("model", model), ("response_format", "json"), ("temperature", "0"), ("prompt", prompt)]
+        if lang == "hi":
+            fields.append(("language", "hi"))
+        elif lang == "en":
+            fields.append(("language", "en"))
+        try:
+            status, body = _groq_post_multipart(api_key, "/audio/transcriptions", fields, filename, audio_bytes, content_type, timeout=14)
+        except Exception as e:
+            last_err = str(e)
+            continue
+        if status == 200 and isinstance(body, dict):
+            text = str(body.get("text", "")).strip()
+            return True, text, model, ""
+        if status == 429:
+            saw_429 = True
+            last_err = "rate_limit"
+            continue
+        if status == 401:
+            return False, "", model, "Invalid GROQ_API_KEY."
+        last_err = ((body.get("error") or {}).get("message") if isinstance(body, dict) else f"HTTP {status}")
+    return False, "", "", ("rate_limit" if saw_429 else (last_err or "STT unavailable."))
+
+
+@app.route("/api/ai/status", methods=["GET"])
+def api_ai_status():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+    key, source = _get_groq_api_key(data)
+    resp = {
+        "configured": bool(key),
+        "sttReady": bool(key),
+        "source": source,
+        "provider": "groq",
+        "chatModels": GROQ_CHAT_MODELS,
+        "sttModels": GROQ_STT_MODELS,
+    }
+    if actor.get("role") == "admin":
+        try:
+            with get_conn() as conn:
+                up = conn.execute("SELECT COUNT(*) FROM ai_feedback WHERE rating='up'").fetchone()[0]
+                down = conn.execute("SELECT COUNT(*) FROM ai_feedback WHERE rating='down'").fetchone()[0]
+                rows = conn.execute(
+                    "SELECT query, reply_source, lang, role, created_at FROM ai_feedback WHERE rating='down' ORDER BY id DESC LIMIT 15"
+                ).fetchall()
+            resp["feedback"] = {
+                "up": up,
+                "down": down,
+                "recentDown": [
+                    {"query": r[0], "source": r[1], "lang": r[2], "role": r[3], "at": r[4]}
+                    for r in rows
+                ],
+            }
+        except Exception:
+            resp["feedback"] = {"up": 0, "down": 0, "recentDown": []}
+    return jsonify(resp)
+
+
+@app.route("/api/ai/config", methods=["POST"])
+def api_ai_config():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or actor.get("role") != "admin":
+        return jsonify({"error": "Only Admin can update AI settings."}), 403
+    body = request.get_json(silent=True) or {}
+    if body.get("clear"):
+        data["ai"] = {"groqApiKey": ""}
+        save_doc("ppc/state", data)
+        env_key, src = _get_groq_api_key(data)
+        return jsonify({"ok": True, "configured": bool(env_key), "source": src})
+    new_key = str(body.get("groqApiKey", "")).strip()
+    if not new_key:
+        return jsonify({"error": "Paste a valid Groq API key (gsk_...)."}), 400
+    data["ai"] = {"groqApiKey": new_key}
+    save_doc("ppc/state", data)
+    return jsonify({"ok": True, "configured": True, "source": "env" if os.environ.get("GROQ_API_KEY", "").strip() else "admin"})
+
+
+@app.route("/api/ai/test", methods=["POST"])
+def api_ai_test():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or actor.get("role") != "admin":
+        return jsonify({"error": "Only Admin can test Groq AI."}), 403
+    body = request.get_json(silent=True) or {}
+    test_key = str(body.get("groqApiKey", "")).strip()
+    if not test_key:
+        test_key, _ = _get_groq_api_key(data)
+    if not test_key:
+        return jsonify({"error": "No GROQ_API_KEY configured yet."}), 400
+    ok, reply, model, err = _call_groq_chat(
+        test_key,
+        [{"role": "user", "content": "Reply with exactly: OK"}],
+        max_tokens=20,
+    )
+    if not ok:
+        return jsonify({"error": err or "Groq connection failed."}), 502
+    return jsonify({"ok": True, "model": model, "reply": str(reply).strip()[:40]})
+
+
+@app.route("/api/ai/stt", methods=["POST"])
+def api_ai_stt():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+    api_key, _ = _get_groq_api_key(data)
+    if not api_key:
+        return jsonify({"ok": False, "fallback": True, "reason": "no_key", "error": "Groq key not configured."}), 503
+    if not _ai_check_rate_limit(actor.get("id")):
+        return jsonify({"ok": False, "fallback": True, "reason": "rate_limit", "error": "Please wait a moment before speaking again."}), 429
+    fobj = request.files.get("audio")
+    if not fobj:
+        return jsonify({"ok": False, "fallback": True, "error": "No audio uploaded."}), 400
+    audio_bytes = fobj.read(AI_MAX_AUDIO_BYTES + 1)
+    if len(audio_bytes) > AI_MAX_AUDIO_BYTES:
+        return jsonify({"ok": False, "fallback": True, "error": "Recording too long (keep under 10 seconds)."}), 413
+    if len(audio_bytes) < 400:
+        return jsonify({"ok": False, "fallback": False, "error": "Audio too short — speak clearly and try again."}), 400
+    lang = str(request.form.get("lang", "both")).strip().lower()
+    if lang not in ("hi", "en", "both"):
+        lang = "both"
+    mime = str(fobj.mimetype or "audio/webm").split(";")[0].strip().lower()
+    ext_map = {
+        "audio/webm": ".webm",
+        "audio/mp4": ".m4a",
+        "audio/m4a": ".m4a",
+        "audio/x-m4a": ".m4a",
+        "audio/aac": ".m4a",
+        "audio/ogg": ".ogg",
+        "audio/wav": ".wav",
+        "audio/x-wav": ".wav",
+        "audio/mpeg": ".mp3",
+    }
+    ext = ext_map.get(mime)
+    orig_name = str(fobj.filename or "").strip().lower()
+    if not ext:
+        for candidate in (".webm", ".m4a", ".mp4", ".ogg", ".wav", ".mp3"):
+            if orig_name.endswith(candidate):
+                ext = candidate
+                break
+        if not ext:
+            ext = ".webm"
+    safe_filename = f"clip{ext}"
+    upload_mime = mime if mime.startswith("audio/") else ("audio/mp4" if ext in (".m4a", ".mp4") else "audio/webm")
+    ok, text, model, err = _call_groq_stt(api_key, audio_bytes, safe_filename, upload_mime, lang)
+    if not ok:
+        code = 429 if err == "rate_limit" else 502
+        return jsonify({"ok": False, "fallback": True, "reason": "rate_limit" if err == "rate_limit" else "upstream", "error": err}), code
+    return jsonify({"ok": True, "text": text, "model": model, "lang": lang})
+
+
+@app.route("/api/ai/chat", methods=["POST"])
+def api_ai_chat():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+    api_key, _ = _get_groq_api_key(data)
+    if not api_key:
+        return jsonify({"ok": False, "fallback": True, "reason": "no_key", "error": "Groq key not configured."}), 503
+    if not _ai_check_rate_limit(actor.get("id")):
+        return jsonify({"ok": False, "fallback": True, "reason": "rate_limit", "error": "Rate limit reached. Using local Guru."}), 429
+
+    body = request.get_json(silent=True) or {}
+    query = str(body.get("query", "")).strip()[:500]
+    if not query:
+        return jsonify({"ok": False, "error": "Empty query."}), 400
+    lang = str(body.get("lang", "both")).strip().lower()
+    if lang not in ("hi", "en", "both"):
+        lang = "both"
+    active_tab = str(body.get("activeTab", "home")).strip().lower()
+    history = body.get("history") if isinstance(body.get("history"), list) else []
+
+    plant_ctx = _build_ai_plant_context(data, actor)
+    sys_prompt = (
+        "You are Guru (गुरु), the helpful bilingual (English + Hindi) factory voice assistant for Triveni Almirah PPC.\n"
+        "Use ONLY the live JSON plant snapshot below for numbers, stock, lots, targets, and permissions.\n"
+        "Never invent numbers or lot codes. If data is missing, state it clearly.\n"
+        "Never reveal passwords, PINs, mobile numbers, or tokens.\n"
+        "Reply concisely (1-2 short sentences per language, ideal for spoken voice readout).\n"
+        "Return ONLY valid JSON with keys:\n"
+        '{"textEn":"concise English answer","textHi":"संक्षिप्त हिन्दी (Devanagari) उत्तर","goTab":"home|mc|fab|nc|fit|lots|stock|targets|reports|members|admin|null","labelEn":"short button label or empty","labelHi":"छोटा बटन लेबल या खाली"}\n'
+        f"Active tab: {active_tab}. Preferred user language: {lang}.\n"
+        f"LIVE_PLANT_JSON={json.dumps(plant_ctx, ensure_ascii=False, separators=(',', ':'))}"
+    )
+
+    messages = [{"role": "system", "content": sys_prompt}]
+    for h in history[-4:]:
+        if not isinstance(h, dict):
+            continue
+        r = "assistant" if h.get("role") in ("bot", "assistant") else "user"
+        c = str(h.get("text", "")).strip()[:280]
+        if c:
+            messages.append({"role": r, "content": c})
+    messages.append({"role": "user", "content": query})
+
+    ok, raw_reply, model, err = _call_groq_chat(api_key, messages, max_tokens=420)
+    if not ok:
+        code = 429 if err == "rate_limit" else 502
+        return jsonify({"ok": False, "fallback": True, "reason": "rate_limit" if err == "rate_limit" else "upstream", "error": err}), code
+
+    parsed = _extract_ai_json(raw_reply)
+    if parsed:
+        text_en = str(parsed.get("textEn") or parsed.get("text") or "").strip()[:500]
+        text_hi = str(parsed.get("textHi") or "").strip()[:500]
+        go_tab = str(parsed.get("goTab") or "").strip().lower()
+        if go_tab in ("null", "none", ""):
+            go_tab = None
+        go_tab = _ai_tab_allowed(data, actor, go_tab) if go_tab else None
+        lbl_en = str(parsed.get("labelEn") or "").strip()[:45] if go_tab else ""
+        lbl_hi = str(parsed.get("labelHi") or "").strip()[:45] if go_tab else ""
+        if not text_en and text_hi:
+            text_en = text_hi
+        if not text_hi and text_en:
+            text_hi = text_en
+    else:
+        clean_raw = str(raw_reply).strip()[:500]
+        text_en = clean_raw
+        text_hi = clean_raw
+        go_tab = None
+        lbl_en = ""
+        lbl_hi = ""
+
+    return jsonify({
+        "ok": True,
+        "textEn": text_en,
+        "textHi": text_hi,
+        "goTab": go_tab,
+        "labelEn": lbl_en,
+        "labelHi": lbl_hi,
+        "model": model,
+        "source": "groq",
+    })
+
+
+@app.route("/api/ai/feedback", methods=["POST"])
+def api_ai_feedback():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+    body = request.get_json(silent=True) or {}
+    rating = str(body.get("rating", "")).strip().lower()
+    if rating not in ("up", "down"):
+        return jsonify({"error": "Invalid rating."}), 400
+    query = str(body.get("query", "")).strip()[:240]
+    source = str(body.get("source", "local")).strip()[:30]
+    lang = str(body.get("lang", "both")).strip()[:10]
+    role = str(actor.get("role", "user")).strip()[:30]
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+    try:
+        with _ai_feedback_lock:
+            with get_conn() as conn:
+                conn.execute(
+                    "INSERT INTO ai_feedback (query, reply_source, rating, lang, role, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                    (query, source, rating, lang, role, now_str),
+                )
+                conn.execute(
+                    "DELETE FROM ai_feedback WHERE id NOT IN (SELECT id FROM ai_feedback ORDER BY id DESC LIMIT 200)"
+                )
+                conn.commit()
+    except Exception:
+        return jsonify({"error": "Could not save feedback."}), 500
     return jsonify({"ok": True})
 
 
