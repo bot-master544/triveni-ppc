@@ -1,3 +1,1635 @@
+
+Conversation with Gemini
+if is it free to use and impliment than do it
+
+All of these upgrades are 100% free (built purely with Flask, Werkzeug, SQLite, HTML, CSS, and JavaScript—no paid services or extra installs required). Both server.py and index.html are updated and ready to deploy.
+
+Backend Upgrades (server.py)
+PY icon
+server
+ PY 
+Server-Side Login & Password Hashing: Added /api/auth/login, /api/auth/logout, /api/auth/me, /api/auth/register, and /api/auth/change-password using Flask HTTP-only session cookies and werkzeug.security password hashes. Existing plain-text PINs in your triveni_ppc.db auto-upgrade to secure hashes on first login.
+
+Hidden Secrets & Server Role Checks: /api/data never sends passwords or your Telegram botToken to the browser. Unauthenticated requests receive no member or factory data, and permissions are now checked on the server for submitting reports, verifying reports, viewing OTPs, sending Telegram messages, and downloading backups.
+
+Conflict-Free Multi-User Saving: Added atomic POST /api/submissions and POST /api/submissions/<id>/verify endpoints plus concurrent list merging on PUT /api/doc, so two shop incharges submitting at the exact same moment won't overwrite each other.
+
+Instant Telegram Webhook: Added /api/telegram/webhook and a 1-click /api/telegram/set-webhook route so members' private chat_id links automatically the moment they tap Start on @TriveniUnit5Bot. (Note: on PythonAnywhere's free tier, api.telegram.org is on the allowlist, though outbound proxy connections can occasionally be throttled.)
+
+Frontend Upgrades (index.html)
+HTML icon
+index
+ HTML 
+Offline Submission Queue: If a shop-floor phone loses signal while submitting a report, the report is queued in localStorage with a live ⏳ Offline Queue banner and Sync Now button, then auto-syncs as soon as the phone reconnects.
+
+7-Day Shift A vs. Shift B Output Chart: Added a lightweight pure-CSS daily production chart on the Home tab (works offline and in Dark Mode).
+
+Bottleneck Alerts: Process Flow cards on Home automatically flag a red ⚠ Bottleneck pill when 100+ pending units pile up waiting for the next shop.
+
+Search & Pagination: Added instant search (Model / Lot No. / Date / Shift / Member) and Load More (20 entries at a time) on shop submission lists.
+
+1-Click Webhook Button: Added 🔗 Enable Instant DM Webhook inside Admin Control → Telegram Bot.
+
+How to Deploy
+Download server.py and index.html above (ensure filenames are exact).
+
+Upload both to [github.com/bot-master544/triveni-ppc](https://github.com/bot-master544/triveni-ppc) and commit.
+
+In your PythonAnywhere Bash console, run:
+
+Bash
+cd ~/mysite && git pull
+Open the Web tab in PythonAnywhere and click Reload.
+
+Sign in as Admin, open Admin Control → Telegram Bot, and tap 🔗 Enable Instant DM Webhook once to activate instant private DM linking.
+
+check the bugs ..... because while user registring them self facing issues in receiving message after approval of register request fix this.... and when i update or add a new roll it is not vissible at registaring window fix it also it must be visible . check this and . show only nessory messages . on display .
+
+All three issues are fixed in the updated server.py and index.html:
+
+1. Fixed: Approval Telegram Message Not Received After Self-Registration
+Cause: Previously, if a new user tapped Start on @TriveniUnit5Bot before clicking Submit Registration, the webhook couldn't find their User ID in the database yet and dropped their private chat_id. Also, once the webhook is enabled, Telegram disables getUpdates.
+
+Fix (server.py & index.html):
+
+Added a persistent tg_links table in SQLite so the moment a user taps Start on @TriveniUnit5Bot, their loginId → chat_id is saved immediately—even before they finish submitting registration.
+
+When /api/auth/register or Approve (/api/telegram/send) runs, the server automatically pulls their saved private chat_id from tg_links and delivers the approval message privately.
+
+On the Registration screen, the 📲 Link Private Telegram button now appears right after the user types their User ID, guaranteeing their exact ?start=<userId> is attached.
+
+2. Fixed: New or Updated Roles Not Visible on Registration Window
+Cause: The Registration screen was reading cached default roles instead of fetching the latest roles saved in Admin Control.
+
+Fix (server.py & index.html):
+
+Added a dedicated public endpoint GET /api/public/roles that returns all current roles from SQLite.
+
+Opening New Registration now fetches /api/public/roles live and updates the Role dropdown immediately—so any role you add or rename in Admin Control appears right away.
+
+3. Cleaned Up Display Messages (Only Necessary Messages Shown)
+Removed redundant background notification toasts (already shown in the bell badge), routine CSV download toasts, repetitive offline warning banners (status is already shown by the header sync dot), and trimmed the verbose registration Telegram notice down to a single clean button.
+
+PY icon
+server
+ PY 
+HTML icon
+index
+ HTML 
+Deploy
+Upload both server.py and index.html to [github.com/bot-master544/triveni-ppc](https://github.com/bot-master544/triveni-ppc) and commit.
+
+In your PythonAnywhere Bash console, run:
+
+Bash
+cd ~/mysite && git pull
+Click Reload on the Web tab in PythonAnywhere.
+
+Sign in as Admin → Admin Control → Telegram Bot and tap 🔗 Enable Instant DM Webhook once (if you haven't already).
+
+force to link telegram bot first while registering and join group also .
+
+Both server.py and index.html now strictly require every new user to link @TriveniUnit5Bot and join the Plant Telegram Group before they can complete registration.
+
+PY icon
+server
+ PY 
+HTML icon
+index
+ HTML 
+What Changed
+Mandatory Registration Gate (index.html):
+
+After entering Full Name, Mobile No., and User ID, a Required: Telegram Setup box appears.
+
+1. Link @TriveniUnit5Bot: Opens Telegram with ?start=<userId>, then auto-verifies via /api/telegram/check-link when the user returns to the app (or when they tap Verify).
+
+2. Join Plant Telegram Group: Opens your plant Telegram group link.
+
+The Shop / Role, Password, and Submit Registration fields stay locked until both steps show ✓.
+
+Server-Side Enforcement (server.py):
+
+Added GET /api/telegram/check-link?loginId=... to verify the user's private chat_id is linked in tg_links (or via Telegram updates).
+
+Updated POST /api/auth/register to reject any registration request unless the private Telegram bot is linked and joinedGroup is confirmed.
+
+Deploy
+Upload server.py and index.html to [github.com/bot-master544/triveni-ppc](https://github.com/bot-master544/triveni-ppc) and commit.
+
+In your PythonAnywhere Bash console, run:
+
+Bash
+cd ~/mysite && git pull
+Click Reload on the Web tab in PythonAnywhere.
+
+app have bug ... case--- during registration page is refreshing continuasly so user are facing issus regarding registration and once user verify the joining the bot and group than the are start registration starting why ? fix this and user must stay there last process.
+
+Fixed both bugs in index.html.
+
+HTML icon
+index
+ HTML 
+Why This Was Happening
+Continuous Refreshing: syncFromServer() was polling /api/data every 6 seconds even before login, and /api/data always returned a payload for logged-out users—causing render() to wipe and redraw the Registration form every 6 seconds.
+
+Resetting After Returning from Telegram: Switching to Telegram and coming back fired visibilitychange, which triggered syncFromServer() → render(). Because the registration inputs and botLinked / grpJoined flags were stored only in temporary variables, any redraw (or mobile browser tab reload) reset the user back to Step 1.
+
+What Was Fixed
+Disabled Background Polling While Logged Out: syncFromServer() and the 6-second / visibilitychange sync listeners now only run after a user is signed in (if(!state.user) return;), so the Registration, Login, and Forgot Password screens never auto-refresh.
+
+Saved Registration Progress (sessionStorage): All registration fields (Full Name, Mobile No., User ID, Shop, Role, Password) plus botLinked and grpJoined are now saved in state.regDraft and sessionStorage. Even if the user switches to Telegram and back—or if the phone's browser reloads the tab—they stay on their exact step with their Bot & Group verification preserved.
+
+How to Deploy
+Download the updated index.html above (make sure the filename is index.html).
+
+Upload it to [github.com/bot-master544/triveni-ppc](https://github.com/bot-master544/triveni-ppc) and commit.
+
+In your PythonAnywhere Bash console, run:
+
+Bash
+cd ~/mysite && git pull
+Click Reload on the Web tab in PythonAnywhere, then hard-refresh the app on your phone.
+
+see the issue i already join the group still not verify this
+
+In your screenshot, 2. Group Joined is already verified (✓). The registration is waiting on Step 1 (1. Link @TriveniUnit5Bot), which is why the status badge still says Link Bot.   
+image_18a27a.jpg
+
+If you have already opened @TriveniUnit5Bot before, Telegram may not show the Start button again—so the bot never receives your User ID (govind). Follow these steps in order to complete verification:   
+image_18a27a.jpg
+
+1
+Send Your User ID to @TriveniUnit5Bot
+In Telegram
+Tap 1. Link @TriveniUnit5Bot to open the private chat with the bot. Tap Start if it appears. If you do not see a Start button, type govind (your exact User ID) and send it as a message to the bot.
+Verification: @TriveniUnit5Bot replies with ✅ Chat linked for User ID 'govind'.
+
+2
+Tap Verify in the App
+Back in Browser
+Return to the New Registration screen and tap the Verify button next to 1. Link @TriveniUnit5Bot.
+Verification: The blue button turns green (✓ 1. Bot Linked), the badge changes to ✓ Verified, and the Shop, Role, and Password fields unlock.
+
+3
+Check Bot Token & Webhook (If Bot Did Not Reply)
+Admin Control
+If @TriveniUnit5Bot did not reply in Step 1, sign in as Admin, go to ☰ Menu → Admin Control → Telegram Bot, make sure your Bot Token is saved (Connected), and tap 🔗 Enable Instant DM Webhook once.
+Verification: You see the Webhook Enabled! popup; then repeat Step 1 and Step 2.
+
+make an update ----otp based veryfication as bot verified than user see the button of send otp for verification than verify the mobile no and register them self .
+
+Added OTP-based Mobile & Account Verification to the registration flow in server.py and index.html.
+
+PY icon
+server
+import os
+import re
+import time
+import json
+import secrets
+import sqlite3
+import shutil
+import threading
+import urllib.request
+import urllib.error
+from datetime import datetime, timedelta
+try:
+    import requests as _requests
+    _TG_SESSION = _requests.Session()
+except Exception:
+    _requests = None
+    _TG_SESSION = None
+from flask import Flask, request, jsonify, send_from_directory, Response, session
+from werkzeug.security import generate_password_hash, check_password_hash
+
+app = Flask(__name__)
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.environ.get("DB_PATH", os.path.join(BASE_DIR, "triveni_ppc.db"))
+BACKUP_DIR = os.path.join(BASE_DIR, "backups")
+SECRET_FILE = os.path.join(BASE_DIR, ".secret_key")
+ALLOWED_PATHS = {"ppc/state", "ppc_v8/state", "ppc_v7/state", "ppc_v6/state", "allshops/state"}
+MAX_BACKUPS = 14
+OTP_TTL_SECONDS = 600  # 10 minutes
+
+_last_backup_date = None
+
+
+def _load_secret_key():
+    env_key = os.environ.get("SECRET_KEY", "").strip()
+    if env_key:
+        return env_key
+    try:
+        if os.path.exists(SECRET_FILE):
+            with open(SECRET_FILE, "r", encoding="utf-8") as f:
+                k = f.read().strip()
+                if k:
+                    return k
+        k = secrets.token_hex(32)
+        with open(SECRET_FILE, "w", encoding="utf-8") as f:
+            f.write(k)
+        return k
+    except Exception:
+        return "triveni-ppc-fallback-secret-key-change-me"
+
+
+app.secret_key = _load_secret_key()
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
+
+DEFAULT_USERS = [
+    {"id": "u_admin", "loginId": "admin",    "name": "System Admin",   "pin": "0000", "role": "admin",      "shop": "all", "shift": "AB", "responsibility": "Full Control, Modify & Delete",   "blocked": False, "pending": False},
+    {"id": "u_mgr",   "loginId": "manager",  "name": "Plant Manager",  "pin": "9999", "role": "manager",    "shop": "all", "shift": "AB", "responsibility": "Targets, Members & Verification", "blocked": False, "pending": False},
+    {"id": "u_inc",   "loginId": "incharge", "name": "Plant Incharge", "pin": "8888", "role": "incharge",   "shop": "all", "shift": "AB", "responsibility": "Daily Shop Submissions",          "blocked": False, "pending": False},
+    {"id": "u_sup1",  "loginId": "sup1",     "name": "Manoj Sharma",   "pin": "1001", "role": "supervisor", "shop": "mc",  "shift": "A",  "responsibility": "Machine Shop Flow View",          "blocked": False, "pending": False},
+    {"id": "u_sup2",  "loginId": "sup2",     "name": "Pardeep Verma",  "pin": "1002", "role": "supervisor", "shop": "fab", "shift": "A",  "responsibility": "Fabrication Flow View",           "blocked": False, "pending": False},
+    {"id": "u_sup3",  "loginId": "sup3",     "name": "Rahul Singh",    "pin": "1003", "role": "supervisor", "shop": "nc",  "shift": "B",  "responsibility": "Powder Coating Flow View",        "blocked": False, "pending": False},
+    {"id": "u_sup4",  "loginId": "sup4",     "name": "Sandeep Kumar",  "pin": "1004", "role": "supervisor", "shop": "fit", "shift": "B",  "responsibility": "Fitting Flow View",               "blocked": False, "pending": False},
+]
+
+DEFAULT_ROLES = [
+    {"key": "admin",      "name": "Admin",          "level": 1, "system": True, "perms": {"submitReports": True,  "registerLots": True,  "verifyReports": True,  "assignTargets": True,  "manageMembers": True,  "modifyDelete": True,  "viewReports": True}},
+    {"key": "manager",    "name": "Manager",        "level": 2, "system": True, "perms": {"submitReports": False, "registerLots": True,  "verifyReports": True,  "assignTargets": True,  "manageMembers": True,  "modifyDelete": False, "viewReports": True}},
+    {"key": "incharge",   "name": "Plant Incharge", "level": 3, "system": True, "perms": {"submitReports": True,  "registerLots": True,  "verifyReports": False, "assignTargets": False, "manageMembers": False, "modifyDelete": False, "viewReports": True}},
+    {"key": "supervisor", "name": "Supervisor",     "level": 4, "system": True, "perms": {"submitReports": False, "registerLots": False, "verifyReports": False, "assignTargets": False, "manageMembers": False, "modifyDelete": False, "viewReports": True}},
+]
+
+
+def get_conn():
+    return sqlite3.connect(DB_PATH, timeout=15)
+
+
+def init_db():
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    with get_conn() as conn:
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA synchronous=NORMAL;")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS docs (
+                path TEXT PRIMARY KEY,
+                data TEXT NOT NULL,
+                version INTEGER NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS otps (
+                login_id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                mobile TEXT NOT NULL,
+                code TEXT NOT NULL,
+                expires_at INTEGER NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS tg_links (
+                login_id TEXT PRIMARY KEY,
+                chat_id TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS reg_otps (
+                login_id TEXT PRIMARY KEY,
+                mobile TEXT NOT NULL,
+                code TEXT NOT NULL,
+                verified INTEGER NOT NULL DEFAULT 0,
+                expires_at INTEGER NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
+        conn.commit()
+
+
+def create_daily_backup():
+    global _last_backup_date
+    today = datetime.now().strftime("%Y-%m-%d")
+    if _last_backup_date == today:
+        return
+    if not os.path.exists(DB_PATH):
+        return
+    backup_file = os.path.join(BACKUP_DIR, f"triveni_ppc_{today}.db")
+    if os.path.exists(backup_file):
+        _last_backup_date = today
+        return
+    try:
+        shutil.copy2(DB_PATH, backup_file)
+        _last_backup_date = today
+        files = sorted(
+            [f for f in os.listdir(BACKUP_DIR) if f.startswith("triveni_ppc_") and f.endswith(".db")]
+        )
+        while len(files) > MAX_BACKUPS:
+            os.remove(os.path.join(BACKUP_DIR, files.pop(0)))
+    except Exception:
+        pass
+
+
+def get_doc(path="ppc/state"):
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT data, version, updated_at FROM docs WHERE path = ?", (path,)
+        ).fetchone()
+        if row:
+            return json.loads(row[0]), row[1], row[2]
+    return None, 0, None
+
+
+def get_or_init_state():
+    data, ver, upd = get_doc("ppc/state")
+    if isinstance(data, dict):
+        if not isinstance(data.get("users"), list) or not data["users"]:
+            data["users"] = json.loads(json.dumps(DEFAULT_USERS))
+        if not isinstance(data.get("roles"), list) or not data["roles"]:
+            data["roles"] = json.loads(json.dumps(DEFAULT_ROLES))
+        return data, ver, upd
+    fresh = {
+        "users": json.loads(json.dumps(DEFAULT_USERS)),
+        "roles": json.loads(json.dumps(DEFAULT_ROLES)),
+        "features": {
+            "strictOverProductionBlock": True,
+            "enableExtraProductionSection": True,
+            "requireVerifiedForDownstream": False,
+            "enablePowderColorShades": True,
+            "enableBufferOpeningStock": True,
+            "strict10CharLotFormat": True,
+            "enableCustomShopNotes": True,
+        },
+        "customFields": [],
+        "targets": [],
+        "lots": [],
+        "submissions": [],
+        "extraProductions": [],
+        "bufferStock": {},
+        "audit": [],
+        "notifications": [],
+        "loginLogs": [],
+        "telegram": {"botToken": "", "defaultChatId": ""},
+    }
+    for u in fresh["users"]:
+        if u.get("pin"):
+            u["pinHash"] = generate_password_hash(str(u["pin"]))
+            u["pin"] = ""
+    ver, upd = save_doc("ppc/state", fresh)
+    return fresh, ver, upd
+
+
+def get_version(path="ppc/state"):
+    with get_conn() as conn:
+        row = conn.execute("SELECT version FROM docs WHERE path = ?", (path,)).fetchone()
+        return row[0] if row else 0
+
+
+def save_doc(path, payload):
+    now_str = datetime.now().isoformat(timespec="seconds")
+    raw_json = json.dumps(payload, separators=(",", ":"))
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT version FROM docs WHERE path = ?", (path,)).fetchone()
+        new_ver = (row[0] + 1) if row else 1
+        conn.execute(
+            "INSERT OR REPLACE INTO docs (path, data, version, updated_at) VALUES (?, ?, ?, ?)",
+            (path, raw_json, new_ver, now_str),
+        )
+        conn.commit()
+    create_daily_backup()
+    return new_ver, now_str
+
+
+def clean_phone(val):
+    return re.sub(r"[^0-9]", "", str(val or ""))
+
+
+def save_tg_link(login_id, chat_id):
+    lid = str(login_id or "").strip().lower()
+    cid = str(chat_id or "").strip()
+    if not lid or not _is_private_chat_id(cid):
+        return
+    now_str = datetime.now().isoformat(timespec="seconds")
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO tg_links (login_id, chat_id, updated_at) VALUES (?, ?, ?)",
+            (lid, cid, now_str),
+        )
+        conn.commit()
+
+
+def get_tg_link(login_id):
+    lid = str(login_id or "").strip().lower()
+    if not lid:
+        return ""
+    with get_conn() as conn:
+        row = conn.execute("SELECT chat_id FROM tg_links WHERE login_id = ?", (lid,)).fetchone()
+        return str(row[0]).strip() if row else ""
+
+
+def _verify_user_pin(user, pin_plain):
+    pin_str = str(pin_plain or "").strip()
+    if not pin_str:
+        return False
+    pin_hash = str(user.get("pinHash", "")).strip()
+    if pin_hash:
+        try:
+            if check_password_hash(pin_hash, pin_str):
+                return True
+        except Exception:
+            pass
+    legacy_pin = str(user.get("pin", "")).strip()
+    if legacy_pin and legacy_pin == pin_str:
+        # Seamless upgrade to hashed password
+        user["pinHash"] = generate_password_hash(pin_str)
+        user["pin"] = ""
+        return True
+    return False
+
+
+def _set_user_pin(user, new_pin_plain):
+    user["pinHash"] = generate_password_hash(str(new_pin_plain).strip())
+    user["pin"] = ""
+
+
+def _sanitize_user(u):
+    out = dict(u)
+    out.pop("pinHash", None)
+    out["pin"] = ""
+    return out
+
+
+def _sanitize_state(data):
+    if not isinstance(data, dict):
+        return data
+    out = dict(data)
+    if isinstance(out.get("users"), list):
+        out["users"] = [_sanitize_user(u) for u in out["users"]]
+    if isinstance(out.get("telegram"), dict):
+        tg = dict(out["telegram"])
+        has_tok = bool(str(tg.get("botToken", "")).strip() or os.environ.get("TELEGRAM_BOT_TOKEN", "").strip())
+        tg["configured"] = has_tok
+        tg["botToken"] = ""
+        out["telegram"] = tg
+    return out
+
+
+def _get_current_user(data):
+    uid = session.get("user_id")
+    if not uid or not isinstance(data, dict):
+        return None
+    for u in data.get("users", []):
+        if u.get("id") == uid and not u.get("blocked") and not u.get("pending"):
+            return u
+    return None
+
+
+def _user_has_perm(data, user, perm_key):
+    if not user:
+        return False
+    if user.get("role") == "admin":
+        return True
+    roles = data.get("roles") or DEFAULT_ROLES
+    role_obj = next((r for r in roles if r.get("key") == user.get("role")), None)
+    if not role_obj:
+        role_obj = next((r for r in DEFAULT_ROLES if r.get("key") == user.get("role")), None)
+    return bool(role_obj and isinstance(role_obj.get("perms"), dict) and role_obj["perms"].get(perm_key))
+
+
+def _preserve_secrets_on_put(existing, incoming, actor):
+    """Preserve password hashes & telegram botToken when frontend sends sanitized/empty values."""
+    if not isinstance(existing, dict):
+        return incoming
+    ex_users = {u.get("id"): u for u in (existing.get("users") or []) if isinstance(u, dict)}
+    ex_users_by_lid = {str(u.get("loginId", "")).lower(): u for u in (existing.get("users") or []) if isinstance(u, dict)}
+
+    new_users = []
+    for u in (incoming.get("users") or []):
+        if not isinstance(u, dict):
+            continue
+        u_copy = dict(u)
+        prev = ex_users.get(u_copy.get("id")) or ex_users_by_lid.get(str(u_copy.get("loginId", "")).lower())
+        raw_pin = str(u_copy.get("pin", "")).strip()
+        if raw_pin:
+            _set_user_pin(u_copy, raw_pin)
+        elif prev:
+            if prev.get("pinHash"):
+                u_copy["pinHash"] = prev["pinHash"]
+                u_copy["pin"] = ""
+            elif prev.get("pin"):
+                _set_user_pin(u_copy, prev["pin"])
+        new_users.append(u_copy)
+    incoming["users"] = new_users
+
+    # Preserve Telegram botToken if incoming is blank (unless Admin explicitly clears via /api/telegram/config)
+    ex_tg = existing.get("telegram") if isinstance(existing.get("telegram"), dict) else {}
+    in_tg = incoming.get("telegram") if isinstance(incoming.get("telegram"), dict) else {}
+    if actor and actor.get("role") != "admin":
+        incoming["telegram"] = ex_tg
+    else:
+        if not str(in_tg.get("botToken", "")).strip() and ex_tg.get("botToken"):
+            in_tg["botToken"] = ex_tg["botToken"]
+        in_tg.pop("configured", None)
+        incoming["telegram"] = in_tg
+
+    # Non-admins cannot alter role hierarchy
+    if actor and actor.get("role") != "admin" and isinstance(existing.get("roles"), list):
+        incoming["roles"] = existing["roles"]
+
+    return incoming
+
+
+def _merge_concurrent_lists(existing, incoming, list_keys):
+    """If another device saved while this client was editing, preserve items added by the other device."""
+    for key in list_keys:
+        ex_list = existing.get(key)
+        in_list = incoming.get(key)
+        if not isinstance(ex_list, list) or not isinstance(in_list, list):
+            continue
+        in_ids = {item.get("id") for item in in_list if isinstance(item, dict) and item.get("id")}
+        extras = [item for item in ex_list if isinstance(item, dict) and item.get("id") and item.get("id") not in in_ids]
+        if extras:
+            incoming[key] = extras + in_list
+
+
+@app.after_request
+def add_headers(response):
+    if request.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
+@app.route("/")
+def index():
+    return send_from_directory(BASE_DIR, "index.html")
+
+
+@app.route("/manifest.json")
+def manifest_file():
+    return send_from_directory(BASE_DIR, "manifest.json", mimetype="application/manifest+json")
+
+
+@app.route("/sw.js")
+def sw_file():
+    resp = send_from_directory(BASE_DIR, "sw.js", mimetype="application/javascript")
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@app.route("/icon.png")
+def icon_file():
+    if os.path.exists(os.path.join(BASE_DIR, "icon.png")):
+        return send_from_directory(BASE_DIR, "icon.png", mimetype="image/png")
+    return "", 404
+
+
+@app.route("/api/health", methods=["GET"])
+def api_health():
+    _, current_v, updated_at = get_doc("ppc/state")
+    backup_count = len(os.listdir(BACKUP_DIR)) if os.path.exists(BACKUP_DIR) else 0
+    return jsonify({
+        "status": "ok",
+        "version": current_v,
+        "updated_at": updated_at,
+        "backups": backup_count
+    })
+
+
+@app.route("/api/public/roles", methods=["GET"])
+def api_public_roles():
+    data, _, _ = get_or_init_state()
+    roles = data.get("roles") or DEFAULT_ROLES
+    return jsonify({"roles": roles})
+
+
+@app.route("/api/telegram/check-link", methods=["GET"])
+def api_telegram_check_link():
+    login_id = re.sub(r"\s+", "", str(request.args.get("loginId", "")).strip().lower())
+    if not login_id:
+        return jsonify({"linked": False})
+    cid = get_tg_link(login_id)
+    if not _is_private_chat_id(cid):
+        tok, _ = _get_telegram_config()
+        if tok:
+            cid = _lookup_private_chat_id(tok, login_id)
+            if cid:
+                save_tg_link(login_id, cid)
+    return jsonify({"linked": bool(_is_private_chat_id(cid))})
+
+
+# ---------------- SERVER-SIDE AUTHENTICATION ----------------
+
+@app.route("/api/auth/me", methods=["GET"])
+def api_auth_me():
+    data, current_v, _ = get_or_init_state()
+    u = _get_current_user(data)
+    if not u:
+        return jsonify({"authenticated": False, "user": None, "v": current_v})
+    return jsonify({"authenticated": True, "user": _sanitize_user(u), "v": current_v})
+
+
+@app.route("/api/auth/login", methods=["POST"])
+def api_auth_login():
+    body = request.get_json(silent=True) or {}
+    login_id = str(body.get("loginId", "")).strip().lower()
+    pin = str(body.get("pin", "")).strip()
+    device = str(body.get("device", "Web")).strip()[:30]
+    if not login_id or not pin:
+        return jsonify({"error": "Enter User ID and Password."}), 400
+
+    data, _, _ = get_or_init_state()
+    user = next((u for u in data.get("users", []) if str(u.get("loginId", "")).strip().lower() == login_id), None)
+    if not user or not _verify_user_pin(user, pin):
+        return jsonify({"error": "Invalid User ID or Password."}), 401
+    if user.get("pending"):
+        return jsonify({"error": "Account is pending Admin/Manager approval."}), 403
+    if user.get("blocked"):
+        return jsonify({"error": "Account disabled."}), 403
+
+    now_str = datetime.now().strftime("%d/%m/%Y, %H:%M:%S")
+    user["lastLogin"] = now_str
+    logs = data.get("loginLogs") if isinstance(data.get("loginLogs"), list) else []
+    logs.insert(0, {
+        "id": f"lg_{int(time.time()*1000)}",
+        "userId": user.get("id"),
+        "loginId": user.get("loginId"),
+        "name": user.get("name"),
+        "role": user.get("role"),
+        "at": now_str,
+        "date": datetime.now().strftime("%Y-%m-%d"),
+        "device": device or "Web",
+    })
+    data["loginLogs"] = logs[:100]
+    new_v, _ = save_doc("ppc/state", data)
+
+    session.permanent = True
+    session["user_id"] = user.get("id")
+    session["role"] = user.get("role")
+    return jsonify({"ok": True, "user": _sanitize_user(user), "v": new_v})
+
+
+@app.route("/api/auth/logout", methods=["POST"])
+def api_auth_logout():
+    session.clear()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/auth/reg-otp/send", methods=["POST"])
+def api_reg_otp_send():
+    body = request.get_json(silent=True) or {}
+    login_id = re.sub(r"\s+", "", str(body.get("loginId", "")).strip().lower())
+    name = str(body.get("name", "")).strip()
+    mobile = clean_phone(body.get("mobile", ""))
+    if not login_id or len(mobile) < 10:
+        return jsonify({"error": "Enter valid User ID and 10-digit Mobile No."}), 400
+
+    data, _, _ = get_or_init_state()
+    if any(str(u.get("loginId", "")).strip().lower() == login_id for u in data.get("users", [])):
+        return jsonify({"error": f"User ID '{login_id}' is already taken."}), 409
+
+    token, _ = _get_telegram_config()
+    chat_id = get_tg_link(login_id)
+    if token and not _is_private_chat_id(chat_id):
+        chat_id = _lookup_private_chat_id(token, login_id)
+        if chat_id:
+            save_tg_link(login_id, chat_id)
+
+    if token and not _is_private_chat_id(chat_id):
+        return jsonify({"error": "Link @TriveniUnit5Bot first and tap Start."}), 400
+
+    otp_code = str(secrets.randbelow(900000) + 100000)
+    expires_at = int(time.time()) + OTP_TTL_SECONDS
+    now_str = datetime.now().strftime("%H:%M:%S")
+    mob10 = mobile[-10:]
+
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO reg_otps (login_id, mobile, code, verified, expires_at, created_at) VALUES (?, ?, ?, 0, ?, ?)",
+            (login_id, mob10, otp_code, expires_at, now_str),
+        )
+        conn.commit()
+
+    if token and _is_private_chat_id(chat_id):
+        msg = (
+            f"Triveni Almirah PPC — Registration OTP\n\n"
+            f"Name: {name or login_id}\n"
+            f"User ID: {login_id}\n"
+            f"Mobile: +91 {mob10}\n"
+            f"OTP: {otp_code}\n\n"
+            f"Valid for 10 minutes. Enter this code in the app to verify your mobile number."
+        )
+        _send_telegram_async(token, chat_id, msg)
+
+    return jsonify({"ok": True, "expiresInSec": OTP_TTL_SECONDS})
+
+
+@app.route("/api/auth/reg-otp/verify", methods=["POST"])
+def api_reg_otp_verify():
+    body = request.get_json(silent=True) or {}
+    login_id = re.sub(r"\s+", "", str(body.get("loginId", "")).strip().lower())
+    mobile = clean_phone(body.get("mobile", ""))
+    otp = str(body.get("otp", "")).strip()
+    if not login_id or len(mobile) < 10 or len(otp) != 6:
+        return jsonify({"error": "Enter the 6-digit OTP sent to Telegram."}), 400
+
+    now_ts = int(time.time())
+    mob10 = mobile[-10:]
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT mobile, code, expires_at FROM reg_otps WHERE login_id = ?", (login_id,)
+        ).fetchone()
+        if not row:
+            return jsonify({"error": "No active OTP found. Tap Send OTP first."}), 400
+        if now_ts > row[2]:
+            conn.execute("DELETE FROM reg_otps WHERE login_id = ?", (login_id,))
+            conn.commit()
+            return jsonify({"error": "OTP expired. Tap Resend OTP."}), 400
+        if row[0] != mob10:
+            return jsonify({"error": "Mobile number changed. Tap Resend OTP."}), 400
+        if row[1] != otp:
+            return jsonify({"error": "Incorrect OTP. Please check Telegram and try again."}), 400
+        conn.execute("UPDATE reg_otps SET verified = 1 WHERE login_id = ?", (login_id,))
+        conn.commit()
+    return jsonify({"ok": True, "verified": True})
+
+
+@app.route("/api/auth/register", methods=["POST"])
+def api_auth_register():
+    body = request.get_json(silent=True) or {}
+    name = str(body.get("name", "")).strip()
+    mobile = clean_phone(body.get("mobile", ""))
+    login_id = re.sub(r"\s+", "", str(body.get("loginId", "")).strip().lower())
+    pin = str(body.get("pin", "")).strip()
+    shop = str(body.get("shop", "all")).strip() or "all"
+    role = str(body.get("role", "supervisor")).strip().lower() or "supervisor"
+    tg_id = str(body.get("telegramChatId", "")).strip()
+    if not _is_private_chat_id(tg_id):
+        tg_id = get_tg_link(login_id)
+        if not tg_id:
+            tok, _ = _get_telegram_config()
+            if tok:
+                tg_id = _lookup_private_chat_id(tok, login_id)
+                if tg_id:
+                    save_tg_link(login_id, tg_id)
+
+    if not name or len(mobile) < 10 or not login_id:
+        return jsonify({"error": "Enter Full Name, 10-digit Mobile No., and User ID."}), 400
+    tok_cfg, _ = _get_telegram_config()
+    if tok_cfg and not _is_private_chat_id(tg_id):
+        return jsonify({"error": "Link @TriveniUnit5Bot first and tap Start before registering."}), 400
+    if not body.get("joinedGroup"):
+        return jsonify({"error": "Please join the Plant Telegram Group first."}), 400
+    if tok_cfg:
+        now_ts = int(time.time())
+        with get_conn() as conn:
+            otp_row = conn.execute(
+                "SELECT mobile, verified, expires_at FROM reg_otps WHERE login_id = ?", (login_id,)
+            ).fetchone()
+        if not otp_row or otp_row[1] != 1 or otp_row[0] != mobile[-10:] or now_ts > otp_row[2]:
+            return jsonify({"error": "Verify your mobile number with Telegram OTP first."}), 400
+    if len(pin) < 4:
+        return jsonify({"error": "Password must be at least 4 characters."}), 400
+    if role == "admin":
+        role = "supervisor"
+
+    data, _, _ = get_or_init_state()
+    if any(str(u.get("loginId", "")).strip().lower() == login_id for u in data.get("users", [])):
+        return jsonify({"error": f"User ID '{login_id}' is already taken."}), 409
+
+    new_user = {
+        "id": f"id_{int(time.time()*1000)}_{secrets.token_hex(2)}",
+        "loginId": login_id,
+        "name": name,
+        "mobile": mobile,
+        "telegramChatId": tg_id,
+        "role": role,
+        "shop": shop,
+        "shift": "AB",
+        "responsibility": f"Self-Registered ({role})",
+        "blocked": False,
+        "pending": True,
+    }
+    _set_user_pin(new_user, pin)
+    data.setdefault("users", []).append(new_user)
+
+    now_str = datetime.now().strftime("%d/%m/%Y, %H:%M:%S")
+    data.setdefault("audit", []).insert(0, {
+        "id": f"aud_{int(time.time()*1000)}",
+        "at": now_str,
+        "by": f"{name} ({role})",
+        "action": "Self-Registered",
+        "shop": "Members",
+        "ref": login_id,
+        "detail": f"{name} · Mob {mobile} (Pending Approval)",
+    })
+    data["audit"] = data["audit"][:350]
+    data.setdefault("notifications", []).insert(0, {
+        "id": f"nf_{int(time.time()*1000)}",
+        "type": "member_reg",
+        "title": "Approve Member Registration",
+        "detail": f"{name} ({role.upper()}) · ID: {login_id} · Mob: {mobile}",
+        "roles": ["admin", "manager"],
+        "by": name,
+        "byId": new_user["id"],
+        "at": datetime.now().strftime("%H:%M"),
+        "date": datetime.now().strftime("%Y-%m-%d"),
+        "readBy": [],
+    })
+    data["notifications"] = data["notifications"][:60]
+    save_doc("ppc/state", data)
+    with get_conn() as conn:
+        conn.execute("DELETE FROM reg_otps WHERE login_id = ?", (login_id,))
+        conn.commit()
+    return jsonify({"ok": True, "loginId": login_id})
+
+
+@app.route("/api/auth/change-password", methods=["POST"])
+def api_auth_change_password():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Please sign in first."}), 401
+
+    body = request.get_json(silent=True) or {}
+    target_id = str(body.get("targetUserId", "")).strip() or actor.get("id")
+    old_pin = str(body.get("oldPin", "")).strip()
+    new_pin = str(body.get("newPin", "")).strip()
+    if len(new_pin) < 4:
+        return jsonify({"error": "New password must be at least 4 characters."}), 400
+
+    is_self = (target_id == actor.get("id"))
+    if not is_self and actor.get("role") != "admin":
+        return jsonify({"error": "Only Admin can reset another member's password."}), 403
+
+    target = next((u for u in data.get("users", []) if u.get("id") == target_id), None)
+    if not target:
+        return jsonify({"error": "Member not found."}), 404
+
+    if is_self and not _verify_user_pin(target, old_pin):
+        return jsonify({"error": "Current password is incorrect."}), 400
+
+    _set_user_pin(target, new_pin)
+    data.setdefault("audit", []).insert(0, {
+        "id": f"pwd_{int(time.time()*1000)}",
+        "at": datetime.now().strftime("%d/%m/%Y, %H:%M:%S"),
+        "by": f"{actor.get('name')} ({actor.get('role')})",
+        "action": "Password Changed" if is_self else "Admin Reset Password",
+        "shop": "Account",
+        "ref": target.get("name"),
+        "detail": "Password updated securely",
+    })
+    data["audit"] = data["audit"][:350]
+    new_v, _ = save_doc("ppc/state", data)
+    return jsonify({"ok": True, "v": new_v})
+
+
+# ---------------- DATA & ATOMIC SUBMISSION ENDPOINTS ----------------
+
+@app.route("/api/data", methods=["GET"])
+def api_data():
+    client_v = request.args.get("v", -1, type=int)
+    data, current_v, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        # Unauthenticated clients only receive non-sensitive role list for registration dropdown
+        public_doc = {
+            "roles": data.get("roles", DEFAULT_ROLES),
+            "users": [],
+            "lots": [],
+            "targets": [],
+            "submissions": [],
+            "extraProductions": [],
+            "bufferStock": {},
+            "notifications": [],
+            "loginLogs": [],
+            "telegram": {"configured": False, "defaultChatId": ""},
+        }
+        return jsonify({"v": 0, "authenticated": False, "docs": {"ppc/state": public_doc}})
+    if client_v == current_v:
+        return jsonify({"v": current_v, "authenticated": True})
+    return jsonify({"v": current_v, "authenticated": True, "docs": {"ppc/state": _sanitize_state(data)}})
+
+
+@app.route("/api/doc", methods=["PUT"])
+def api_doc():
+    path = request.args.get("path", "ppc/state").strip()
+    if path not in ALLOWED_PATHS:
+        return jsonify({"error": "Invalid document path"}), 400
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Invalid JSON payload"}), 400
+
+    existing, current_v, _ = get_or_init_state()
+    actor = _get_current_user(existing)
+    if not actor:
+        return jsonify({"error": "Authentication required. Please sign in again."}), 401
+
+    base_v = request.args.get("base_v", type=int)
+    force_replace = request.args.get("force", "0") == "1"
+
+    payload = _preserve_secrets_on_put(existing, payload, actor)
+
+    # Conflict-free merge: if another device saved newer records, keep both!
+    if base_v is not None and base_v < current_v and not force_replace:
+        _merge_concurrent_lists(
+            existing,
+            payload,
+            ["submissions", "extraProductions", "lots", "targets", "notifications", "loginLogs", "audit"],
+        )
+
+    new_ver, updated_at = save_doc("ppc/state", payload)
+    return jsonify({"v": new_ver, "updated_at": updated_at, "ok": True})
+
+
+@app.route("/api/submissions", methods=["POST"])
+def api_create_submission():
+    """Conflict-free atomic endpoint for shop report submissions (also used by offline queue)."""
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Please sign in first."}), 401
+    if not _user_has_perm(data, actor, "submitReports"):
+        return jsonify({"error": "Your role does not have permission to submit shop reports."}), 403
+
+    body = request.get_json(silent=True) or {}
+    sub = body.get("submission")
+    if not isinstance(sub, dict) or not sub.get("id") or not sub.get("shop") or not sub.get("model"):
+        return jsonify({"error": "Invalid submission payload."}), 400
+
+    subs = data.setdefault("submissions", [])
+    # Deduplicate by id (safe for offline queue retries!)
+    if not any(s.get("id") == sub.get("id") for s in subs if isinstance(s, dict)):
+        sub["submittedBy"] = actor.get("name", sub.get("submittedBy", ""))
+        subs.insert(0, sub)
+
+        audit_item = body.get("audit")
+        if isinstance(audit_item, dict):
+            data.setdefault("audit", []).insert(0, audit_item)
+            data["audit"] = data["audit"][:350]
+
+        notif_item = body.get("notification")
+        if isinstance(notif_item, dict):
+            data.setdefault("notifications", []).insert(0, notif_item)
+            data["notifications"] = data["notifications"][:60]
+
+        new_v, _ = save_doc("ppc/state", data)
+        return jsonify({"ok": True, "v": new_v, "id": sub["id"]})
+    return jsonify({"ok": True, "v": get_version("ppc/state"), "id": sub["id"], "duplicate": True})
+
+
+@app.route("/api/submissions/<sub_id>/verify", methods=["POST"])
+def api_verify_submission(sub_id):
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Please sign in first."}), 401
+    if not _user_has_perm(data, actor, "verifyReports"):
+        return jsonify({"error": "Your role does not have permission to verify reports."}), 403
+
+    target = next((s for s in data.get("submissions", []) if s.get("id") == sub_id), None)
+    if not target:
+        return jsonify({"error": "Submission not found."}), 404
+    if target.get("verified"):
+        return jsonify({"ok": True, "v": get_version("ppc/state")})
+
+    now_str = datetime.now().strftime("%d/%m/%Y, %H:%M:%S")
+    target["verified"] = True
+    target["verifiedBy"] = actor.get("name", "")
+    target["verifiedAt"] = now_str
+    data.setdefault("audit", []).insert(0, {
+        "id": f"ver_{int(time.time()*1000)}",
+        "at": now_str,
+        "by": f"{actor.get('name')} ({actor.get('role')})",
+        "action": "Verified",
+        "shop": target.get("shopName", target.get("shop", "")),
+        "ref": target.get("lotNo") if target.get("lotNo") not in ("", "—", None) else target.get("model", ""),
+        "detail": f"B:{target.get('bodyQty',0)}/D:{target.get('doorQty',0)}",
+    })
+    data["audit"] = data["audit"][:350]
+    new_v, _ = save_doc("ppc/state", data)
+    return jsonify({"ok": True, "v": new_v})
+
+
+# ---------------- OTP RESET ENDPOINTS ----------------
+
+@app.route("/api/otp/request", methods=["POST"])
+def api_otp_request():
+    body = request.get_json(silent=True) or {}
+    login_id = str(body.get("loginId", "")).strip().lower()
+    name = str(body.get("name", "")).strip().lower()
+    mobile = clean_phone(body.get("mobile", ""))
+
+    if not login_id or not name or len(mobile) < 10:
+        return jsonify({"error": "Enter User ID, Full Name, and 10-digit Mobile No."}), 400
+
+    data, _, _ = get_or_init_state()
+    users = (data or {}).get("users", [])
+    user = next((u for u in users if str(u.get("loginId", "")).strip().lower() == login_id), None)
+    if not user:
+        return jsonify({"error": "No member found with that User ID."}), 404
+
+    saved_mobile = clean_phone(user.get("mobile", ""))
+    if not saved_mobile:
+        return jsonify({"error": "No mobile number saved on this account. Ask Admin to add it."}), 400
+
+    if str(user.get("name", "")).strip().lower() != name or saved_mobile[-10:] != mobile[-10:]:
+        return jsonify({"error": "Name or Mobile Number does not match our records."}), 400
+
+    otp_code = str(secrets.randbelow(900000) + 100000)
+    expires_at = int(time.time()) + OTP_TTL_SECONDS
+    now_str = datetime.now().strftime("%H:%M:%S")
+
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO otps (login_id, name, mobile, code, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (login_id, user.get("name", ""), saved_mobile[-10:], otp_code, expires_at, now_str),
+        )
+        conn.commit()
+
+    # Auto-send OTP ONLY to the user's private Telegram chat (never to a group)
+    tg_sent = False
+    tg_err = ""
+    token, _ = _get_telegram_config()
+    target_chat = str(user.get("telegramChatId", "")).strip()
+    if not _is_private_chat_id(target_chat):
+        found_cid = get_tg_link(login_id) or (_lookup_private_chat_id(token, login_id) if token else "")
+        if found_cid:
+            target_chat = found_cid
+            user["telegramChatId"] = found_cid
+            save_tg_link(login_id, found_cid)
+            save_doc("ppc/state", data)
+    if token and _is_private_chat_id(target_chat):
+        msg = (
+            f"Triveni Almirah PPC — Private Password Reset OTP\n\n"
+            f"Member: {user.get('name', '')} ({login_id})\n"
+            f"OTP: {otp_code}\n"
+            f"Valid for 10 minutes. Do not share this code."
+        )
+        _send_telegram_async(token, target_chat, msg)
+        tg_sent = True
+    elif not _is_private_chat_id(target_chat):
+        tg_err = "Private Telegram chat not linked. Open @TriveniUnit5Bot and tap Start first."
+
+    return jsonify({
+        "ok": True,
+        "expiresInSec": OTP_TTL_SECONDS,
+        "telegramSent": tg_sent,
+        "telegramError": tg_err
+    })
+
+
+@app.route("/api/otp/pending", methods=["GET"])
+def api_otp_pending():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or not _user_has_perm(data, actor, "manageMembers"):
+        return jsonify({"error": "Permission denied."}), 403
+    now_ts = int(time.time())
+    with get_conn() as conn:
+        conn.execute("DELETE FROM otps WHERE expires_at <= ?", (now_ts,))
+        rows = conn.execute(
+            "SELECT login_id, name, mobile, code, expires_at, created_at FROM otps ORDER BY expires_at DESC"
+        ).fetchall()
+        conn.commit()
+    items = [
+        {
+            "loginId": r[0],
+            "name": r[1],
+            "mobile": r[2],
+            "code": r[3],
+            "expiresInSec": max(0, r[4] - now_ts),
+            "createdAt": r[5],
+        }
+        for r in rows
+    ]
+    return jsonify({"otps": items})
+
+
+@app.route("/api/otp/verify", methods=["POST"])
+def api_otp_verify():
+    body = request.get_json(silent=True) or {}
+    login_id = str(body.get("loginId", "")).strip().lower()
+    otp = str(body.get("otp", "")).strip()
+    new_pin = str(body.get("newPin", "")).strip()
+
+    if not login_id or len(otp) != 6 or len(new_pin) < 4:
+        return jsonify({"error": "Enter User ID, 6-digit OTP, and 4+ char new password."}), 400
+
+    now_ts = int(time.time())
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT code, expires_at FROM otps WHERE login_id = ?", (login_id,)
+        ).fetchone()
+        if not row:
+            return jsonify({"error": "No active OTP found. Request a new OTP."}), 400
+        if now_ts > row[1]:
+            conn.execute("DELETE FROM otps WHERE login_id = ?", (login_id,))
+            conn.commit()
+            return jsonify({"error": "OTP expired. Please request a new OTP."}), 400
+        if row[0] != otp:
+            return jsonify({"error": "Incorrect OTP. Please check Telegram and try again."}), 400
+        conn.execute("DELETE FROM otps WHERE login_id = ?", (login_id,))
+        conn.commit()
+
+    data, _, _ = get_or_init_state()
+    updated = False
+    for u in data["users"]:
+        if str(u.get("loginId", "")).strip().lower() == login_id:
+            _set_user_pin(u, new_pin)
+            updated = True
+            break
+
+    if not updated:
+        return jsonify({"error": "User not found."}), 404
+
+    audit = data.get("audit", [])
+    audit.insert(0, {
+        "id": f"otp_{now_ts}",
+        "at": datetime.now().strftime("%d/%m/%Y, %H:%M:%S"),
+        "by": f"{login_id} (Telegram OTP)",
+        "action": "Password Reset (OTP)",
+        "shop": "Account",
+        "ref": login_id,
+        "detail": "Password reset via 6-digit Telegram OTP"
+    })
+    data["audit"] = audit[:350]
+    save_doc("ppc/state", data)
+    return jsonify({"ok": True})
+
+
+# ---------------- TELEGRAM BOT & WEBHOOK ----------------
+
+def _get_telegram_config():
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    default_chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    data, _, _ = get_doc("ppc/state")
+    if isinstance(data, dict) and isinstance(data.get("telegram"), dict):
+        tg = data["telegram"]
+        if not token:
+            token = str(tg.get("botToken", "")).strip()
+        if not default_chat:
+            default_chat = str(tg.get("defaultChatId", "")).strip()
+    return token, default_chat
+
+
+def _send_telegram_message(token, chat_id, text, timeout=6):
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    data = {"chat_id": str(chat_id).strip(), "text": text}
+    if _TG_SESSION is not None:
+        try:
+            resp = _TG_SESSION.post(url, json=data, timeout=timeout)
+            try:
+                body = resp.json()
+            except Exception:
+                body = {}
+            if resp.ok and body.get("ok"):
+                return True, None
+            return False, body.get("description") or f"HTTP {resp.status_code}"
+        except Exception as e:
+            return False, str(e)
+    payload = json.dumps(data).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+            if body.get("ok"):
+                return True, None
+            return False, body.get("description", "Telegram API error")
+    except urllib.error.HTTPError as e:
+        try:
+            err_body = json.loads(e.read().decode("utf-8"))
+            return False, err_body.get("description", f"HTTP {e.code}")
+        except Exception:
+            return False, f"HTTP {e.code}"
+    except Exception as e:
+        return False, str(e)
+
+
+def _is_private_chat_id(chat_id):
+    s = str(chat_id or "").strip()
+    return bool(re.fullmatch(r"[1-9][0-9]{4,19}", s))
+
+
+def _lookup_private_chat_id(token, login_id):
+    if not token or not login_id:
+        return ""
+    lid = str(login_id).strip().lower()
+    url = f"https://api.telegram.org/bot{token}/getUpdates?limit=50"
+    try:
+        if _TG_SESSION is not None:
+            resp = _TG_SESSION.get(url, timeout=5)
+            body = resp.json() if resp.ok else {}
+        else:
+            with urllib.request.urlopen(url, timeout=5) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+        if not body.get("ok"):
+            return ""
+        for upd in reversed(body.get("result", [])):
+            msg = upd.get("message") or {}
+            chat = msg.get("chat") or {}
+            if chat.get("type") != "private":
+                continue
+            txt = str(msg.get("text", "")).strip().lower()
+            if txt == f"/start {lid}" or txt == lid:
+                cid = str(chat.get("id", "")).strip()
+                if _is_private_chat_id(cid):
+                    return cid
+    except Exception:
+        pass
+    return ""
+
+
+def _send_telegram_async(token, chat_id, text):
+    def _worker():
+        _send_telegram_message(token, chat_id, text, timeout=8)
+    threading.Thread(target=_worker, daemon=True).start()
+
+
+@app.route("/api/telegram/webhook", methods=["POST"])
+def api_telegram_webhook():
+    """Instant Telegram Webhook: links a member's private chat_id as soon as they tap Start."""
+    upd = request.get_json(silent=True) or {}
+    msg = upd.get("message") or {}
+    chat = msg.get("chat") or {}
+    if chat.get("type") != "private":
+        return jsonify({"ok": True})
+    cid = str(chat.get("id", "")).strip()
+    txt = str(msg.get("text", "")).strip()
+    if not _is_private_chat_id(cid) or not txt:
+        return jsonify({"ok": True})
+
+    token, _ = _get_telegram_config()
+    low = txt.lower().strip()
+    lid = ""
+    if low.startswith("/start "):
+        lid = low.split(" ", 1)[1].strip()
+    elif not low.startswith("/"):
+        lid = low
+
+    if lid:
+        save_tg_link(lid, cid)
+        data, _, _ = get_or_init_state()
+        matched_user = None
+        for u in data.get("users", []):
+            if str(u.get("loginId", "")).strip().lower() == lid:
+                u["telegramChatId"] = cid
+                matched_user = u
+                save_doc("ppc/state", data)
+                break
+        if token:
+            if matched_user:
+                _send_telegram_async(
+                    token,
+                    cid,
+                    f"✅ Linked! Hello {matched_user.get('name', lid)}, you will receive approvals & OTPs here.",
+                )
+            else:
+                _send_telegram_async(
+                    token,
+                    cid,
+                    f"✅ Chat linked for User ID '{lid}'. Now submit your registration in the app to receive your approval message here.",
+                )
+        return jsonify({"ok": True, "linked": lid})
+
+    if token and low == "/start":
+        _send_telegram_async(
+            token,
+            cid,
+            "Welcome to Triveni Almirah PPC Bot! Reply with your exact App User ID (e.g. rahul01) to link your private chat for approvals & OTPs.",
+        )
+    return jsonify({"ok": True})
+
+
+@app.route("/api/telegram/set-webhook", methods=["POST"])
+def api_telegram_set_webhook():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or actor.get("role") != "admin":
+        return jsonify({"error": "Only Admin can configure Telegram Webhook."}), 403
+    body = request.get_json(silent=True) or {}
+    token = str(body.get("botToken", "")).strip()
+    if not token:
+        token, _ = _get_telegram_config()
+    if not token:
+        return jsonify({"error": "Save Bot Token first."}), 400
+    host = request.host_url.rstrip("/")
+    if host.startswith("http://"):
+        host = "https://" + host[len("http://"):]
+    webhook_url = f"{host}/api/telegram/webhook"
+    url = f"https://api.telegram.org/bot{token}/setWebhook"
+    try:
+        if _TG_SESSION is not None:
+            resp = _TG_SESSION.post(url, json={"url": webhook_url}, timeout=8)
+            res = resp.json() if resp.ok else {"ok": False, "description": f"HTTP {resp.status_code}"}
+        else:
+            req = urllib.request.Request(
+                url,
+                data=json.dumps({"url": webhook_url}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=8) as r:
+                res = json.loads(r.read().decode("utf-8"))
+        if res.get("ok"):
+            return jsonify({"ok": True, "webhookUrl": webhook_url})
+        return jsonify({"error": res.get("description", "Failed to set webhook.")}), 502
+    except Exception as e:
+        return jsonify({"error": str(e)}), 502
+
+
+@app.route("/api/telegram/send", methods=["POST"])
+def api_telegram_send():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or not _user_has_perm(data, actor, "manageMembers"):
+        return jsonify({"error": "Permission denied."}), 403
+
+    body = request.get_json(silent=True) or {}
+    text = str(body.get("text", "")).strip()
+    private_only = bool(body.get("privateOnly", False))
+    login_id = str(body.get("loginId", "")).strip().lower()
+    if not text:
+        return jsonify({"error": "Message text is required."}), 400
+    token, default_chat = _get_telegram_config()
+    if not token:
+        return jsonify({"error": "Telegram Bot Token not configured in Admin Control."}), 400
+    chat_id = str(body.get("chatId", "")).strip()
+    if private_only:
+        if not _is_private_chat_id(chat_id) and login_id:
+            found_cid = get_tg_link(login_id) or _lookup_private_chat_id(token, login_id)
+            if found_cid:
+                chat_id = found_cid
+                save_tg_link(login_id, found_cid)
+                for u in data.get("users", []):
+                    if str(u.get("loginId", "")).strip().lower() == login_id:
+                        u["telegramChatId"] = found_cid
+                        save_doc("ppc/state", data)
+                        break
+        if not _is_private_chat_id(chat_id):
+            return jsonify({"error": "Member has not linked their private Telegram chat yet. Ask them to open @TriveniUnit5Bot and tap Start."}), 400
+    else:
+        chat_id = chat_id or default_chat
+        if not chat_id:
+            return jsonify({"error": "No Telegram Chat ID provided."}), 400
+    _send_telegram_async(token, chat_id, text)
+    return jsonify({"ok": True, "queued": True, "chatId": chat_id})
+
+
+@app.route("/api/telegram/test", methods=["POST"])
+def api_telegram_test():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or actor.get("role") != "admin":
+        return jsonify({"error": "Only Admin can test Telegram Bot."}), 403
+
+    body = request.get_json(silent=True) or {}
+    token = str(body.get("botToken", "")).strip()
+    chat_id = str(body.get("chatId", "")).strip()
+    if not token or not chat_id:
+        cfg_token, cfg_chat = _get_telegram_config()
+        token = token or cfg_token
+        chat_id = chat_id or cfg_chat
+    if not token or not chat_id:
+        return jsonify({"error": "Enter both Bot Token and Chat ID to test."}), 400
+    ok, err = _send_telegram_message(
+        token,
+        chat_id,
+        "Triveni Almirah PPC — Telegram Bot is connected and working!"
+    )
+    if not ok:
+        return jsonify({"error": err or "Telegram test failed."}), 502
+    return jsonify({"ok": True})
+
+
+@app.route("/api/backup", methods=["GET"])
+def api_backup():
+    data, current_v, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or actor.get("role") != "admin":
+        return jsonify({"error": "Only Admin can download full database backup."}), 403
+    today = datetime.now().strftime("%Y-%m-%d")
+    return Response(
+        json.dumps(_sanitize_state(data), indent=2),
+        mimetype="application/json",
+        headers={"Content-Disposition": f"attachment; filename=triveni-ppc-backup-{today}-v{current_v}.json"},
+    )
+
+
+init_db()
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
+HTML icon
+index
+ HTML 
+How the New Registration Flow Works
+Enter Details: User enters Full Name, Mobile No., and User ID.
+
+Telegram Setup: User links @TriveniUnit5Bot (✓ 1. Bot Linked) and joins the Plant Telegram Group (✓ 2. Group Joined).
+
+Send & Verify OTP (3. Verify Mobile via OTP):
+
+Once both Telegram steps are verified, the 📩 Send OTP for Verification button appears.
+
+Tapping it calls POST /api/auth/reg-otp/send, generates a 6-digit OTP (valid 10 minutes), and sends it privately to the user's linked Telegram chat along with their Mobile No.
+
+The user enters the 6-digit OTP and taps Verify OTP (POST /api/auth/reg-otp/verify).
+
+If they edit their Mobile No. or User ID afterward, OTP verification automatically resets so they must re-verify.
+
+Complete Registration: Only after ✓ Mobile OTP Verified do the Shop, Role, Password, and Submit Registration fields unlock—and server.py also enforces that the OTP was verified in SQLite (reg_otps table) before accepting the registration.
+
+How to Deploy
+Download server.py and index.html above (make sure filenames are exact).
+
+Upload both to [github.com/bot-master544/triveni-ppc](https://github.com/bot-master544/triveni-ppc) and commit.
+
+In your PythonAnywhere Bash console, run:
+
+Bash
+cd ~/mysite && git pull
+Click Reload on the Web tab in PythonAnywhere.
+
+Manke an update Formet of lot register interface and process of filling tabs change as same as shops and minimal the inside admin tab are viewing too complex make it easy to use . And text are not clearly visible in dark mod make it visible. In setting tab make improvements and add extara contol tabs
+
+Updated index.html with a minimal progressive Lot Register, a cleaner tabbed Admin Control / Settings hub with extra control tabs, and high-contrast Dark Mode text visibility.
+
+HTML icon
+index
+ HTML 
+What Changed
+Minimal Progressive Lot Register (Same Flow as Shops):
+
+Starts cleanly with 1. Select Target (-- Select Target --); once a target is picked, Group / Lot Qty / MMYY, Auto Lot No. Preview, and + Register Auto Lot step into view.
+
+Submitting a lot shows a quick 1. Machine Shop → button so you can jump straight into production.
+
+Lots (Active / Achieved) are collapsed behind a clean Show / Hide toggle with an Active / Achieved switcher and live search bar.
+
+Simplified Admin Control & Extra Settings Tabs:
+
+Replaced the long stacked Admin page with a clean scrollable 6-tab control bar:
+
+⚙ Features: All system switches plus new Allow New Member Self-Registration and Auto-Hide Achieved Lots toggles.
+
+🛡 Roles: Compact role & permission cards with a collapsible + New Role drawer.
+
+🧩 Fields: Custom Form Fields manager.
+
+📲 Telegram: Bot Token, Chat ID, Test, and Instant DM Webhook controls.
+
+📋 Logs: Login Activity + Recent Audit Trail viewer.
+
+💾 Data: JSON Backup/Restore, direct Download Server Database Backup, and Wipe Production Records.
+
+High-Contrast Dark Mode:
+
+Brightened headings, card titles, KPI numbers, labels, muted text, pills, badges, table cells, placeholders, and dropdown options so every label is crisp and readable in Dark Mode.
+
+Replaced hardcoded light backgrounds inside Admin Control cards with dark-mode-aware theme variables.
+
+How to Deploy
+Download index.html above (make sure the filename is index.html).
+
+Upload it to [github.com/bot-master544/triveni-ppc](https://github.com/bot-master544/triveni-ppc) and commit.
+
+In your PythonAnywhere Bash console, run:
+
+Bash
+cd ~/mysite && git pull
+Click Reload on the Web tab in PythonAnywhere, then hard-refresh the app.
+
+i want to introduce an ai which is help to use app how to use and what and where they do and use . ai bot help to understand the app working and interface , new user get demo where they report submit and where they download reports . bot verbally teach or instruct the user .
+
+Added an AI Voice Guide & Interactive Demo directly into index.html.
+
+HTML icon
+index
+ HTML 
+What Was Added
+Floating AI Button (🤖) & Menu Entry: Appears in the bottom-right corner (with a gentle pulse for first-time users) and inside ☰ Menu → Help & Demo → 🤖 AI Voice Guide.
+
+5-Step Live Interactive Voice Demo (▶ Start Interactive Voice Demo):
+
+Automatically navigates new users through the actual app screens (Home → Lot Register → 1. Machine Shop → Shop Stock → Reports).
+
+Verbally explains where to register lots, where to submit daily shop reports, how stock flows between shops, and where to verify and download PDF/CSV reports.
+
+Includes Next Step →, ← Back, 🔊 Repeat, and ✕ Stop controls.
+
+English & Hindi Verbal Instructions (EN / हिन्दी + 🔊 ON/OFF): Uses the browser's built-in Web Speech API (en-IN and hi-IN) to speak instructions aloud on both mobile and desktop.
+
+Instant Q&A & Deep-Link Buttons: Users can tap quick chips (Submit Report, Download PDF, Lot Register, Shop Flow, Verify) or type any question—the bot answers verbally, displays the steps, and provides a one-tap button to jump straight to that screen.
+
+How to Deploy
+Download index.html above (make sure the filename is index.html).
+
+Upload it to [github.com/bot-master544/triveni-ppc](https://github.com/bot-master544/triveni-ppc) and commit.
+
+In your PythonAnywhere Bash console, run:
+
+Bash
+cd ~/mysite && git pull
+Click Reload on the Web tab in PythonAnywhere and hard-refresh the app.
+
+If you'd like to explore how browser-based voice synthesis and speech recognition work under the hood for future voice features, check out Web Speech API Voice Synthesis Guide.
+
+bot name as guru
+
+Renamed the in-app AI voice guide bot to Guru (गुरु in Hindi mode) across index.html, while also fixing a stray backtick syntax error right after </nav> from the previous build that would have prevented the script from running.
+
+HTML icon
+index
+ HTML 
+What Changed
+Floating Pill Button & Menu Label:
+
+Updated the bottom-right button (#btnAiFab) into a compact pill showing 🤖 Guru, with a safe try/catch around localStorage so strict browser privacy settings won't throw errors.
+
+Updated the drawer entry to ☰ Menu → Help & Demo → 🤖 Guru — AI Guide.
+
+Voice Demo & Modal (English & Hindi):
+
+Modal title updates dynamically between Guru — AI Guide and गुरु — AI गाइड.
+
+Start demo button, input placeholder, tour step badge (🤖 Guru Demo X / 5), Step 1 voice greeting, and completion popup now introduce and reference Guru / गुरु.
+
+Added a direct reply handler when users type "guru", "hi", "hello", "who are you", "your name", or "naam", and updated the fallback response in both languages.
+
+Script Syntax Fix: Removed the stray backtick after </nav> in render() and ran a balanced lexer check across the entire <script> block with zero errors.
+
+Your Telegram OTP/notification bot handle (@TriveniUnit5Bot) was left unchanged.
+
+How to Deploy
+Download index.html above (keep the exact filename index.html).
+
+Upload it to [github.com/bot-master544/triveni-ppc](https://github.com/bot-master544/triveni-ppc) and commit.
+
+In your PythonAnywhere Bash console, run:
+
+Bash
+cd ~/mysite && git pull
+Click Reload on the Web tab in PythonAnywhere and hard-refresh the app.
+
+Voice assistants hindi and English both as per user
+
+Upgraded Guru (गुरु) in index.html into a full Hindi + English bilingual voice assistant where every user can pick their own language (EN, हिन्दी, or Both) and save it to their profile.
+
+HTML icon
+index
+ HTML 
+What Changed
+3-Way Per-User Language Switcher (EN | हिन्दी | Both):
+
+Added a compact segmented toggle inside both the Guru Voice Assistant modal and the 5-Step Live Voice Demo bar, plus Guru Voice Language and Guru Voice Audio (ON/OFF) dropdowns inside ☰ Menu → My Profile.
+
+Preferences default to Both, save per user in localStorage (triveni.ppc.aiPref.<userId>) and on the user record (aiLang, aiVoice) via saveState()—so each team member keeps their own language across devices without changing anyone else's. (server.py already preserves extra fields on user records, so no backend update is required.)
+
+The Login Almirah welcome voice (speakWelcomeVoice) and the Demo Seen pulsing cue (triveni.ppc.tourSeen.<userId>) now follow each logged-in user's own preference, and the floating pill switches cleanly between Guru and गुरु.
+
+Natural Voice Selection & Sequential Both Playback:
+
+Added pickSpeechVoice() to match Indian English (en-IN, falling back to en-GB/en-US/en) and Hindi (hi-IN/hi) voices from speechSynthesis.getVoices().
+
+Added aiSpeakQueue() so Both mode speaks English first and Hindi right after without cutting off mid-sentence, holding an active utterance reference to help avoid iOS Safari dropping the second utterance.
+
+When Hindi audio is selected on a device without a Hindi TTS voice installed, Guru displays a subtle tip pointing to device Spoken Content / TTS settings.
+
+Voice Input (🎙 Mic) & Hindi/Hinglish/English Understanding:
+
+Added a 🎙 microphone button using Web Speech Recognition (where supported by the browser/device) with a pulsing listening state and permission error handling. In Both mode, a quick link beneath the input toggles mic listening between en-IN (English/Hinglish) and hi-IN (Hindi).
+
+Expanded getAiAnswer() to understand English, Hindi (Devanagari), and Hinglish keywords across reports, PDF/CSV downloads, Lot Register, shop flow/stock, verification, targets, passwords/OTP/Telegram, and Admin Control.
+
+Users can also switch languages by chat or voice (e.g., "speak in Hindi", "हिंदी में बोलो", "speak in English", or "both language"), and all chips, titles, demo labels, and action buttons update accordingly.
+
+Verification: Checked main <style> brace balance, validated the <script> block with a balanced JavaScript lexer (stack=[], errors=[]), confirmed no duplicate top-level functions, and left @TriveniUnit5Bot untouched.
+
+How to Deploy
+Download index.html above (keep the exact filename index.html).
+
+Upload it to [github.com/bot-master544/triveni-ppc](https://github.com/bot-master544/triveni-ppc) and commit.
+
+In your PythonAnywhere Bash console, run:
+
+Bash
+cd ~/mysite && git pull
+Click Reload on the Web tab in PythonAnywhere and hard-refresh the app.
+
+Tip for iPhone / Mac users: Hindi voice clarity and microphone recognition vary by browser and OS; installing the Hindi voice pack under Settings → Accessibility → Spoken Content → Voices gives the clearest hi-IN audio.
+
+
+
+
+
+
+
+Gemini is AI and can make mistakes.
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -839,6 +2471,112 @@ body.dark .subtab-btn.active{background:#0d9488;border-color:#14b8a6;color:#fff!
 .chart-dot{width:9px;height:9px;border-radius:3px;display:inline-block;margin-right:4px}
 .chart-dot.a{background:#0d9488}
 .chart-dot.b{background:#0284c7}
+
+/* === AI VOICE GUIDE & INTERACTIVE DEMO === */
+.ai-fab{
+  position:fixed;right:14px;bottom:calc(82px + env(safe-area-inset-bottom,0px));z-index:65;
+  height:44px;padding:0 14px;border-radius:999px;border:0;
+  background:linear-gradient(135deg,#0d9488 0%,#0284c7 100%);
+  color:#fff;font-size:13.5px;font-weight:800;cursor:pointer;letter-spacing:.01em;
+  box-shadow:0 8px 24px rgba(13,148,136,.42);
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  transition:transform .16s ease,box-shadow .16s ease;
+}
+.ai-fab:hover{transform:scale(1.06)}
+.ai-fab:active{transform:scale(.95)}
+.ai-fab.pulse{animation:aiPulse 2.2s infinite}
+@keyframes aiPulse{
+  0%{box-shadow:0 0 0 0 rgba(13,148,136,.55)}
+  70%{box-shadow:0 0 0 14px rgba(13,148,136,0)}
+  100%{box-shadow:0 0 0 0 rgba(13,148,136,0)}
+}
+.ai-sheet{
+  max-width:460px;width:100%;max-height:86vh;
+  display:flex;flex-direction:column;gap:10px;
+}
+.ai-chat-box{
+  flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;
+  padding:8px;border-radius:12px;background:var(--input);border:1px solid var(--line);
+  min-height:170px;max-height:300px;
+}
+.ai-msg{
+  padding:9px 11px;border-radius:12px;font-size:13px;line-height:1.45;
+  max-width:92%;word-wrap:break-word;
+}
+.ai-msg.bot{
+  align-self:flex-start;background:var(--card);border:1px solid var(--line);color:var(--text);
+}
+.ai-msg.usr{
+  align-self:flex-end;background:var(--teal);color:#fff;font-weight:600;
+}
+.ai-chips{display:flex;gap:6px;flex-wrap:wrap}
+.ai-chip{
+  height:30px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:700;
+  background:var(--teal-soft);border:1px solid #9ed8cf;color:var(--teal-dark);cursor:pointer;
+}
+body.dark .ai-chip{background:rgba(20,184,166,.2);border-color:#2dd4bf;color:#5eead4}
+
+/* Live Guided Tour Floating Bar */
+.tour-bar{
+  position:fixed;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom,0px));
+  max-width:520px;margin:0 auto;z-index:120;
+  background:linear-gradient(135deg,#0a192f 0%,#12355b 100%);
+  color:#fff;border:1.5px solid #14b8a6;border-radius:16px;
+  padding:12px 14px;box-shadow:0 16px 40px rgba(0,0,0,.42);
+  animation:pageFadeUp .22s ease;
+}
+.tour-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.tour-step-pill{
+  background:rgba(20,184,166,.25);border:1px solid #2dd4bf;color:#5eead4;
+  font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;
+}
+.tour-title{font-size:14.5px;font-weight:800;color:#fff;margin-bottom:4px}
+.tour-txt{font-size:12.5px;color:#e2e8f0;line-height:1.45;margin-bottom:10px}
+.tour-actions{display:flex;gap:6px;justify-content:space-between;align-items:center}
+.ai-lang-seg{
+  display:inline-flex;align-items:center;gap:2px;padding:2px;
+  border-radius:10px;background:var(--input);border:1px solid var(--line);
+}
+.ai-lang-btn{
+  height:26px;padding:0 9px;border:0;border-radius:8px;
+  background:transparent;color:var(--muted);font-size:11px;font-weight:800;
+  cursor:pointer;white-space:nowrap;box-shadow:none;
+}
+.ai-lang-btn.active{
+  background:var(--teal)!important;color:#fff!important;
+}
+.tour-bar .ai-lang-seg{
+  background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);
+}
+.tour-bar .ai-lang-btn{color:#cbd5e1}
+.tour-bar .ai-lang-btn.active{background:#14b8a6!important;color:#fff!important}
+.ai-mic-btn{
+  width:40px;height:40px;padding:0;flex:0 0 auto;border-radius:10px;
+  background:var(--input);border:1.5px solid var(--line);color:var(--text);
+  font-size:17px;cursor:pointer;
+}
+.ai-mic-btn.listening{
+  background:var(--bad)!important;border-color:var(--bad)!important;color:#fff!important;
+  animation:micPulse 1.1s infinite;
+}
+@keyframes micPulse{
+  0%{box-shadow:0 0 0 0 rgba(196,43,28,.5)}
+  70%{box-shadow:0 0 0 9px rgba(196,43,28,0)}
+  100%{box-shadow:0 0 0 0 rgba(196,43,28,0)}
+}
+.ai-mic-lang-link{
+  background:transparent;border:0;padding:0 4px;height:auto;font-size:11px;
+  font-weight:700;color:var(--teal-dark);cursor:pointer;text-decoration:underline;
+}
+body.dark .ai-mic-lang-link{color:#5eead4}
+.ai-msg-sep{height:1px;background:var(--line);margin:6px 0;opacity:.7}
+.ai-sub-note{font-size:11px;color:var(--muted);line-height:1.35;text-align:center}
+body.dark .ai-lang-seg{background:#0c1524;border-color:#2c3e5a}
+body.dark .ai-lang-btn{color:#cbd5e1}
+body.dark .ai-mic-btn{background:#0c1524;border-color:#2c3e5a;color:#f1f5f9}
+.tour-txt-hi{font-size:12.5px;color:#e2e8f0;line-height:1.45;margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.18)}
+@media print{.ai-fab,.tour-bar{display:none!important}}
+
 </style>
 </head>
 <body>
@@ -910,6 +2648,8 @@ function ensureUserLoginIds(users){
     if(typeof u.plant !== "string") u.plant = String(u.plant || "").trim();
     if(typeof u.avatar !== "string") u.avatar = String(u.avatar || "");
     if(typeof u.telegramChatId !== "string") u.telegramChatId = String(u.telegramChatId || "").trim();
+    if(u.aiLang !== "en" && u.aiLang !== "hi" && u.aiLang !== "both") u.aiLang = "";
+    if(typeof u.aiVoice !== "boolean") u.aiVoice = true;
   });
 }
 const cleanPhone = s => String(s || "").replace(/[^0-9]/g, "");
@@ -1082,6 +2822,9 @@ let state = {
   selectedLotTargetId: "",
   adminSubTab: "features",
   showCreateRole: false,
+  aiVoice: true,
+  aiLang: "both",
+  tourStep: -1,
   entrySearch: "",
   entryLimit: 20,
   lotSearch: "",
@@ -1214,14 +2957,13 @@ function showSubmitPopup(title, subtitle, badge, kind="ok", nextTab=null, nextLa
 
 function speakWelcomeVoice(){
   try{
-    if(!("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance("Welcome to Triveni Almirah");
-    u.lang = "en-IN";
-    u.rate = 0.78;
-    u.pitch = 1.0;
-    u.volume = 1.0;
-    window.speechSynthesis.speak(u);
+    if(state.user) loadUserAiPref(state.user);
+    if(!state.aiVoice || !("speechSynthesis" in window)) return;
+    const mode = normalizeAiLang(state.aiLang);
+    const items = [];
+    if(mode === "en" || mode === "both") items.push({text:"Welcome to Triveni Almirah", lang:"en-IN", rate:0.84});
+    if(mode === "hi" || mode === "both") items.push({text:"त्रिवेणी अलमीरा में आपका स्वागत है", lang:"hi-IN", rate:0.9});
+    aiSpeakQueue(items);
   }catch(e){}
 }
 
@@ -1829,7 +3571,10 @@ function syncFromServer(forceFull){
           try{ localStorage.setItem(LS_KEY, JSON.stringify(buildPayload())); }catch(e){}
           if(state.user){
             const refreshedMe = state.users.find(u => u.id === state.user.id);
-            if(refreshedMe) state.user = refreshedMe;
+            if(refreshedMe){
+              state.user = refreshedMe;
+              loadUserAiPref(refreshedMe);
+            }
           }
           if(_initialSyncDone && state.user){
             const fresh = getVisibleNotifications().filter(n => !prevNotifIds.has(n.id) && n.byId !== state.user.id);
@@ -1872,7 +3617,7 @@ function loadState(){
       const savedUid = localStorage.getItem("triveni.ppc.session");
       if(savedUid){
         const found = state.users.find(u => u.id === savedUid && !u.blocked && !u.pending);
-        if(found) state.user = found;
+        if(found){ state.user = found; loadUserAiPref(found); }
       }
     }catch(e){}
   }else{
@@ -1881,6 +3626,7 @@ function loadState(){
       .then(j => {
         if(j && j.authenticated && j.user){
           state.user = j.user;
+          loadUserAiPref(j.user);
           syncFromServer(true);
         }else{
           state.user = null;
@@ -2310,6 +4056,19 @@ function openMyProfileModal(){
             <option value="AB"${(!me.shift || me.shift==="AB")?" selected":""}>Shift AB</option>
           </select>
         </label>
+        <label>Guru Voice Language
+          <select id="mpAiLang">
+            <option value="both"${normalizeAiLang(me.aiLang || state.aiLang)==="both"?" selected":""}>Both (English + हिन्दी)</option>
+            <option value="en"${normalizeAiLang(me.aiLang || state.aiLang)==="en"?" selected":""}>English</option>
+            <option value="hi"${normalizeAiLang(me.aiLang || state.aiLang)==="hi"?" selected":""}>हिन्दी (Hindi)</option>
+          </select>
+        </label>
+        <label>Guru Voice Audio
+          <select id="mpAiVoice">
+            <option value="1"${(me.aiVoice !== false && state.aiVoice)?" selected":""}>ON (Speak Aloud)</option>
+            <option value="0"${(me.aiVoice === false || !state.aiVoice)?" selected":""}>OFF (Text Only)</option>
+          </select>
+        </label>
       </div>
       <div id="mpErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
       <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:14px;flex-wrap:wrap">
@@ -2381,6 +4140,9 @@ function openMyProfileModal(){
     me.mobile = mob;
     me.shift = shf;
     me.avatar = draftAvatar;
+    const selLang = bg.querySelector("#mpAiLang") ? bg.querySelector("#mpAiLang").value : state.aiLang;
+    const selVoice = bg.querySelector("#mpAiVoice") ? bg.querySelector("#mpAiVoice").value === "1" : state.aiVoice;
+    saveUserAiPref(selLang, selVoice, true);
     state.user = me;
     logAudit("Profile Updated", "Account", me.loginId, `${nm}${desig ? " · " + desig : ""}${plant ? " · " + plant : ""}`);
     close();
@@ -3111,6 +4873,7 @@ function render(){
               return;
             }
             state.user = j.user;
+            loadUserAiPref(j.user);
             state.tab = "home";
             state.menuOpen = false;
             state.toast = null;
@@ -3132,6 +4895,7 @@ function render(){
       if(u.pending){ errEl.textContent = "Account is pending Admin/Manager approval."; return; }
       if(u.blocked){ errEl.textContent = "Account disabled."; return; }
       state.user = u;
+      loadUserAiPref(u);
       try{ localStorage.setItem("triveni.ppc.session", u.id); }catch(e){}
       state.tab = "home"; state.menuOpen = false; state.toast = null;
       saveState(); render(); playAlmirahOpenAnimation(u.name);
@@ -3213,6 +4977,9 @@ function render(){
             <button class="menu-item" id="mnuPrintWeekly"><span>🖨 Weekly Report</span><span class="muted">PDF</span></button>
             <button class="menu-item" id="mnuPrintMonthly"><span>🖨 Monthly Report</span><span class="muted">PDF</span></button>
 
+            <div class="menu-sec" style="margin-top:8px">Help &amp; Demo</div>
+            <button class="menu-item" id="mnuAiGuide"><span>🤖 ${state.aiLang==="hi"?"गुरु — वॉइस असिस्टेंट":(state.aiLang==="en"?"Guru — Voice Assistant":"Guru / गुरु — Voice")}</span><span class="pill teal">Demo</span></button>
+
             <div class="menu-sec" style="margin-top:8px">Account</div>
             ${!isStandaloneApp() ? `<button class="menu-item" id="mnuInstallApp"><span>📲 Install App</span><span class="pill teal">Home Screen</span></button>` : ""}
             <a href="${TELEGRAM_GROUP_URL}" target="_blank" rel="noopener" style="text-decoration:none;display:block">
@@ -3254,9 +5021,13 @@ function render(){
         <span class="bn-ic">📊</span><span>${canViewReports() ? "Reports" : "Targets"}</span>
         ${(canVerifyReports() && pendingCount) ? `<span class="bn-badge">${pendingCount}</span>` : ""}
       </button>
-    </nav>`;
+    </nav>
+    <button type="button" class="ai-fab ${!hasUserSeenTour() ? "pulse" : ""} no-print" id="btnAiFab" title="Guru — Hindi &amp; English Voice Assistant" aria-label="Open Guru AI Voice Assistant"><span style="font-size:17px;line-height:1">🤖</span><span>${state.aiLang==="hi"?"गुरु":"Guru"}</span></button>`;
 
   document.getElementById("btnMenu").onclick = () => { state.menuOpen = true; render(); };
+  if(document.getElementById("btnAiFab")){
+    document.getElementById("btnAiFab").onclick = () => openAiGuideModal();
+  }
   if(document.getElementById("btnTheme")){
     document.getElementById("btnTheme").onclick = toggleDarkMode;
   }
@@ -3297,6 +5068,9 @@ function render(){
     if(document.getElementById("mnuInstallApp")){
       document.getElementById("mnuInstallApp").onclick = () => { state.menuOpen = false; render(); triggerInstallApp(); };
     }
+    if(document.getElementById("mnuAiGuide")){
+      document.getElementById("mnuAiGuide").onclick = () => { state.menuOpen = false; render(); openAiGuideModal(); };
+    }
     if(document.getElementById("mnuTheme")){
       document.getElementById("mnuTheme").onclick = () => { state.menuOpen = false; toggleDarkMode(); };
     }
@@ -3304,7 +5078,7 @@ function render(){
       document.getElementById("mnuMyProfile").onclick = () => { state.menuOpen = false; render(); openMyProfileModal(); };
     }
     document.getElementById("mnuChangePwd").onclick = () => { state.menuOpen = false; render(); openChangePasswordModal(); };
-    document.getElementById("mnuLogout").onclick = () => { if(location.protocol !== "file:") fetch("/api/auth/logout", {method:"POST"}).catch(()=>{}); state.user = null; state.authMode = "choice"; try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){} state.menuOpen = false; state.toast = null; render(); };
+    document.getElementById("mnuLogout").onclick = () => { aiStopSpeak(); aiStopListen(); state.tourStep = -1; const tb = document.querySelector(".tour-bar"); if(tb) tb.remove(); if(location.protocol !== "file:") fetch("/api/auth/logout", {method:"POST"}).catch(()=>{}); state.user = null; state.authMode = "choice"; try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){} state.menuOpen = false; state.toast = null; render(); };
   }
 
   const body = document.getElementById("pageBody");
@@ -5845,8 +7619,735 @@ function renderAdminTab(el){
   }
 }
 
+
+/* === GURU — BILINGUAL (ENGLISH & HINDI) AI VOICE ASSISTANT & LIVE DEMO === */
+let _aiVoices = [];
+let _aiSpeakGen = 0;
+let _activeUtterance = null;
+let _aiRecog = null;
+let _aiListening = false;
+let _aiMicLang = "en-IN";
+let _aiChatHistory = [];
+
+function normalizeAiLang(v){
+  const s = String(v || "").toLowerCase();
+  if(s === "hi" || s === "hindi") return "hi";
+  if(s === "en" || s === "english") return "en";
+  return "both";
+}
+
+function aiPrefKey(userObj){
+  const uidVal = (userObj && (userObj.id || userObj.loginId)) || (state.user && (state.user.id || state.user.loginId)) || "guest";
+  return "triveni.ppc.aiPref." + String(uidVal).toLowerCase();
+}
+
+function tourSeenKey(){
+  const uidVal = (state.user && (state.user.id || state.user.loginId)) || "guest";
+  return "triveni.ppc.tourSeen." + String(uidVal).toLowerCase();
+}
+
+function hasUserSeenTour(){
+  try{ return localStorage.getItem(tourSeenKey()) === "1"; }
+  catch(e){ return true; }
+}
+
+function markUserSeenTour(){
+  try{ localStorage.setItem(tourSeenKey(), "1"); }catch(e){}
+}
+
+function loadUserAiPref(userObj){
+  const u = userObj || state.user;
+  if(!u) return;
+  let lang = "";
+  let voice = undefined;
+  try{
+    const saved = JSON.parse(localStorage.getItem(aiPrefKey(u)) || "null");
+    if(saved && typeof saved === "object"){
+      if(saved.lang) lang = normalizeAiLang(saved.lang);
+      if(typeof saved.voice === "boolean") voice = saved.voice;
+    }
+  }catch(e){}
+  if(!lang && (u.aiLang === "en" || u.aiLang === "hi" || u.aiLang === "both")){
+    lang = u.aiLang;
+  }
+  if(typeof voice !== "boolean" && typeof u.aiVoice === "boolean"){
+    voice = u.aiVoice;
+  }
+  state.aiLang = normalizeAiLang(lang || "both");
+  state.aiVoice = (typeof voice === "boolean") ? voice : true;
+  if(state.aiLang === "hi") _aiMicLang = "hi-IN";
+  else if(state.aiLang === "en") _aiMicLang = "en-IN";
+}
+
+function saveUserAiPref(lang, voice, skipServerSave=false){
+  const cleanLang = normalizeAiLang(lang);
+  const cleanVoice = !!voice;
+  state.aiLang = cleanLang;
+  state.aiVoice = cleanVoice;
+  if(cleanLang === "hi") _aiMicLang = "hi-IN";
+  else if(cleanLang === "en") _aiMicLang = "en-IN";
+  if(state.user){
+    try{
+      localStorage.setItem(aiPrefKey(state.user), JSON.stringify({lang: cleanLang, voice: cleanVoice}));
+    }catch(e){}
+    const me = state.users.find(u => u.id === state.user.id);
+    if(me){
+      me.aiLang = cleanLang;
+      me.aiVoice = cleanVoice;
+      state.user = me;
+      if(!skipServerSave && typeof saveState === "function"){
+        saveState();
+      }
+    }
+  }
+}
+
+function refreshAiVoices(){
+  try{
+    if(!("speechSynthesis" in window)) return [];
+    const list = window.speechSynthesis.getVoices() || [];
+    if(list.length) _aiVoices = list;
+    return _aiVoices;
+  }catch(e){ return []; }
+}
+if("speechSynthesis" in window){
+  refreshAiVoices();
+  try{ window.speechSynthesis.onvoiceschanged = refreshAiVoices; }catch(e){}
+}
+
+function pickSpeechVoice(langCode){
+  const voices = refreshAiVoices();
+  if(!voices.length) return null;
+  const lc = String(langCode || "en-IN").toLowerCase();
+  if(lc.startsWith("hi")){
+    return voices.find(v => String(v.lang || "").toLowerCase() === "hi-in")
+        || voices.find(v => String(v.lang || "").toLowerCase().startsWith("hi"))
+        || voices.find(v => /hindi|हिन्द|हिंद/i.test(String(v.name || "")))
+        || null;
+  }
+  return voices.find(v => String(v.lang || "").toLowerCase() === "en-in")
+      || voices.find(v => /indian|rishi|veena|heera|neerja/i.test(String(v.name || "")) && String(v.lang || "").toLowerCase().startsWith("en"))
+      || voices.find(v => String(v.lang || "").toLowerCase() === "en-gb")
+      || voices.find(v => String(v.lang || "").toLowerCase() === "en-us")
+      || voices.find(v => String(v.lang || "").toLowerCase().startsWith("en"))
+      || null;
+}
+
+function hasHindiVoice(){
+  const voices = refreshAiVoices();
+  if(!voices.length) return true; // Voices may still be loading on first open
+  return !!pickSpeechVoice("hi-IN");
+}
+
+function cleanSpeechText(text){
+  return String(text || "")
+    .replace(/[🤖📲📄⬇🖨⚙🛡🧩📋💾🔔🏠🏭📦📊✓→←•*🎙🔇🔊▶✕⚠]/g, " ")
+    .replace(/☰/g, "Menu ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function aiStopSpeak(){
+  _aiSpeakGen++;
+  _activeUtterance = null;
+  try{ if("speechSynthesis" in window) window.speechSynthesis.cancel(); }catch(e){}
+}
+
+function aiSpeakQueue(items){
+  try{
+    if(!state.aiVoice || !("speechSynthesis" in window)) return;
+    const queue = (Array.isArray(items) ? items : [])
+      .map(it => ({text: cleanSpeechText(it.text), lang: it.lang || "en-IN", rate: it.rate || 0.92}))
+      .filter(it => it.text);
+    if(!queue.length) return;
+    aiStopSpeak();
+    const myGen = _aiSpeakGen;
+    let idx = 0;
+
+    const speakNext = () => {
+      if(myGen !== _aiSpeakGen || !state.aiVoice || idx >= queue.length){
+        _activeUtterance = null;
+        return;
+      }
+      const cur = queue[idx++];
+      const u = new SpeechSynthesisUtterance(cur.text);
+      _activeUtterance = u; // Prevent GC cutting off onend in iOS Safari
+      u.lang = cur.lang;
+      const matched = pickSpeechVoice(cur.lang);
+      if(matched) u.voice = matched;
+      u.rate = cur.rate;
+      u.pitch = 1.0;
+      u.volume = 1.0;
+      u.onend = () => {
+        if(myGen !== _aiSpeakGen) return;
+        setTimeout(speakNext, 180);
+      };
+      u.onerror = () => {
+        if(myGen !== _aiSpeakGen) return;
+        setTimeout(speakNext, 120);
+      };
+      window.speechSynthesis.speak(u);
+    };
+    speakNext();
+  }catch(e){}
+}
+
+function aiSpeakPair(enText, hiText){
+  const mode = normalizeAiLang(state.aiLang);
+  const items = [];
+  if(mode === "en" || mode === "both"){
+    if(enText) items.push({text: enText, lang: "en-IN", rate: 0.93});
+  }
+  if(mode === "hi" || mode === "both"){
+    if(hiText) items.push({text: hiText, lang: "hi-IN", rate: 0.92});
+  }
+  aiSpeakQueue(items);
+}
+
+function aiSpeak(text){
+  const isHi = normalizeAiLang(state.aiLang) === "hi";
+  aiSpeakQueue([{text, lang: isHi ? "hi-IN" : "en-IN", rate: 0.92}]);
+}
+
+function aiStopListen(){
+  _aiListening = false;
+  try{
+    if(_aiRecog){
+      _aiRecog.onresult = null;
+      _aiRecog.onerror = null;
+      _aiRecog.onend = null;
+      _aiRecog.stop();
+    }
+  }catch(e){}
+  _aiRecog = null;
+}
+
+function isSpeechRecogSupported(){
+  return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+}
+
+function aiLangSegHtml(extraClass=""){
+  const mode = normalizeAiLang(state.aiLang);
+  return `
+    <div class="ai-lang-seg ${extraClass}" role="group" aria-label="Voice Language">
+      <button type="button" class="ai-lang-btn ${mode==="en"?"active":""}" data-ailang="en">EN</button>
+      <button type="button" class="ai-lang-btn ${mode==="hi"?"active":""}" data-ailang="hi">हिन्दी</button>
+      <button type="button" class="ai-lang-btn ${mode==="both"?"active":""}" data-ailang="both">Both</button>
+    </div>`;
+}
+
+const AI_TOUR_STEPS = [
+  {
+    tab: "home",
+    titleEn: "1. Home — Live Plant Process Flow",
+    txtEn: "Welcome! I am Guru. Home shows live stock moving from Machine Shop to Fabrication, Powder Coating, and Fitting Shop, plus a 7-day chart. Tap any card to open it.",
+    titleHi: "1. होम — लाइव प्लांट प्रोसेस फ्लो",
+    txtHi: "नमस्ते! मैं गुरु हूँ। यह होम स्क्रीन है। यहाँ मशीन शॉप से फैब्रिकेशन, पाउडर कोटिंग और फिटिंग शॉप तक का लाइव स्टॉक दिखता है। किसी भी कार्ड पर टैप करके उसे खोलें।"
+  },
+  {
+    tab: "lots",
+    titleEn: "2. Lot Register — Create & Track Lots",
+    txtEn: "Select an assigned Target, choose Group and Quantity, and the app creates the 10-character Lot Number automatically. Download PDF or CSV from the top right.",
+    titleHi: "2. लॉट रजिस्टर — नए लॉट बनाएं",
+    txtHi: "टारगेट चुनें, ग्रुप और मात्रा डालें, और ऐप अपने आप 10 अंकों का लॉट नंबर बना देगा। ऊपर दाईं ओर से पीडीएफ या सीएसवी डाउनलोड करें।"
+  },
+  {
+    tab: "mc",
+    titleEn: "3. Submit Daily Shop Reports",
+    txtEn: "Open Machine Shop, Fabrication, Powder Coating, or Fitting Shop. Pick Lot or Model, choose Shift A or B, enter Body and Door quantities, and tap Submit.",
+    titleHi: "3. डेली शॉप रिपोर्ट सबमिट करें",
+    txtHi: "मशीन शॉप, फैब्रिकेशन, पाउडर कोटिंग या फिटिंग शॉप खोलें। लॉट या मॉडल चुनें, शिफ्ट ए या बी चुनें, बॉडी और डोर की मात्रा डालें और सबमिट करें।"
+  },
+  {
+    tab: "stock",
+    titleEn: "4. Shop Stock — Available Balance",
+    txtEn: "Shop Stock shows available Body and Door balance at every shop and model, helping prevent over-production.",
+    titleHi: "4. शॉप स्टॉक — उपलब्ध स्टॉक देखें",
+    txtHi: "शॉप स्टॉक टैब में हर शॉप और मॉडल का बचा हुआ बॉडी और डोर स्टॉक दिखता है, जिससे ओवर-प्रोडक्शन नहीं होता।"
+  },
+  {
+    tab: "reports",
+    titleEn: "5. Reports — Verify & Download PDF / CSV",
+    txtEn: "Managers verify pending entries here. Select Shop, Body or Door, and Weekly or Monthly period, then tap Print / Save Report PDF or Excel CSV.",
+    titleHi: "5. रिपोर्ट्स — वेरिफाई और पीडीएफ डाउनलोड करें",
+    txtHi: "मैनेजर यहाँ पेंडिंग रिपोर्ट वेरिफाई करते हैं। शॉप, बॉडी या डोर, और साप्ताहिक या मासिक अवधि चुनें, फिर पीडीएफ या एक्सेल सीएसवी बटन दबाएं।"
+  }
+];
+
+function renderTourBar(){
+  const existing = document.querySelector(".tour-bar");
+  if(existing) existing.remove();
+  if(state.tourStep < 0 || state.tourStep >= AI_TOUR_STEPS.length || !state.user) return;
+
+  const step = AI_TOUR_STEPS[state.tourStep];
+  const mode = normalizeAiLang(state.aiLang);
+  const isLast = state.tourStep === AI_TOUR_STEPS.length - 1;
+
+  const titleHtml = mode === "hi"
+    ? esc(step.titleHi)
+    : (mode === "en" ? esc(step.titleEn) : `${esc(step.titleEn)}<div style="font-size:13px;color:#9edbd2;font-weight:700;margin-top:2px">${esc(step.titleHi)}</div>`);
+
+  const txtHtml = mode === "hi"
+    ? `<div class="tour-txt">${esc(step.txtHi)}</div>`
+    : (mode === "en"
+        ? `<div class="tour-txt">${esc(step.txtEn)}</div>`
+        : `<div class="tour-txt">${esc(step.txtEn)}<div class="tour-txt-hi">${esc(step.txtHi)}</div></div>`);
+
+  const bar = document.createElement("div");
+  bar.className = "tour-bar no-print";
+  bar.innerHTML = `
+    <div class="tour-top" style="flex-wrap:wrap">
+      <span class="tour-step-pill">🤖 ${mode==="hi" ? "गुरु डेमो" : "Guru Demo"} ${state.tourStep + 1} / ${AI_TOUR_STEPS.length}</span>
+      <div style="display:flex;gap:5px;align-items:center">
+        ${aiLangSegHtml()}
+        <button type="button" class="sm" id="btnTourSpeak" title="Replay voice" style="background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.25);color:#fff;padding:0 8px">🔊</button>
+        <button type="button" class="sm" id="btnTourClose" title="Close" style="background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.25);color:#fff;padding:0 8px">✕</button>
+      </div>
+    </div>
+    <div class="tour-title">${titleHtml}</div>
+    ${txtHtml}
+    <div class="tour-actions">
+      <button type="button" class="sm" id="btnTourPrev" ${state.tourStep === 0 ? "disabled" : ""} style="background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.25);color:#fff">${mode==="hi" ? "← पीछे" : "← Back"}</button>
+      <button type="button" class="teal sm" id="btnTourNext">${isLast ? (mode==="hi" ? "✓ डेमो पूरा" : "✓ Finish Demo") : (mode==="hi" ? "अगला →" : "Next Step →")}</button>
+    </div>`;
+  document.body.appendChild(bar);
+
+  const speakCurrent = () => aiSpeakPair(step.titleEn + ". " + step.txtEn, step.titleHi + ". " + step.txtHi);
+  speakCurrent();
+
+  bar.querySelectorAll("[data-ailang]").forEach(btn => {
+    btn.onclick = () => {
+      saveUserAiPref(btn.dataset.ailang, state.aiVoice);
+      renderTourBar();
+      const fabSpan = document.querySelector("#btnAiFab span:last-child");
+      if(fabSpan) fabSpan.textContent = state.aiLang === "hi" ? "गुरु" : "Guru";
+    };
+  });
+  bar.querySelector("#btnTourSpeak").onclick = speakCurrent;
+  bar.querySelector("#btnTourClose").onclick = () => {
+    state.tourStep = -1;
+    aiStopSpeak();
+    bar.remove();
+  };
+  bar.querySelector("#btnTourPrev").onclick = () => {
+    if(state.tourStep > 0){
+      state.tourStep--;
+      goTourStep();
+    }
+  };
+  bar.querySelector("#btnTourNext").onclick = () => {
+    if(isLast){
+      state.tourStep = -1;
+      aiStopSpeak();
+      markUserSeenTour();
+      bar.remove();
+      render();
+      showSubmitPopup(
+        mode==="hi" ? "डेमो पूरा हुआ!" : "Demo Complete!",
+        mode==="hi" ? "मदद के लिए कभी भी गुरु पर टैप करें।" : "Guru is ready whenever you need help.",
+        mode==="hi" ? "🤖 गुरु तैयार है" : "Tap 🤖 Guru anytime"
+      );
+    }else{
+      state.tourStep++;
+      goTourStep();
+    }
+  };
+}
+
+function goTourStep(){
+  const step = AI_TOUR_STEPS[state.tourStep];
+  if(!step) return;
+  if(step.tab === "reports" && !canViewReports()){
+    state.tab = "home";
+  }else{
+    state.tab = step.tab;
+  }
+  state.menuOpen = false;
+  render();
+  renderTourBar();
+}
+
+function formatAiReplyText(ans){
+  const mode = normalizeAiLang(state.aiLang);
+  if(mode === "hi") return {html: `<div>${esc(ans.textHi)}</div>`, btnLabel: ans.labelHi || ans.labelEn || ""};
+  if(mode === "en") return {html: `<div>${esc(ans.textEn)}</div>`, btnLabel: ans.labelEn || ""};
+  return {
+    html: `<div>${esc(ans.textEn)}</div><div class="ai-msg-sep"></div><div>${esc(ans.textHi)}</div>`,
+    btnLabel: ans.labelEn && ans.labelHi ? `${ans.labelEn} / ${ans.labelHi}` : (ans.labelEn || ans.labelHi || "")
+  };
+}
+
+function getAiAnswer(query){
+  const raw = String(query || "").trim();
+  const q = raw.toLowerCase();
+  const hasAny = (words) => words.some(w => q.includes(w));
+
+  // Voice/Text command to switch language live
+  if(hasAny(["speak in hindi", "hindi me", "hindi mein", "only hindi", "switch to hindi", "हिंदी में", "हिन्दी में", "sirf hindi"])){
+    saveUserAiPref("hi", state.aiVoice);
+    return {
+      textEn: "Switched Guru to Hindi voice.",
+      textHi: "अब मैं केवल हिन्दी में बोलकर और लिखकर मदद करूँगा।",
+      goTab: null, labelEn: "", labelHi: "", langChanged: true
+    };
+  }
+  if(hasAny(["speak in english", "english me", "english mein", "only english", "switch to english", "इंग्लिश में", "अंग्रेजी में", "sirf english"])){
+    saveUserAiPref("en", state.aiVoice);
+    return {
+      textEn: "Switched Guru to English voice.",
+      textHi: "अब मैं केवल अंग्रेजी में बोलकर और लिखकर मदद करूँगा।",
+      goTab: null, labelEn: "", labelHi: "", langChanged: true
+    };
+  }
+  if(hasAny(["both language", "hindi and english", "english and hindi", "dono", "both mode", "दोनों भाषा", "दोनों में"])){
+    saveUserAiPref("both", state.aiVoice);
+    return {
+      textEn: "Guru is now set to Both English and Hindi.",
+      textHi: "अब गुरु अंग्रेजी और हिन्दी दोनों में बोलकर बताएगा।",
+      goTab: null, labelEn: "", labelHi: "", langChanged: true
+    };
+  }
+
+  // 1. Download PDF / CSV / Excel / Print (checked before generic "report")
+  if(hasAny(["download", "pdf", "csv", "excel", "print", "export", "डाउनलोड", "पीडीएफ", "एक्सेल", "सीएसवी", "प्रिंट", "nikale", "nikalna", "save report"])){
+    return {
+      textEn: "Open the Reports tab, choose Shop, Body or Door, and Weekly or Monthly period, then tap Print / Save Report PDF or Excel / CSV. Quick Export is also inside ☰ Menu.",
+      textHi: "रिपोर्ट डाउनलोड करने के लिए Reports टैब खोलें, शॉप, बॉडी या डोर, और साप्ताहिक या मासिक अवधि चुनें, फिर Print / Save Report PDF या Excel / CSV दबाएं। लॉट रजिस्टर PDF भी वहाँ उपलब्ध है।",
+      goTab: canViewReports() ? "reports" : "lots",
+      labelEn: canViewReports() ? "Open Reports →" : "Open Lot Register →",
+      labelHi: canViewReports() ? "रिपोर्ट्स खोलें →" : "लॉट रजिस्टर खोलें →"
+    };
+  }
+
+  // 2. Verify & Member Approval
+  if(hasAny(["verify", "approve", "pending", "member", "registration", "वेरिफाई", "मंजूरी", "पेंडिंग", "अप्रूव", "मेंबर"])){
+    return {
+      textEn: "Managers and Admins verify pending shop reports inside the Reports tab, and approve new members in ☰ Menu → 7. Members.",
+      textHi: "मैनेजर और एडमिन पेंडिंग शॉप रिपोर्ट Reports टैब में वेरिफाई करते हैं, और नए मेंबर को ☰ Menu → 7. Members से अप्रूव करते हैं।",
+      goTab: canViewReports() ? "reports" : "home",
+      labelEn: canViewReports() ? "Open Reports →" : "Go Home →",
+      labelHi: canViewReports() ? "रिपोर्ट्स खोलें →" : "होम पर जाएं →"
+    };
+  }
+
+  // 3. Lot Register
+  if(hasAny(["lot", "register", "serial", "group", "7k", "8k", "लॉट", "रजिस्टर", "सीरियल", "ग्रुप", "lot number", "lot kaise", "naye lot"])){
+    return {
+      textEn: "Open the Lots tab (Lot Register). Select an assigned Target, choose Group (like 7K) and Quantity, and the app auto-generates the 10-character Lot Number.",
+      textHi: "नया लॉट बनाने के लिए Lots टैब खोलें। पहले टारगेट चुनें, फिर ग्रुप (जैसे 7K) और मात्रा डालें। ऐप अपने आप 10 अंकों का लॉट नंबर बना देगा।",
+      goTab: "lots", labelEn: "Open Lot Register →", labelHi: "लॉट रजिस्टर खोलें →"
+    };
+  }
+
+  // 4. Targets
+  if(hasAny(["target", "goal", "assign", "टारगेट", "लक्ष्य", "असाइन"])){
+    return {
+      textEn: "Open ☰ Menu → 6. Targets to view or assign Body & Door production targets. Targets feed models into Lot Register.",
+      textHi: "प्रोडक्शन टारगेट देखने या असाइन करने के लिए ☰ Menu → 6. Targets खोलें। टारगेट से ही लॉट रजिस्टर में मॉडल जुड़ता है।",
+      goTab: "targets", labelEn: "Open 6. Targets →", labelHi: "6. टारगेट खोलें →"
+    };
+  }
+
+  // 5. Shop Stock & Process Flow
+  if(hasAny(["stock", "flow", "process", "work", "stage", "balance", "remaining", "स्टॉक", "फ्लो", "काम", "प्रक्रिया", "बचा", "kitna bacha", "kaise kaam"])){
+    return {
+      textEn: "The app follows 4 stages: 1. Machine Shop → 2. Fabrication → 3. Powder Coating → 4. Fitting Shop. Output from each shop automatically becomes available stock for the next.",
+      textHi: "ऐप 4 चरणों में काम करता है: 1. मशीन शॉप → 2. फैब्रिकेशन → 3. पाउडर कोटिंग → 4. फिटिंग शॉप। हर शॉप का उत्पादन अगली शॉप का उपलब्ध स्टॉक बन जाता है।",
+      goTab: "stock", labelEn: "Open Shop Stock →", labelHi: "शॉप स्टॉक खोलें →"
+    };
+  }
+
+  // 6. Password, OTP, Telegram, Profile
+  if(hasAny(["password", "pin", "otp", "telegram", "profile", "photo", "forgot", "पासवर्ड", "ओटीपी", "टेलीग्राम", "प्रोफाइल", "फोटो", "bhul"])){
+    return {
+      textEn: "Open ☰ Menu → My Profile to edit your photo, voice language, or Change Password. Link @TriveniUnit5Bot for private OTPs and approval alerts on Telegram.",
+      textHi: "फोटो, वॉइस भाषा या पासवर्ड बदलने के लिए ☰ Menu → My Profile खोलें। प्राइवेट OTP और अप्रूवल अलर्ट के लिए @TriveniUnit5Bot से जुड़ें।",
+      goTab: null, labelEn: "", labelHi: ""
+    };
+  }
+
+  // 7. Admin / Dark mode / Backup / Settings
+  if(hasAny(["admin", "setting", "role", "dark", "theme", "backup", "restore", "एडमिन", "सेटिंग", "रोल", "डार्क", "थीम", "बैकअप"])){
+    return {
+      textEn: "Tap the 🌙 icon at the top for Dark Mode. Admins manage Features, Roles, Custom Fields, Telegram, Logs, and Backups in ☰ Menu → Admin Control.",
+      textHi: "डार्क मोड के लिए ऊपर 🌙 बटन दबाएं। एडमिन Features, Roles, Fields, Telegram, Logs और Backup को ☰ Menu → Admin Control से संभाल सकते हैं।",
+      goTab: isAdmin() ? "admin" : "home",
+      labelEn: isAdmin() ? "Open Admin Control →" : "",
+      labelHi: isAdmin() ? "एडमिन कंट्रोल खोलें →" : ""
+    };
+  }
+
+  // 8. Submit daily shop reports
+  if(hasAny(["submit", "report", "entry", "fill", "enter", "रिपोर्ट", "सबमिट", "भर", "डाल", "एंट्री", "kaha dale", "kaise dale", "kaise bhare", "machine shop", "fabrication", "powder coating", "fitting shop"])){
+    return {
+      textEn: "To submit a report, open 1. Machine Shop, 2. Fabrication, 3. Powder Coating, or 4. Fitting Shop. Select Lot or Model, pick Shift A/B, enter Body & Door qty, and tap Submit.",
+      textHi: "डेली रिपोर्ट सबमिट करने के लिए 1. मशीन शॉप, 2. फैब्रिकेशन, 3. पाउडर कोटिंग या 4. फिटिंग शॉप खोलें। लॉट या मॉडल चुनें, शिफ्ट A या B चुनें, बॉडी और डोर की मात्रा डालकर Submit दबाएं।",
+      goTab: "mc", labelEn: "Open 1. Machine Shop →", labelHi: "1. मशीन शॉप खोलें →"
+    };
+  }
+
+  // 9. Greeting / Identity
+  if(hasAny(["who are you", "your name", "naam", "guru", "namaste", "नमस्ते", "गुरु", "कौन हो", "नाम"]) || ["hi","hello","hey","hlo"].includes(q)){
+    return {
+      textEn: "I am Guru, your Triveni PPC voice assistant. I speak both English and Hindi — switch anytime at the top.",
+      textHi: "मैं गुरु हूँ, आपका Triveni PPC वॉइस असिस्टेंट। मैं अंग्रेजी और हिन्दी दोनों बोलता हूँ — ऊपर से भाषा चुनें।",
+      goTab: null, labelEn: "", labelHi: ""
+    };
+  }
+
+  return {
+    textEn: "Ask Guru where to submit reports, download PDF/CSV, create lots, or tap Start Voice Demo. You can also say 'speak in Hindi' or 'speak in English'.",
+    textHi: "गुरु से पूछें कि रिपोर्ट कहाँ सबमिट करें, PDF कैसे डाउनलोड करें, लॉट कैसे बनाएं, या लाइव वॉइस डेमो शुरू करें।",
+    goTab: null, labelEn: "", labelHi: ""
+  };
+}
+
+function openAiGuideModal(keepChat=false){
+  const existing = document.querySelector(".ai-modal-bg");
+  if(existing) existing.remove();
+  aiStopSpeak();
+  aiStopListen();
+
+  if(state.user) loadUserAiPref(state.user);
+  const mode = normalizeAiLang(state.aiLang);
+  const isHi = mode === "hi";
+  const uName = state.user ? state.user.name : "";
+
+  const greetEn = `Hello ${uName}! I am Guru. Tap the mic to speak, ask a question, or start the 5-step demo.`;
+  const greetHi = `नमस्ते ${uName}! मैं गुरु हूँ। बोलकर पूछने के लिए माइक दबाएं, या 5-स्टेप लाइव डेमो शुरू करें।`;
+
+  if(!keepChat){
+    _aiChatHistory = [{role:"bot", ans:{textEn: greetEn, textHi: greetHi, goTab:null, labelEn:"", labelHi:""}}];
+  }
+
+  const chips = [
+    {q: isHi ? "रिपोर्ट कहाँ सबमिट करें?" : "Where to submit reports?", lbl: mode==="hi" ? "📝 रिपोर्ट सबमिट" : (mode==="en" ? "📝 Submit Report" : "📝 Submit / रिपोर्ट")},
+    {q: isHi ? "PDF कैसे डाउनलोड करें?" : "How to download PDF or CSV reports?", lbl: mode==="hi" ? "📄 PDF डाउनलोड" : (mode==="en" ? "📄 Download PDF" : "📄 PDF / डाउनलोड")},
+    {q: isHi ? "लॉट रजिस्टर कैसे काम करता है?" : "How does Lot Register work?", lbl: mode==="hi" ? "📋 लॉट रजिस्टर" : (mode==="en" ? "📋 Lot Register" : "📋 Lots / लॉट")},
+    {q: isHi ? "शॉप फ्लो और स्टॉक कैसे देखें?" : "How does shop flow and stock work?", lbl: mode==="hi" ? "🏭 स्टॉक फ्लो" : (mode==="en" ? "🏭 Shop Flow" : "🏭 Flow / स्टॉक")},
+    {q: isHi ? "रिपोर्ट वेरिफाई कैसे करें?" : "How to verify reports?", lbl: mode==="hi" ? "✓ वेरिफाई" : (mode==="en" ? "✓ Verify" : "✓ Verify / मंजूरी")}
+  ];
+
+  const missingHindiVoice = (mode === "hi" || mode === "both") && refreshAiVoices().length > 0 && !hasHindiVoice();
+  const micSupported = isSpeechRecogSupported();
+
+  const bg = document.createElement("div");
+  bg.className = "modal-bg ai-modal-bg no-print";
+  bg.innerHTML = `
+    <div class="modal-box ai-sheet">
+      <div class="card-hd" style="margin-bottom:0;gap:6px">
+        <div style="display:flex;align-items:center;gap:7px">
+          <span style="font-size:20px">🤖</span>
+          <h2 style="font-size:15px">${mode==="hi" ? "गुरु — AI गाइड" : (mode==="en" ? "Guru — AI Guide" : "Guru / गुरु")}</h2>
+        </div>
+        <div style="display:flex;gap:5px;align-items:center">
+          <button type="button" class="sm ${state.aiVoice ? "ok" : ""}" id="btnAiVoice" title="Toggle voice audio" style="padding:0 8px">${state.aiVoice ? "🔊" : "🔇"}</button>
+          <button type="button" class="sm" id="btnAiClose" title="Close" style="padding:0 9px">✕</button>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <span class="muted" style="font-weight:700">${isHi ? "वॉइस भाषा:" : "Voice Language:"}</span>
+        ${aiLangSegHtml()}
+      </div>
+
+      <button type="button" class="teal btn-block" id="btnStartDemo" style="height:40px;font-size:13.5px">${isHi ? "▶ गुरु लाइव वॉइस डेमो (5 स्टेप)" : (mode==="both" ? "▶ Start Guru Demo (EN + हिन्दी)" : "▶ Start Guru Voice Demo (5 Steps)")}</button>
+
+      <div class="ai-chat-box" id="aiChatBox"></div>
+
+      <div class="ai-chips">
+        ${chips.map(c => `<button type="button" class="ai-chip" data-q="${esc(c.q)}">${esc(c.lbl)}</button>`).join("")}
+      </div>
+
+      <div style="display:flex;gap:6px;align-items:center">
+        ${micSupported ? `<button type="button" class="ai-mic-btn" id="btnAiMic" title="${_aiMicLang==="hi-IN" ? "हिन्दी में बोलें" : "Speak in English"}">🎙</button>` : ""}
+        <input type="text" id="aiInput" placeholder="${isHi ? "गुरु से बोलकर या लिखकर पूछें..." : (mode==="both" ? "Ask in English or हिन्दी..." : "Ask Guru how to use the app...")}" style="margin:0;height:40px;flex:1">
+        <button type="button" class="teal sm" id="btnAiSend" style="height:40px;padding:0 13px">${isHi ? "पूछें" : "Ask"}</button>
+      </div>
+      <div class="ai-sub-note" id="aiStatusNote"></div>
+    </div>`;
+  document.body.appendChild(bg);
+
+  const chatBox = bg.querySelector("#aiChatBox");
+  const inp = bg.querySelector("#aiInput");
+  const statusNote = bg.querySelector("#aiStatusNote");
+  const micBtn = bg.querySelector("#btnAiMic");
+  const close = () => { aiStopSpeak(); aiStopListen(); bg.remove(); };
+
+  const renderStatusNote = (customMsg="") => {
+    if(!statusNote) return;
+    if(customMsg){
+      statusNote.textContent = customMsg;
+      return;
+    }
+    if(missingHindiVoice){
+      statusNote.textContent = isHi
+        ? "बेहतर हिन्दी आवाज़ के लिए डिवाइस Settings → Spoken Content / TTS में हिन्दी Voice डाउनलोड करें।"
+        : "Tip: Download a Hindi voice in device Spoken Content / TTS settings for clearer Hindi audio.";
+      return;
+    }
+    if(micSupported && mode === "both"){
+      const curLbl = _aiMicLang === "hi-IN" ? "हिन्दी (hi-IN)" : "English (en-IN)";
+      statusNote.innerHTML = `🎙 Mic: <b>${curLbl}</b> · <button type="button" class="ai-mic-lang-link" id="btnSwapMicLang">Switch to ${_aiMicLang==="hi-IN"?"English":"हिन्दी"}</button>`;
+      const sw = bg.querySelector("#btnSwapMicLang");
+      if(sw){
+        sw.onclick = () => {
+          _aiMicLang = _aiMicLang === "hi-IN" ? "en-IN" : "hi-IN";
+          if(micBtn) micBtn.title = _aiMicLang === "hi-IN" ? "हिन्दी में बोलें" : "Speak in English";
+          renderStatusNote();
+        };
+      }
+      return;
+    }
+    statusNote.textContent = "";
+  };
+  renderStatusNote();
+
+  const renderChatMsg = (item) => {
+    if(item.role === "usr"){
+      const uDiv = document.createElement("div");
+      uDiv.className = "ai-msg usr";
+      uDiv.textContent = item.text;
+      chatBox.appendChild(uDiv);
+      return;
+    }
+    const fmt = formatAiReplyText(item.ans);
+    const bDiv = document.createElement("div");
+    bDiv.className = "ai-msg bot";
+    bDiv.innerHTML = fmt.html + (item.ans.goTab ? `<button type="button" class="teal sm" style="margin-top:7px" data-aigo="${esc(item.ans.goTab)}">${esc(fmt.btnLabel)}</button>` : "");
+    chatBox.appendChild(bDiv);
+    const goBtn = bDiv.querySelector("[data-aigo]");
+    if(goBtn){
+      goBtn.onclick = () => {
+        state.tab = goBtn.dataset.aigo;
+        close();
+        render();
+      };
+    }
+  };
+
+  _aiChatHistory.forEach(renderChatMsg);
+  chatBox.scrollTop = chatBox.scrollHeight;
+
+  if(!keepChat){
+    aiSpeakPair(greetEn, greetHi);
+  }
+
+  const ask = (qText) => {
+    const q = String(qText || "").trim();
+    if(!q) return;
+    _aiChatHistory.push({role:"usr", text:q});
+    renderChatMsg({role:"usr", text:q});
+
+    const ans = getAiAnswer(q);
+    _aiChatHistory.push({role:"bot", ans});
+    renderChatMsg({role:"bot", ans});
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    if(ans.langChanged){
+      const fabSpan = document.querySelector("#btnAiFab span:last-child");
+      if(fabSpan) fabSpan.textContent = state.aiLang === "hi" ? "गुरु" : "Guru";
+      openAiGuideModal(true);
+      aiSpeakPair(ans.textEn, ans.textHi);
+      return;
+    }
+    aiSpeakPair(ans.textEn, ans.textHi);
+  };
+
+  bg.querySelectorAll("[data-ailang]").forEach(btn => {
+    btn.onclick = () => {
+      const nextLang = normalizeAiLang(btn.dataset.ailang);
+      saveUserAiPref(nextLang, state.aiVoice);
+      const fabSpan = document.querySelector("#btnAiFab span:last-child");
+      if(fabSpan) fabSpan.textContent = nextLang === "hi" ? "गुरु" : "Guru";
+      openAiGuideModal(true);
+      aiSpeakPair("English voice ready.", "हिन्दी आवाज़ तैयार है।");
+    };
+  });
+
+  if(micBtn){
+    micBtn.onclick = () => {
+      if(_aiListening){
+        aiStopListen();
+        micBtn.classList.remove("listening");
+        renderStatusNote();
+        return;
+      }
+      aiStopSpeak();
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if(!SR){
+        renderStatusNote(isHi ? "यह ब्राउज़र वॉइस माइक सपोर्ट नहीं करता।" : "Voice mic is not supported in this browser.");
+        return;
+      }
+      try{
+        const rec = new SR();
+        _aiRecog = rec;
+        _aiListening = true;
+        rec.lang = _aiMicLang || (isHi ? "hi-IN" : "en-IN");
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+        micBtn.classList.add("listening");
+        renderStatusNote(rec.lang === "hi-IN" ? "🎙 हिन्दी में बोलें... (सुन रहा हूँ)" : "🎙 Listening in English / Hinglish...");
+        rec.onresult = (ev) => {
+          const transcript = ev && ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
+          aiStopListen();
+          micBtn.classList.remove("listening");
+          renderStatusNote();
+          if(transcript) ask(transcript);
+        };
+        rec.onerror = (ev) => {
+          aiStopListen();
+          micBtn.classList.remove("listening");
+          const code = ev && ev.error ? ev.error : "";
+          renderStatusNote(code === "not-allowed"
+            ? (isHi ? "कृपया माइक्रोफ़ोन की अनुमति (Allow) दें।" : "Please allow microphone permission in browser settings.")
+            : (isHi ? "आवाज़ साफ सुनाई नहीं दी — दोबारा टैप करें।" : "Could not hear clearly — tap mic and try again."));
+        };
+        rec.onend = () => {
+          _aiListening = false;
+          micBtn.classList.remove("listening");
+        };
+        rec.start();
+      }catch(e){
+        aiStopListen();
+        micBtn.classList.remove("listening");
+        renderStatusNote(isHi ? "माइक्रोफ़ोन शुरू नहीं हो सका।" : "Could not start microphone.");
+      }
+    };
+  }
+
+  bg.querySelector("#btnAiClose").onclick = close;
+  bg.onclick = e => { if(e.target === bg) close(); };
+  bg.querySelector("#btnAiVoice").onclick = () => {
+    saveUserAiPref(state.aiLang, !state.aiVoice);
+    if(!state.aiVoice) aiStopSpeak();
+    const vb = bg.querySelector("#btnAiVoice");
+    vb.textContent = state.aiVoice ? "🔊" : "🔇";
+    vb.className = "sm " + (state.aiVoice ? "ok" : "");
+  };
+  bg.querySelector("#btnStartDemo").onclick = () => {
+    markUserSeenTour();
+    aiStopListen();
+    bg.remove();
+    state.tourStep = 0;
+    goTourStep();
+  };
+  bg.querySelectorAll(".ai-chip").forEach(ch => {
+    ch.onclick = () => ask(ch.dataset.q);
+  });
+  bg.querySelector("#btnAiSend").onclick = () => {
+    ask(inp.value);
+    inp.value = "";
+  };
+  inp.onkeydown = e => {
+    if(e.key === "Enter"){ ask(inp.value); inp.value = ""; }
+  };
+}
+
 loadState();
 render();
 </script>
 </body>
 </html>
+index.html
+Displaying index.html.
