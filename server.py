@@ -49,7 +49,21 @@ GEMINI_CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-helium", "gemini-3.8-flas
 GEMINI_STT_MODELS = ["gemini-3.5-flash-lite", "gemini-helium", "gemini-3.8-flash", "gemini-2.5-flash-lite"]
 AI_MAX_AUDIO_BYTES = 2 * 1024 * 1024  # 2 MB cap (~10s mobile clip is ~50-200 KB)
 AI_RATE_LIMIT_PER_MIN = 12  # per-user guard for free-tier RPM
-AI_VALID_TABS = {"home", "mc", "fab", "nc", "fit", "lots", "stock", "targets", "reports", "members", "admin"}
+AI_VALID_TABS = {
+    "home", "mc", "fab", "nc", "fit", "lots", "stock", "targets", "reports", "members", "admin",
+    "complaints", "attendance", "leaves", "wip", "backup", "qc", "downtime", "handover", "notices"
+}
+AI_TAB_MODULE_MAP = {
+    "complaints": "plant_complaints",
+    "attendance": "staff_attendance",
+    "leaves": "staff_leave",
+    "wip": "wip_stage_handover",
+    "backup": "staff_backup_coverage",
+    "qc": "qc_rework",
+    "downtime": "machine_downtime",
+    "handover": "shift_handover",
+    "notices": "plant_notice_board",
+}
 _ai_rate_lock = threading.Lock()
 _ai_user_reqs = {}
 _ai_feedback_lock = threading.Lock()
@@ -58,12 +72,12 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-s8"
-APP_UPDATE_TITLE = "Shift Handover, Plant Notice Board & Dynamic Plant Command Dashboard"
+APP_VERSION = "2026.12.29-p3"
+APP_UPDATE_TITLE = "Inside-Plant AI Voice Assistant (Module-Aware & Role-Safe)"
 APP_UPDATE_NOTES = (
-    "• Added Staff Shift Handover Log (Pending Jobs, Machine/Tool Issues & Next-Shift Priority per department with IST timestamps).\n"
-    "• Added Plant Notice Board with Admin/Manager circulars, Pin to Top, and per-staff Seen/Read receipt tracking.\n"
-    "• Upgraded Home to the Dynamic Live Plant Command Dashboard — live KPI cards automatically show/hide based on Admin module toggles."
+    "• Added Admin ON/OFF module toggle for AI Voice Assistant (ai_assistant) with backend 403 route protection.\n"
+    "• Upgraded Vani with live module-aware Inside-Plant Operations context (Production, Complaints, Staff Attendance, Leaves, Backup Coverage, QC, Downtime, WIP, Shift Handover & Notices) with strict role privacy.\n"
+    "• Redesigned Vani into a sleek slide-up bottom sheet with dynamic role-aware Quick-Ask chips and pulsing SVG voice controls."
 )
 
 NOTICE_CATEGORIES = ("Factory Circular", "Overtime Instruction", "Safety Alert", "Holiday Notice", "General")
@@ -120,6 +134,7 @@ DEFAULT_PLANT_MODULES = [
     ("shift_handover",         "Shift Handover Notes",          "Shift A to Shift B supervisor handover logs and pending items",     {}),
     ("plant_notice_board",     "Plant Notice Board",            "Pinned inside-plant circulars and operational notices for staff",   {}),
     ("telegram_module_alerts", "Telegram Module Alerts",        "Send automated Telegram alerts for enabled plant modules",          {"notifyComplaints": True, "notifyLeave": True, "notifyDowntime": True}),
+    ("ai_assistant",           "AI Voice Assistant (Vani)",     "Bilingual Hindi/English inside-plant voice & chat assistant for staff", {}),
 ]
 PLANT_MODULE_META = {k: {"label": lbl, "description": desc, "defaultConfig": cfg} for k, lbl, desc, cfg in DEFAULT_PLANT_MODULES}
 
@@ -893,7 +908,7 @@ def api_health():
 def api_public_roles():
     data, _, _ = get_or_init_state()
     roles = data.get("roles") or DEFAULT_ROLES
-    return jsonify({"roles": roles})
+    return jsonify({"roles": roles, "aiEnabled": is_module_enabled("ai_assistant")})
 
 
 @app.route("/api/telegram/check-link", methods=["GET"])
@@ -2043,6 +2058,29 @@ def api_telegram_broadcast():
 
 
 
+def is_module_enabled(module_key):
+    key = str(module_key or "").strip()
+    if not key:
+        return False
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT is_enabled FROM module_settings WHERE module_key = ?", (key,)
+        ).fetchone()
+    return bool(row and int(row[0]) == 1)
+
+
+def require_module(module_key):
+    """Reusable Flask route guard: blocks access with HTTP 403 when Admin disables a module."""
+    def decorator(fn):
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            if not is_module_enabled(module_key):
+                return jsonify({"error": "Module disabled by Admin"}), 403
+            return fn(*args, **kwargs)
+        return wrapper
+    return decorator
+
+
 # === VANI HYBRID AI (GOOGLE AI STUDIO / GEMINI FREE TIER: AUDIO STT + CHAT + FEEDBACK) ===
 def _get_gemini_api_key(data=None):
     env_key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -2087,6 +2125,9 @@ def _ai_norm_model(m):
 def _ai_tab_allowed(data, actor, tab_key):
     if not tab_key or tab_key not in AI_VALID_TABS:
         return None
+    mod_k = AI_TAB_MODULE_MAP.get(tab_key)
+    if mod_k and not is_module_enabled(mod_k):
+        return "home"
     if tab_key == "admin" and actor.get("role") != "admin":
         return "home"
     if tab_key == "members" and not (
@@ -2101,12 +2142,24 @@ def _ai_tab_allowed(data, actor, tab_key):
 
 
 def _build_ai_plant_context(data, actor):
-    """Build a compact, role-gated, PII-free live plant summary for Gemini."""
-    today = now_ist().strftime("%Y-%m-%d")
+    """Build a compact, module-aware, role-gated, PII-free Inside-Plant Operations snapshot for Vani."""
+    now_dt = now_ist()
+    today = now_dt.strftime("%Y-%m-%d")
     features = data.get("features") if isinstance(data.get("features"), dict) else {}
     must_ver = bool(features.get("requireVerifiedForDownstream", False))
     use_buf = bool(features.get("enableBufferOpeningStock", True))
 
+    flags, _ = get_active_modules_map()
+    enabled_mods = [k for k, v in flags.items() if v]
+    disabled_mods = [k for k, v in flags.items() if not v]
+
+    actor_role = str(actor.get("role") or "supervisor").strip().lower()
+    actor_uid = str(actor.get("id") or "").strip()
+    actor_name = str(actor.get("name") or "Staff").strip()
+    actor_dept = _staff_department_label(actor)
+    is_mgr_or_admin = actor_role in ("admin", "manager") or _user_has_perm(data, actor, "approveMembers")
+
+    # ---- 1. PRODUCTION (ALWAYS ACTIVE) ----
     lots = [l for l in (data.get("lots") or []) if isinstance(l, dict) and not l.get("archived")]
     subs = [s for s in (data.get("submissions") or []) if isinstance(s, dict) and not s.get("reverted")]
     targets = [t for t in (data.get("targets") or []) if isinstance(t, dict)]
@@ -2159,145 +2212,340 @@ def _build_ai_plant_context(data, actor):
         own_b, own_d = shop_model_tot(shop_k, model_n, False)
         open_b, open_d = up_b + bf_b, up_d + bf_d
         return {
-            "openBody": open_b, "openDoor": open_d,
             "doneBody": own_b, "doneDoor": own_d,
             "availBody": max(0, open_b - own_b),
             "availDoor": max(0, open_d - own_d),
         }
 
-    active_lots_info = []
     mc_tot_b = mc_tot_d = mc_done_b = mc_done_d = mc_rem_b = mc_rem_d = 0
-    achieved_lots_count = 0
-    models_seen = set()
-
+    active_lots_cnt = 0
     for l in lots:
         lb = _ai_whole(l.get("bodyQty"))
         ld = _ai_whole(l.get("doorQty"))
         mcb, mcd = shop_lot_tot("mc", l.get("id"), False)
-        mc_ver_in_b, mc_ver_in_d = shop_lot_tot("mc", l.get("id"), must_ver)
-        f_bf_b = f_bf_d = 0
-        if use_buf:
-            bf_l = buf_map.get(f"fab_lot__{l.get('id')}")
-            if isinstance(bf_l, dict):
-                f_bf_b = _ai_whole(bf_l.get("bodyQty"))
-                f_bf_d = _ai_whole(bf_l.get("doorQty"))
         fbb, fbd = shop_lot_tot("fab", l.get("id"), False)
-        f_open_b, f_open_d = mc_ver_in_b + f_bf_b, mc_ver_in_d + f_bf_d
-        is_mc_done = (lb > 0 or ld > 0) and mcb >= lb and mcd >= ld
-        is_fully_done = is_mc_done and fbb >= lb and fbd >= ld
-        if l.get("model"):
-            models_seen.add(_ai_norm_model(l.get("model")))
-        if is_fully_done:
-            achieved_lots_count += 1
+        if (lb > 0 or ld > 0) and mcb >= lb and mcd >= ld and fbb >= lb and fbd >= ld:
             continue
+        active_lots_cnt += 1
         mc_tot_b += lb
         mc_tot_d += ld
         mc_done_b += mcb
         mc_done_d += mcd
         mc_rem_b += max(0, lb - mcb)
         mc_rem_d += max(0, ld - mcd)
-        if len(active_lots_info) < 15:
-            active_lots_info.append({
-                "lot": str(l.get("lotRangeLabel") or l.get("lotStart") or ""),
-                "model": _ai_norm_model(l.get("model")),
-                "qtyB": lb, "qtyD": ld,
-                "mcDoneB": mcb, "mcDoneD": mcd,
-                "mcRemB": max(0, lb - mcb), "mcRemD": max(0, ld - mcd),
-                "fabDoneB": fbb, "fabDoneD": fbd,
-                "fabAvailB": max(0, f_open_b - fbb), "fabAvailD": max(0, f_open_d - fbd),
-            })
-
-    for s in subs:
-        if s.get("model"):
-            models_seen.add(_ai_norm_model(s.get("model")))
-    for t in targets:
-        if t.get("model"):
-            models_seen.add(_ai_norm_model(t.get("model")))
 
     fab_all = downstream_avail("fab")
     nc_all = downstream_avail("nc")
     fit_all = downstream_avail("fit")
-    bottlenecks = []
-    for label, stats in [("Fabrication", fab_all), ("Powder Coating", nc_all), ("Fitting Shop", fit_all)]:
-        if stats["availBody"] >= 100 or stats["availDoor"] >= 100:
-            bottlenecks.append(f"{label} (B:{stats['availBody']}, D:{stats['availDoor']})")
 
-    today_out = {k: {"A_B": 0, "A_D": 0, "B_B": 0, "B_D": 0} for k in ("mc", "fab", "nc", "fit")}
+    target_b = sum(_ai_whole(t.get("bodyQty")) for t in targets) or mc_tot_b
+    target_d = sum(_ai_whole(t.get("doorQty")) for t in targets) or mc_tot_d
+    ach_pct = min(100, int(round((fit_all["doneBody"] / target_b) * 100))) if target_b > 0 else 0
+
+    today_out = {k: {"shiftA_B": 0, "shiftA_D": 0, "shiftB_B": 0, "shiftB_D": 0} for k in ("mc", "fab", "nc", "fit")}
     for s in subs:
         if s.get("date") == today and s.get("shop") in today_out:
-            sh = "B" if s.get("shift") == "B" else "A"
+            sh = "shiftB" if s.get("shift") == "B" else "shiftA"
             today_out[s["shop"]][f"{sh}_B"] += _ai_whole(s.get("bodyQty"))
             today_out[s["shop"]][f"{sh}_D"] += _ai_whole(s.get("doorQty"))
 
-    model_stocks = []
-    for m in sorted(models_seen):
-        if not m:
-            continue
-        m_mc = shop_model_tot("mc", m, False)
-        m_fab = downstream_avail("fab", m)
-        m_nc = downstream_avail("nc", m)
-        m_fit = downstream_avail("fit", m)
-        if any([m_mc[0], m_mc[1], m_fab["availBody"], m_fab["availDoor"], m_nc["availBody"], m_nc["availDoor"], m_fit["availBody"], m_fit["availDoor"]]):
-            model_stocks.append({
-                "model": m,
-                "mcDone": f"B{m_mc[0]}/D{m_mc[1]}",
-                "fabAvail": f"B{m_fab['availBody']}/D{m_fab['availDoor']}",
-                "ncAvail": f"B{m_nc['availBody']}/D{m_nc['availDoor']}",
-                "fitAvail": f"B{m_fit['availBody']}/D{m_fit['availDoor']}",
-            })
-        if len(model_stocks) >= 18:
-            break
-
-    alloc_by_t = {}
-    for l in lots:
-        tid = l.get("targetId")
-        if tid:
-            cur = alloc_by_t.get(tid, [0, 0])
-            cur[0] += _ai_whole(l.get("bodyQty"))
-            cur[1] += _ai_whole(l.get("doorQty"))
-            alloc_by_t[tid] = cur
-    open_targets = []
-    for t in targets:
-        ab, ad = alloc_by_t.get(t.get("id"), [0, 0])
-        rem_b = max(0, _ai_whole(t.get("bodyQty")) - ab)
-        rem_d = max(0, _ai_whole(t.get("doorQty")) - ad)
-        if max(rem_b, rem_d) > 0 and len(open_targets) < 10:
-            open_targets.append({"model": _ai_norm_model(t.get("model")), "remB": rem_b, "remD": rem_d, "due": str(t.get("dueDate") or "")})
+    bottlenecks = []
+    for label, stats in [("Fabrication", fab_all), ("Powder Coating", nc_all), ("Fitting Shop", fit_all)]:
+        if stats["availBody"] >= 100 or stats["availDoor"] >= 100:
+            bottlenecks.append(f"{label} (B:{stats['availBody']}/D:{stats['availDoor']})")
 
     ctx = {
-        "today": today,
-        "userRole": str(actor.get("role") or "user"),
-        "userName": str(actor.get("name") or "User"),
-        "permissions": {
-            "submitReports": _user_has_perm(data, actor, "submitReports"),
-            "registerLots": _user_has_perm(data, actor, "registerLots"),
-            "verifyReports": _user_has_perm(data, actor, "verifyReports"),
-            "assignTargets": _user_has_perm(data, actor, "assignTargets"),
-            "viewMembers": _user_has_perm(data, actor, "viewMembers"),
-            "approveMembers": _user_has_perm(data, actor, "approveMembers"),
-            "modifyMembers": _user_has_perm(data, actor, "modifyMembers"),
-            "viewReports": _user_has_perm(data, actor, "viewReports"),
+        "todayIst": today,
+        "nowIst": now_dt.strftime("%I:%M %p IST"),
+        "user": {
+            "name": actor_name,
+            "role": actor_role,
+            "department": actor_dept,
+            "isAdminOrManager": is_mgr_or_admin,
         },
-        "summary": {
-            "activeLots": len(lots) - achieved_lots_count,
-            "achievedLots": achieved_lots_count,
-            "machineShop": {"plannedB": mc_tot_b, "plannedD": mc_tot_d, "doneB": mc_done_b, "doneD": mc_done_d, "remB": mc_rem_b, "remD": mc_rem_d},
-            "fabrication": fab_all,
-            "powderCoating": nc_all,
-            "fittingShop": fit_all,
+        "enabledModules": enabled_mods,
+        "disabledModules": disabled_mods,
+        "production": {
+            "activeLots": active_lots_cnt,
+            "targetBody": target_b,
+            "targetDoor": target_d,
+            "achievedBody": fit_all["doneBody"],
+            "achievedDoor": fit_all["doneDoor"],
+            "achievedPct": ach_pct,
+            "todayOutputByShop": today_out,
+            "shopBalances": {
+                "machineShopRem": f"B{mc_rem_b}/D{mc_rem_d}",
+                "fabricationAvail": f"B{fab_all['availBody']}/D{fab_all['availDoor']}",
+                "powderCoatingAvail": f"B{nc_all['availBody']}/D{nc_all['availDoor']}",
+                "fittingAvail": f"B{fit_all['availBody']}/D{fit_all['availDoor']}",
+            },
             "bottlenecks": bottlenecks,
         },
-        "todayOutput": today_out,
-        "activeLots": active_lots_info,
-        "modelStock": model_stocks,
-        "openTargets": open_targets,
     }
-    if _user_has_perm(data, actor, "viewReports") or _user_has_perm(data, actor, "verifyReports"):
-        ctx["summary"]["pendingVerifications"] = sum(1 for s in subs if not s.get("verified"))
-    if _user_has_perm(data, actor, "approveMembers"):
-        ctx["summary"]["pendingMembers"] = sum(
-            1 for u in (data.get("users") or []) if isinstance(u, dict) and u.get("pending")
-        )
+
+    if is_mgr_or_admin or _user_has_perm(data, actor, "verifyReports"):
+        ctx["production"]["pendingVerifications"] = sum(1 for s in subs if not s.get("verified"))
+
+    # ---- 2. PLANT COMPLAINTS (ONLY IF ENABLED) ----
+    if flags.get("plant_complaints"):
+        try:
+            with get_conn() as conn:
+                c_rows = conn.execute(
+                    """
+                    SELECT id, machine_or_station, department, category, priority, status, assigned_to
+                    FROM plant_complaints
+                    WHERE status IN ('Open', 'In-Progress')
+                    ORDER BY CASE priority WHEN 'Line-Stoppage' THEN 0 WHEN 'Urgent' THEN 1 ELSE 2 END, id DESC
+                    LIMIT 12
+                    """
+                ).fetchall()
+                tot_act = conn.execute(
+                    "SELECT COUNT(*) FROM plant_complaints WHERE status IN ('Open', 'In-Progress')"
+                ).fetchone()[0]
+                tot_urg = conn.execute(
+                    "SELECT COUNT(*) FROM plant_complaints WHERE status IN ('Open', 'In-Progress') AND priority = 'Urgent'"
+                ).fetchone()[0]
+                tot_stop = conn.execute(
+                    "SELECT COUNT(*) FROM plant_complaints WHERE status IN ('Open', 'In-Progress') AND priority = 'Line-Stoppage'"
+                ).fetchone()[0]
+            ctx["complaints"] = {
+                "activeCount": int(tot_act or 0),
+                "urgentCount": int(tot_urg or 0),
+                "lineStoppageCount": int(tot_stop or 0),
+                "topOpen": [
+                    {
+                        "id": r[0], "machine": r[1], "department": r[2],
+                        "category": r[3], "priority": r[4], "status": r[5],
+                    }
+                    for r in c_rows[:5]
+                ],
+            }
+        except Exception:
+            pass
+
+    # ---- 3. STAFF ATTENDANCE (ONLY IF ENABLED; ROLE-GATED) ----
+    if flags.get("staff_attendance"):
+        try:
+            _, att_recs, att_sum, _, past_cutoff = _evaluate_daily_attendance(data, today)
+            my_att = next((r for r in att_recs if r["user_id"] == actor_uid), None)
+            if is_mgr_or_admin:
+                absent_list = [f"{r['staff_name']} ({r['department']})" for r in att_recs if r["status"] == "Absent"][:10]
+                leave_list = [f"{r['staff_name']} ({r['department']})" for r in att_recs if r["status"] == "On Leave"][:10]
+                not_in_list = [f"{r['staff_name']} ({r['department']})" for r in att_recs if r["status"] == "Not Checked In"][:8]
+                ctx["staffAttendance"] = {
+                    "scope": "plant_wide_staff",
+                    "totalStaff": att_sum["totalStaff"],
+                    "onDuty": att_sum["onDuty"],
+                    "present": att_sum["present"],
+                    "late": att_sum["late"],
+                    "halfDay": att_sum["halfDay"],
+                    "onLeave": att_sum["onLeave"],
+                    "absent": att_sum["absent"],
+                    "notCheckedIn": att_sum["notCheckedIn"],
+                    "pastCutoff": past_cutoff,
+                    "absentStaff": absent_list,
+                    "onLeaveStaff": leave_list,
+                    "notCheckedInStaff": not_in_list,
+                }
+            else:
+                ctx["staffAttendance"] = {
+                    "scope": "self_only",
+                    "myStatus": my_att["status"] if my_att else "Not Checked In",
+                    "myCheckIn": my_att["check_in_ist"] if my_att else "",
+                    "myCheckOut": my_att["check_out_ist"] if my_att else "",
+                }
+        except Exception:
+            pass
+
+    # ---- 4. STAFF LEAVE (ONLY IF ENABLED; ROLE-GATED) ----
+    if flags.get("staff_leave"):
+        try:
+            with get_conn() as conn:
+                if is_mgr_or_admin:
+                    p_rows = conn.execute(
+                        """
+                        SELECT id, staff_name, department, leave_type, from_date, to_date, total_days
+                        FROM staff_leaves WHERE status = 'Pending'
+                        ORDER BY id DESC LIMIT 8
+                        """
+                    ).fetchall()
+                    p_cnt = conn.execute("SELECT COUNT(*) FROM staff_leaves WHERE status = 'Pending'").fetchone()[0]
+                    ctx["staffLeave"] = {
+                        "scope": "approval_queue",
+                        "pendingCount": int(p_cnt or 0),
+                        "pendingList": [
+                            {
+                                "id": r[0], "staff": r[1], "department": r[2],
+                                "type": r[3], "from": r[4], "to": r[5], "days": r[6],
+                            }
+                            for r in p_rows[:5]
+                        ],
+                    }
+                else:
+                    m_rows = conn.execute(
+                        """
+                        SELECT id, leave_type, from_date, to_date, total_days, status, reviewed_by
+                        FROM staff_leaves WHERE staff_id = ?
+                        ORDER BY id DESC LIMIT 4
+                        """,
+                        (actor_uid,),
+                    ).fetchall()
+                    ctx["staffLeave"] = {
+                        "scope": "self_only",
+                        "myRecentLeaves": [
+                            {
+                                "id": r[0], "type": r[1], "from": r[2], "to": r[3],
+                                "days": r[4], "status": r[5], "reviewedBy": r[6] or "",
+                            }
+                            for r in m_rows
+                        ],
+                    }
+        except Exception:
+            pass
+
+    # ---- 5. STAFF BACKUP COVERAGE (ONLY IF ENABLED) ----
+    if flags.get("staff_backup_coverage"):
+        try:
+            bk = _evaluate_backup_coverage(data, today)
+            unattended = []
+            for o in bk.get("ownerships", []):
+                if o.get("needs_backup"):
+                    if is_mgr_or_admin:
+                        unattended.append(f"{o['shop_name']} ({o['line_name']}) — {o['primary_staff_name']} {o['primary_status']}")
+                    else:
+                        unattended.append(f"{o['shop_name']} ({o['line_name']})")
+            ctx["backupCoverage"] = {
+                "needsBackupCount": int(bk.get("needsBackupCount", 0)),
+                "coveredCount": int(bk.get("coveredCount", 0)),
+                "unattendedShops": unattended[:6],
+            }
+        except Exception:
+            pass
+
+    # ---- 6. QC & REWORK (ONLY IF ENABLED) ----
+    if flags.get("qc_rework"):
+        try:
+            with get_conn() as conn:
+                q_pend = conn.execute("SELECT COUNT(*) FROM qc_rework_logs WHERE status = 'Pending Rework'").fetchone()[0]
+                q_rew = conn.execute("SELECT COUNT(*) FROM qc_rework_logs WHERE status = 'Reworked'").fetchone()[0]
+                q_rows = conn.execute(
+                    """
+                    SELECT model_or_batch, defect_type, department, qty, status
+                    FROM qc_rework_logs WHERE status != 'Cleared'
+                    ORDER BY id DESC LIMIT 4
+                    """
+                ).fetchall()
+            ctx["qcRework"] = {
+                "pendingReworkCount": int(q_pend or 0),
+                "reworkedAwaitingClearance": int(q_rew or 0),
+                "openTotal": int((q_pend or 0) + (q_rew or 0)),
+                "recentOpen": [
+                    {"model": r[0], "defect": r[1], "department": r[2], "qty": r[3], "status": r[4]}
+                    for r in q_rows
+                ],
+            }
+        except Exception:
+            pass
+
+    # ---- 7. MACHINE DOWNTIME (ONLY IF ENABLED) ----
+    if flags.get("machine_downtime"):
+        try:
+            now_ts = int(now_dt.timestamp())
+            with get_conn() as conn:
+                d_rows = conn.execute(
+                    """
+                    SELECT machine_id, department, start_ts, total_minutes, status, work_date
+                    FROM machine_downtime_logs
+                    WHERE status = 'Open' OR work_date = ?
+                    ORDER BY CASE status WHEN 'Open' THEN 0 ELSE 1 END, id DESC
+                    LIMIT 25
+                    """,
+                    (today,),
+                ).fetchall()
+            open_machines = []
+            today_mins = 0
+            for r in d_rows:
+                mins = int(r[3] or 0)
+                if r[4] == "Open":
+                    mins = max(1, int(round(max(0, now_ts - int(r[2] or now_ts)) / 60.0)))
+                    open_machines.append({"machine": r[0], "department": r[1], "openMinutes": mins})
+                if r[5] == today or r[4] == "Open":
+                    today_mins += mins
+            ctx["machineDowntime"] = {
+                "openCount": len(open_machines),
+                "todayTotalMinutes": today_mins,
+                "activeMachines": open_machines[:5],
+            }
+        except Exception:
+            pass
+
+    # ---- 8. WIP STAGE HANDOVER (ONLY IF ENABLED) ----
+    if flags.get("wip_stage_handover"):
+        try:
+            with get_conn() as conn:
+                w_rows = conn.execute(
+                    """
+                    SELECT from_stage, to_stage, model_or_batch, sent_qty
+                    FROM wip_handovers WHERE status = 'Pending'
+                    ORDER BY id DESC LIMIT 6
+                    """
+                ).fetchall()
+                w_cnt = conn.execute("SELECT COUNT(*) FROM wip_handovers WHERE status = 'Pending'").fetchone()[0]
+                w_units = conn.execute("SELECT COALESCE(SUM(sent_qty), 0) FROM wip_handovers WHERE status = 'Pending'").fetchone()[0]
+            ctx["wipHandover"] = {
+                "pendingCount": int(w_cnt or 0),
+                "pendingUnits": int(w_units or 0),
+                "recentPending": [f"{r[0]}->{r[1]}: {r[2]} ({r[3]})" for r in w_rows[:4]],
+            }
+        except Exception:
+            pass
+
+    # ---- 9. SHIFT HANDOVER (ONLY IF ENABLED) ----
+    if flags.get("shift_handover"):
+        try:
+            with get_conn() as conn:
+                sh_cnt = conn.execute("SELECT COUNT(*) FROM shift_handovers WHERE work_date = ?", (today,)).fetchone()[0]
+                sh_rows = conn.execute(
+                    """
+                    SELECT department, shift_name, next_shift_priority, pending_jobs
+                    FROM shift_handovers
+                    ORDER BY id DESC LIMIT 3
+                    """
+                ).fetchall()
+            ctx["shiftHandover"] = {
+                "todayCount": int(sh_cnt or 0),
+                "latestNotes": [
+                    {"department": r[0], "shift": r[1], "priority": (r[2] or "")[:90], "pending": (r[3] or "")[:70]}
+                    for r in sh_rows
+                ],
+            }
+        except Exception:
+            pass
+
+    # ---- 10. PLANT NOTICE BOARD (ONLY IF ENABLED) ----
+    if flags.get("plant_notice_board"):
+        try:
+            unread_cnt = _get_unread_notices_count(actor_uid)
+            with get_conn() as conn:
+                n_rows = conn.execute(
+                    """
+                    SELECT n.title, n.category, n.is_pinned,
+                           EXISTS(SELECT 1 FROM plant_notice_reads r WHERE r.notice_id = n.id AND r.user_id = ?) AS is_read
+                    FROM plant_notices n
+                    ORDER BY n.is_pinned DESC, n.id DESC LIMIT 4
+                    """,
+                    (actor_uid,),
+                ).fetchall()
+            ctx["plantNotices"] = {
+                "unreadCount": unread_cnt,
+                "latest": [
+                    {"title": r[0], "category": r[1], "pinned": bool(r[2]), "read": bool(r[3])}
+                    for r in n_rows
+                ],
+            }
+        except Exception:
+            pass
+
     return ctx
 
 
@@ -2426,10 +2674,10 @@ def _call_gemini_stt(api_key, audio_bytes, mime_type, lang):
               else "Transcribe accurately in English, Hindi, or Hinglish as spoken.")
     )
     prompt = (
-        f"You are a speech-to-text transcriber for Triveni Almirah PPC factory app. {lang_hint} "
-        "Common words: Machine Shop, Fabrication, Powder Coating, Fitting Shop, Lot Register, Shift A, Shift B, "
-        "7K00011226, 8K, Urvashi, Mohini, Gomti, Swati, Ganga, Bhagyalaxmi, Kadambari, Malti, Tijori, Annapurna, Rani, "
-        "body, door, stock, pending, verify, report, PDF. "
+        f"You are a speech-to-text transcriber for the Triveni Almirah Inside-Plant Operations app. {lang_hint} "
+        "Common words: Machine Shop, Fabrication, Pre-Treatment, Powder Coating, Fitting Shop, Assembly, Packing, "
+        "Shift A, Shift B, complaints, urgent, line stoppage, attendance, absent, on leave, backup coverage, "
+        "QC rework, machine downtime, shift handover, notice board, WIP handover, body, door, target, Urvashi, Mohini, Gomti. "
         "Return ONLY the exact spoken transcript with no extra words, quotes, or explanation."
     )
     payload = {
@@ -2472,6 +2720,7 @@ def api_ai_status():
     key, source = _get_gemini_api_key(data)
     resp = {
         "configured": bool(key),
+        "aiEnabled": is_module_enabled("ai_assistant"),
         "sttReady": bool(key),
         "source": source,
         "provider": "gemini",
@@ -2545,6 +2794,7 @@ def api_ai_test():
 
 
 @app.route("/api/ai/stt", methods=["POST"])
+@require_module("ai_assistant")
 def api_ai_stt():
     data, _, _ = get_or_init_state()
     actor = _get_current_user(data)
@@ -2580,6 +2830,7 @@ def api_ai_stt():
 
 
 @app.route("/api/ai/public-chat", methods=["POST"])
+@require_module("ai_assistant")
 def api_ai_public_chat():
     """Plant-data-free public Vani endpoint for Login, Registration, and Password Reset help."""
     client_ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "guest").split(",")[0].strip()
@@ -2600,7 +2851,7 @@ def api_ai_public_chat():
     history = body.get("history") if isinstance(body.get("history"), list) else []
 
     sys_prompt = (
-        "You are Vani (वाणी), the friendly bilingual (English + Hindi) onboarding assistant for the Triveni Almirah PPC app login and registration pages.\n"
+        "You are Vani (वाणी), the friendly bilingual (English + Hindi/Hinglish) onboarding assistant for the Triveni Almirah Inside-Plant Operations app (Plant Staff only).\n"
         "You ONLY help new and existing members with:\n"
         "1. New Registration steps: Enter Full Name -> 10-digit Mobile No. -> check auto-filled User ID -> tap '1. Link @TriveniUnit5Bot' and tap Start in Telegram, return and tap Verify -> tap '2. Join Plant Telegram Group' -> tap '3. Send OTP for Verification', enter the 6-digit OTP sent privately by @TriveniUnit5Bot and tap Verify OTP -> select Shop, Role, Working Line (Body / Door / Both, or leave unassigned to pick on first login), set a 4+ character password -> Submit Registration.\n"
         "2. Approval: After submitting, Admin or Manager approves the account and sends a private Telegram confirmation message.\n"
@@ -2654,6 +2905,7 @@ def api_ai_public_chat():
 
 
 @app.route("/api/ai/chat", methods=["POST"])
+@require_module("ai_assistant")
 def api_ai_chat():
     data, _, _ = get_or_init_state()
     actor = _get_current_user(data)
@@ -2677,13 +2929,16 @@ def api_ai_chat():
 
     plant_ctx = _build_ai_plant_context(data, actor)
     sys_prompt = (
-        "You are Vani (वाणी), the helpful bilingual (English + Hindi) factory voice assistant for Triveni Almirah PPC.\n"
-        "Use ONLY the live JSON plant snapshot below for numbers, stock, lots, targets, and permissions.\n"
-        "Never invent numbers or lot codes. If data is missing, state it clearly.\n"
-        "Never reveal passwords, PINs, mobile numbers, or tokens.\n"
-        "Reply concisely (1-2 short sentences per language, ideal for spoken voice readout).\n"
+        "You are Vani (वाणी), the Inside-Plant Operations voice assistant for Triveni Almirah plant staff (supervisors, incharges, managers, admins).\n"
+        "SCOPE RULES (STRICT):\n"
+        "- Focus strictly on Inside-Plant Operations (Production, Complaints, Staff GPS Attendance, Staff Leave, Shop Backup Coverage, QC Rework, Machine Downtime, WIP Handover, Shift Handover, and Plant Notice Board).\n"
+        "- NEVER mention or invent Raw Material Stock, Purchase Orders, vendor invoices, or shop-floor worker/operator roll-calls.\n"
+        "- Use ONLY the enabled modules present in LIVE_PLANT_JSON below. If the user asks about a module listed in disabledModules, politely state it is currently switched OFF by Admin.\n"
+        "- ROLE PRIVACY: If user.isAdminOrManager is false, NEVER guess or share other staff members' attendance or leave details—answer only using their own status and general shop operations.\n"
+        "- Never invent numbers, machine IDs, or names. Never reveal passwords, PINs, mobile numbers, or tokens.\n"
+        "- VOICE-FRIENDLY STYLE: Keep replies crisp, natural, and shop-floor friendly (2-3 short lines max per language unless asked for details).\n"
         "Return ONLY valid JSON with keys:\n"
-        '{"textEn":"concise English answer","textHi":"संक्षिप्त हिन्दी (Devanagari) उत्तर","goTab":"home|mc|fab|nc|fit|lots|stock|targets|reports|members|admin|null","labelEn":"short button label or empty","labelHi":"छोटा बटन लेबल या खाली"}\n'
+        '{"textEn":"concise English answer","textHi":"संक्षिप्त, स्वाभाविक हिन्दी/हिंग्लिश (Devanagari) उत्तर","goTab":"home|mc|fab|nc|fit|lots|stock|targets|complaints|attendance|leaves|wip|backup|qc|downtime|handover|notices|reports|members|admin|null","labelEn":"short button label or empty","labelHi":"छोटा बटन लेबल या खाली"}\n'
         f"Active tab: {active_tab}. Preferred user language: {lang}.\n"
         f"LIVE_PLANT_JSON={json.dumps(plant_ctx, ensure_ascii=False, separators=(',', ':'))}"
     )
@@ -2728,6 +2983,7 @@ def api_ai_chat():
 
 
 @app.route("/api/ai/feedback", methods=["POST"])
+@require_module("ai_assistant")
 def api_ai_feedback():
     data, _, _ = get_or_init_state()
     actor = _get_current_user(data)
@@ -2759,29 +3015,6 @@ def api_ai_feedback():
 
 
 # ---------------- ADMIN MODULE CONTROL CENTER ----------------
-
-def is_module_enabled(module_key):
-    key = str(module_key or "").strip()
-    if not key:
-        return False
-    with get_conn() as conn:
-        row = conn.execute(
-            "SELECT is_enabled FROM module_settings WHERE module_key = ?", (key,)
-        ).fetchone()
-    return bool(row and int(row[0]) == 1)
-
-
-def require_module(module_key):
-    """Reusable Flask route guard: blocks access with HTTP 403 when Admin disables a module."""
-    def decorator(fn):
-        @wraps(fn)
-        def wrapper(*args, **kwargs):
-            if not is_module_enabled(module_key):
-                return jsonify({"error": "Module disabled by Admin"}), 403
-            return fn(*args, **kwargs)
-        return wrapper
-    return decorator
-
 
 def _parse_module_config_json(raw_val):
     try:
