@@ -58,13 +58,16 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-s7"
-APP_UPDATE_TITLE = "WIP Handover, Backup Coverage, QC Rework & Machine Downtime"
+APP_VERSION = "2026.12.29-s8"
+APP_UPDATE_TITLE = "Shift Handover, Plant Notice Board & Dynamic Plant Command Dashboard"
 APP_UPDATE_NOTES = (
-    "• Added WIP Stage Handover (Fabrication -> Pre-Treatment -> Powder Coating -> Assembly -> Packing) with receipt confirmation & numeric shop strength.\n"
-    "• Added Staff Shop Ownership & Backup Coverage with live 'Needs Backup' alerts when primary staff is Absent/On Leave.\n"
-    "• Added QC & Rework Log (with compressed photo proof & Pending Rework -> Reworked -> Cleared workflow) and Machine Downtime Register (auto-linked to Complaints + standalone mode)."
+    "• Added Staff Shift Handover Log (Pending Jobs, Machine/Tool Issues & Next-Shift Priority per department with IST timestamps).\n"
+    "• Added Plant Notice Board with Admin/Manager circulars, Pin to Top, and per-staff Seen/Read receipt tracking.\n"
+    "• Upgraded Home to the Dynamic Live Plant Command Dashboard — live KPI cards automatically show/hide based on Admin module toggles."
 )
+
+NOTICE_CATEGORIES = ("Factory Circular", "Overtime Instruction", "Safety Alert", "Holiday Notice", "General")
+HANDOVER_SHIFTS = ("Shift A", "Shift B", "General")
 
 WIP_STAGES = ("Fabrication", "Pre-Treatment", "Powder Coating", "Assembly", "Packing")
 BACKUP_SHOPS = (
@@ -480,6 +483,44 @@ def init_db():
                 logged_by TEXT NOT NULL DEFAULT '',
                 work_date TEXT NOT NULL DEFAULT '',
                 updated_at_ist TEXT NOT NULL DEFAULT ''
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS shift_handovers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                department TEXT NOT NULL,
+                shift_name TEXT NOT NULL DEFAULT 'Shift A',
+                pending_jobs TEXT NOT NULL,
+                machine_issues TEXT NOT NULL DEFAULT '',
+                next_shift_priority TEXT NOT NULL,
+                submitted_by TEXT NOT NULL,
+                submitted_by_id TEXT NOT NULL DEFAULT '',
+                submitted_at_ist TEXT NOT NULL,
+                work_date TEXT NOT NULL DEFAULT ''
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS plant_notices (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT 'Factory Circular',
+                body TEXT NOT NULL,
+                is_pinned INTEGER NOT NULL DEFAULT 0,
+                posted_by TEXT NOT NULL,
+                posted_by_id TEXT NOT NULL DEFAULT '',
+                posted_at_ist TEXT NOT NULL,
+                work_date TEXT NOT NULL DEFAULT ''
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS plant_notice_reads (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                notice_id INTEGER NOT NULL,
+                user_id TEXT NOT NULL,
+                staff_name TEXT NOT NULL,
+                department TEXT NOT NULL DEFAULT 'Plant Management',
+                read_at_ist TEXT NOT NULL,
+                UNIQUE(notice_id, user_id)
             )
         """)
         conn.commit()
@@ -2856,8 +2897,12 @@ def api_active_modules():
     pending_leaves = 0
     if flags.get("staff_leave") and _can_review_leaves(data, actor):
         pending_leaves = _get_pending_leaves_count()
+    cmp_active, cmp_urgent = (0, 0)
+    if flags.get("plant_complaints"):
+        cmp_active, cmp_urgent = _get_complaints_quick_counts()
     counts = {
-        "activeComplaints": _get_active_complaints_count() if flags.get("plant_complaints") else 0,
+        "activeComplaints": cmp_active,
+        "urgentComplaints": cmp_urgent,
         "onDutyToday": att_on_duty,
         "totalStaff": att_total,
         "pendingLeaves": pending_leaves,
@@ -2865,6 +2910,8 @@ def api_active_modules():
         "needsBackupCount": _get_needs_backup_count(data) if flags.get("staff_backup_coverage") else 0,
         "pendingQcCount": _get_pending_qc_count() if flags.get("qc_rework") else 0,
         "openDowntimeCount": _get_open_downtime_count() if flags.get("machine_downtime") else 0,
+        "todayHandovers": _get_today_handovers_count() if flags.get("shift_handover") else 0,
+        "unreadNotices": _get_unread_notices_count(actor.get("id", "")) if flags.get("plant_notice_board") else 0,
     }
     return jsonify({"ok": True, "modules": flags, "configs": configs, "counts": counts})
 
@@ -3009,6 +3056,17 @@ def _get_active_complaints_count():
             "SELECT COUNT(*) FROM plant_complaints WHERE status IN ('Open', 'In-Progress')"
         ).fetchone()
     return int(row[0]) if row else 0
+
+
+def _get_complaints_quick_counts():
+    with get_conn() as conn:
+        act = conn.execute(
+            "SELECT COUNT(*) FROM plant_complaints WHERE status IN ('Open', 'In-Progress')"
+        ).fetchone()[0]
+        urg = conn.execute(
+            "SELECT COUNT(*) FROM plant_complaints WHERE status IN ('Open', 'In-Progress') AND priority IN ('Urgent', 'Line-Stoppage')"
+        ).fetchone()[0]
+    return int(act or 0), int(urg or 0)
 
 
 def _row_to_complaint(r):
@@ -5717,6 +5775,411 @@ def api_fix_machine_downtime(did):
     save_doc("ppc/state", data)
 
     return jsonify({"ok": True, "item": rec, "openDowntimeCount": _get_open_downtime_count()})
+
+
+# ---------------- SECTION 8A: STAFF SHIFT HANDOVER LOG (PLANT STAFF ONLY) ----------------
+
+def _get_today_handovers_count():
+    today_iso = now_ist().strftime("%Y-%m-%d")
+    with get_conn() as conn:
+        row = conn.execute("SELECT COUNT(*) FROM shift_handovers WHERE work_date = ?", (today_iso,)).fetchone()
+    return int(row[0]) if row else 0
+
+
+def _row_to_shift_handover(r):
+    return {
+        "id": r[0],
+        "department": r[1],
+        "shift_name": r[2],
+        "pending_jobs": r[3] or "",
+        "machine_issues": r[4] or "",
+        "next_shift_priority": r[5] or "",
+        "submitted_by": r[6] or "",
+        "submitted_by_id": r[7] or "",
+        "submitted_at_ist": r[8] or "",
+        "work_date": r[9] or "",
+    }
+
+
+@app.route("/api/shift-handovers", methods=["GET"])
+@require_module("shift_handover")
+def api_list_shift_handovers():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    dept = str(request.args.get("department", "")).strip()
+    date_f = str(request.args.get("date", "")).strip()
+
+    where = []
+    params = []
+    if dept:
+        where.append("department = ?")
+        params.append(dept)
+    if date_f and re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_f):
+        where.append("work_date = ?")
+        params.append(date_f)
+
+    sql = (
+        "SELECT id, department, shift_name, pending_jobs, machine_issues, next_shift_priority, "
+        "submitted_by, submitted_by_id, submitted_at_ist, work_date FROM shift_handovers"
+    )
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    sql += " ORDER BY id DESC LIMIT 200"
+
+    with get_conn() as conn:
+        rows = conn.execute(sql, tuple(params)).fetchall()
+
+    items = [_row_to_shift_handover(r) for r in rows]
+    return jsonify({
+        "ok": True,
+        "shifts": list(HANDOVER_SHIFTS),
+        "todayCount": _get_today_handovers_count(),
+        "handovers": items,
+    })
+
+
+@app.route("/api/shift-handovers", methods=["POST"])
+@require_module("shift_handover")
+def api_create_shift_handover():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    body = request.get_json(silent=True) or {}
+    department = str(body.get("department", "")).strip()[:80]
+    shift_name = str(body.get("shift_name", "Shift A") or "Shift A").strip()[:30]
+    pending_jobs = str(body.get("pending_jobs", "")).strip()[:1000]
+    machine_issues = str(body.get("machine_issues", "")).strip()[:1000]
+    next_priority = str(body.get("next_shift_priority", "")).strip()[:1000]
+
+    if not department:
+        return jsonify({"error": "Select the Department."}), 400
+    if shift_name not in HANDOVER_SHIFTS:
+        shift_name = "Shift A"
+    if len(pending_jobs) < 2:
+        return jsonify({"error": "Enter Pending Jobs (or 'None' if clear)."}), 400
+    if len(next_priority) < 2:
+        return jsonify({"error": "Enter Priority for Next Shift."}), 400
+
+    now_dt = now_ist()
+    ts_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+    work_date = now_dt.strftime("%Y-%m-%d")
+    sub_by = str(actor.get("name") or actor.get("loginId") or "Supervisor").strip()
+    sub_uid = str(actor.get("id", "")).strip()
+
+    with get_conn() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO shift_handovers (
+                department, shift_name, pending_jobs, machine_issues, next_shift_priority,
+                submitted_by, submitted_by_id, submitted_at_ist, work_date
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (department, shift_name, pending_jobs, machine_issues, next_priority, sub_by, sub_uid, ts_ist, work_date),
+        )
+        new_id = cur.lastrowid
+        row = conn.execute(
+            """
+            SELECT id, department, shift_name, pending_jobs, machine_issues, next_shift_priority,
+                   submitted_by, submitted_by_id, submitted_at_ist, work_date
+            FROM shift_handovers WHERE id = ?
+            """,
+            (new_id,),
+        ).fetchone()
+        conn.commit()
+
+    rec = _row_to_shift_handover(row)
+    data.setdefault("audit", []).insert(0, {
+        "id": f"sh_{int(time.time()*1000)}",
+        "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+        "by": f"{sub_by} ({actor.get('role', '')})",
+        "action": "Shift Handover Submitted",
+        "shop": department,
+        "ref": f"#{new_id} · {shift_name}",
+        "detail": next_priority[:120],
+    })
+    data["audit"] = data["audit"][:350]
+    data.setdefault("notifications", []).insert(0, {
+        "id": f"nf_sh_{int(time.time()*1000)}",
+        "type": "update",
+        "title": f"Shift Handover — {department} ({shift_name})",
+        "detail": f"Priority: {next_priority[:140]}\nPending: {pending_jobs[:120]}",
+        "roles": None,
+        "by": sub_by,
+        "byId": sub_uid,
+        "at": now_dt.strftime("%I:%M %p"),
+        "date": work_date,
+        "readBy": [sub_uid],
+    })
+    data["notifications"] = data["notifications"][:80]
+    save_doc("ppc/state", data)
+
+    return jsonify({"ok": True, "handover": rec, "todayCount": _get_today_handovers_count()}), 201
+
+
+# ---------------- SECTION 8B: PLANT NOTICE BOARD (PIN + PER-STAFF SEEN/READ TRACKING) ----------------
+
+def _can_manage_notices(data, actor):
+    if not actor:
+        return False
+    return actor.get("role") in ("admin", "manager") or _user_has_perm(data, actor, "approveMembers")
+
+
+def _get_unread_notices_count(user_id):
+    uid_v = str(user_id or "").strip()
+    if not uid_v:
+        return 0
+    with get_conn() as conn:
+        row = conn.execute(
+            """
+            SELECT COUNT(*) FROM plant_notices n
+            WHERE NOT EXISTS (
+                SELECT 1 FROM plant_notice_reads r
+                WHERE r.notice_id = n.id AND r.user_id = ?
+            )
+            """,
+            (uid_v,),
+        ).fetchone()
+    return int(row[0]) if row else 0
+
+
+@app.route("/api/notices", methods=["GET"])
+@require_module("plant_notice_board")
+def api_list_notices():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    my_uid = str(actor.get("id", "")).strip()
+    can_manage = _can_manage_notices(data, actor)
+    staff_list = _get_plant_staff_list(data)
+    total_staff = len(staff_list)
+
+    with get_conn() as conn:
+        n_rows = conn.execute(
+            """
+            SELECT id, title, category, body, is_pinned, posted_by, posted_by_id, posted_at_ist, work_date
+            FROM plant_notices
+            ORDER BY is_pinned DESC, id DESC
+            LIMIT 120
+            """
+        ).fetchall()
+        r_rows = conn.execute(
+            """
+            SELECT notice_id, user_id, staff_name, department, read_at_ist
+            FROM plant_notice_reads
+            ORDER BY id DESC
+            """
+        ).fetchall()
+
+    reads_by_nid = {}
+    for rr in r_rows:
+        reads_by_nid.setdefault(rr[0], []).append({
+            "user_id": rr[1],
+            "staff_name": rr[2],
+            "department": rr[3],
+            "read_at_ist": rr[4],
+        })
+
+    items = []
+    unread_cnt = 0
+    for nr in n_rows:
+        nid = nr[0]
+        readers = reads_by_nid.get(nid, [])
+        reader_ids = {x["user_id"] for x in readers}
+        i_read = my_uid in reader_ids
+        if not i_read:
+            unread_cnt += 1
+        item = {
+            "id": nid,
+            "title": nr[1],
+            "category": nr[2],
+            "body": nr[3],
+            "is_pinned": bool(nr[4]),
+            "posted_by": nr[5],
+            "posted_by_id": nr[6],
+            "posted_at_ist": nr[7],
+            "work_date": nr[8],
+            "is_read": i_read,
+            "seen_count": len(reader_ids),
+            "total_staff": total_staff,
+        }
+        if can_manage:
+            item["readers"] = readers
+            item["unread_staff"] = [
+                {"user_id": s["user_id"], "staff_name": s["staff_name"], "department": s["department"]}
+                for s in staff_list if s["user_id"] not in reader_ids
+            ]
+        items.append(item)
+
+    return jsonify({
+        "ok": True,
+        "canPost": can_manage,
+        "categories": list(NOTICE_CATEGORIES),
+        "unreadCount": unread_cnt,
+        "totalStaff": total_staff,
+        "notices": items,
+    })
+
+
+@app.route("/api/notices", methods=["POST"])
+@require_module("plant_notice_board")
+def api_create_notice():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or not _can_manage_notices(data, actor):
+        return jsonify({"error": "Only Admin or Manager can post plant notices."}), 403
+
+    body = request.get_json(silent=True) or {}
+    title = str(body.get("title", "")).strip()[:140]
+    category = str(body.get("category", "Factory Circular")).strip()
+    message = str(body.get("body", "")).strip()[:2000]
+    is_pinned = 1 if bool(body.get("is_pinned", False)) else 0
+
+    if len(title) < 3:
+        return jsonify({"error": "Enter a Notice Title (min 3 characters)."}), 400
+    if category not in NOTICE_CATEGORIES:
+        category = "Factory Circular"
+    if len(message) < 3:
+        return jsonify({"error": "Enter the Notice message details."}), 400
+
+    now_dt = now_ist()
+    ts_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+    work_date = now_dt.strftime("%Y-%m-%d")
+    actor_name = str(actor.get("name") or actor.get("loginId") or "Admin").strip()
+    actor_uid = str(actor.get("id", "")).strip()
+    actor_dept = _staff_department_label(actor)
+
+    with get_conn() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO plant_notices (
+                title, category, body, is_pinned, posted_by, posted_by_id, posted_at_ist, work_date
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (title, category, message, is_pinned, actor_name, actor_uid, ts_ist, work_date),
+        )
+        new_id = cur.lastrowid
+        # Auto-mark poster as having read their own notice
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO plant_notice_reads (notice_id, user_id, staff_name, department, read_at_ist)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (new_id, actor_uid, actor_name, actor_dept, ts_ist),
+        )
+        conn.commit()
+
+    data.setdefault("audit", []).insert(0, {
+        "id": f"nt_{int(time.time()*1000)}",
+        "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+        "by": f"{actor_name} ({actor.get('role', '')})",
+        "action": "Plant Notice Posted",
+        "shop": category,
+        "ref": f"#{new_id} · {title[:50]}",
+        "detail": "Pinned" if is_pinned else "Standard",
+    })
+    data["audit"] = data["audit"][:350]
+    data.setdefault("notifications", []).insert(0, {
+        "id": f"nf_nt_{int(time.time()*1000)}",
+        "type": "update",
+        "title": f"{'📌 ' if is_pinned else '📢 '}{category}: {title}",
+        "detail": message[:160],
+        "roles": None,
+        "by": actor_name,
+        "byId": actor_uid,
+        "at": now_dt.strftime("%I:%M %p"),
+        "date": work_date,
+        "readBy": [actor_uid],
+    })
+    data["notifications"] = data["notifications"][:80]
+    save_doc("ppc/state", data)
+
+    _send_module_telegram_alert(
+        f"{category}: {title}",
+        message[:600],
+        actor_name=actor_name,
+        category="update",
+    )
+
+    return jsonify({"ok": True, "id": new_id, "unreadCount": _get_unread_notices_count(actor_uid)}), 201
+
+
+@app.route("/api/notices/<int:nid>/read", methods=["POST"])
+@require_module("plant_notice_board")
+def api_mark_notice_read(nid):
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    uid_v = str(actor.get("id", "")).strip()
+    staff_name = str(actor.get("name") or actor.get("loginId") or "Staff").strip()
+    dept = _staff_department_label(actor)
+    ts_ist = now_ist().strftime("%d/%m/%Y, %I:%M:%S %p IST")
+
+    with get_conn() as conn:
+        exists = conn.execute("SELECT id FROM plant_notices WHERE id = ?", (nid,)).fetchone()
+        if not exists:
+            return jsonify({"error": "Notice not found."}), 404
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO plant_notice_reads (notice_id, user_id, staff_name, department, read_at_ist)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (nid, uid_v, staff_name, dept, ts_ist),
+        )
+        seen_cnt = conn.execute(
+            "SELECT COUNT(DISTINCT user_id) FROM plant_notice_reads WHERE notice_id = ?", (nid,)
+        ).fetchone()[0]
+        conn.commit()
+
+    return jsonify({
+        "ok": True,
+        "notice_id": nid,
+        "seen_count": int(seen_cnt or 0),
+        "unreadCount": _get_unread_notices_count(uid_v),
+    })
+
+
+@app.route("/api/notices/<int:nid>/pin", methods=["POST"])
+@require_module("plant_notice_board")
+def api_toggle_notice_pin(nid):
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or not _can_manage_notices(data, actor):
+        return jsonify({"error": "Only Admin or Manager can pin or unpin notices."}), 403
+
+    with get_conn() as conn:
+        row = conn.execute("SELECT is_pinned FROM plant_notices WHERE id = ?", (nid,)).fetchone()
+        if not row:
+            return jsonify({"error": "Notice not found."}), 404
+        new_pin = 0 if int(row[0]) == 1 else 1
+        conn.execute("UPDATE plant_notices SET is_pinned = ? WHERE id = ?", (new_pin, nid))
+        conn.commit()
+    return jsonify({"ok": True, "is_pinned": bool(new_pin)})
+
+
+@app.route("/api/notices/<int:nid>", methods=["DELETE"])
+@require_module("plant_notice_board")
+def api_delete_notice(nid):
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or not _can_manage_notices(data, actor):
+        return jsonify({"error": "Only Admin or Manager can delete notices."}), 403
+
+    with get_conn() as conn:
+        cur = conn.execute("DELETE FROM plant_notices WHERE id = ?", (nid,))
+        conn.execute("DELETE FROM plant_notice_reads WHERE notice_id = ?", (nid,))
+        conn.commit()
+    if cur.rowcount == 0:
+        return jsonify({"error": "Notice not found."}), 404
+    return jsonify({"ok": True})
 
 
 @app.route("/api/backup", methods=["GET"])

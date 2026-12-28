@@ -1379,6 +1379,50 @@ body.dark .ops-card.st-ok{border-left-color:var(--ok)}
 .dt-mins-badge.open{background:var(--bad-bg);color:var(--bad);border-color:#f3bcbc}
 .dt-mins-badge.fixed{background:var(--ok-bg);color:var(--ok);border-color:#b2e2c6}
 
+/* === SECTION 8: DYNAMIC LIVE PLANT COMMAND DASHBOARD, SHIFT HANDOVER & NOTICE BOARD === */
+.cmd-grid{
+  display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px;
+}
+@media (max-width:420px){.cmd-grid{grid-template-columns:1fr}}
+.cmd-card{
+  background:var(--card);border:1.5px solid var(--line);border-left:4px solid var(--teal);
+  border-radius:14px;padding:11px 12px;box-shadow:var(--shadow);cursor:pointer;
+  display:flex;flex-direction:column;justify-content:space-between;gap:6px;
+  transition:transform .12s ease,border-color .16s ease,box-shadow .16s ease;
+}
+.cmd-card:hover{border-color:var(--teal);transform:translateY(-2px);box-shadow:0 6px 18px rgba(12,35,60,.09)}
+.cmd-card.span2{grid-column:span 2}
+@media (max-width:420px){.cmd-card.span2{grid-column:span 1}}
+.cmd-card.tone-bad{border-left-color:var(--bad)}
+.cmd-card.tone-warn{border-left-color:var(--warn)}
+.cmd-card.tone-ok{border-left-color:var(--ok)}
+.cmd-card.tone-purple{border-left-color:#8b5cf6}
+body.dark .cmd-card{background:linear-gradient(180deg,#132036 0%,#0f1a2c 100%);border-color:#23324a}
+body.dark .cmd-card.tone-bad{border-left-color:var(--bad)}
+body.dark .cmd-card.tone-warn{border-left-color:var(--warn)}
+body.dark .cmd-card.tone-ok{border-left-color:var(--ok)}
+body.dark .cmd-card.tone-purple{border-left-color:#a78bfa}
+.cmd-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.cmd-lbl{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);display:flex;align-items:center;gap:5px}
+.cmd-val{font-size:16.5px;font-weight:800;color:var(--brand);font-variant-numeric:tabular-nums;line-height:1.2}
+.cmd-sub{font-size:11.5px;color:var(--muted);line-height:1.3}
+.notice-card{
+  border:1px solid var(--line);border-left:4px solid var(--teal);
+  border-radius:14px;padding:12px 13px;background:var(--card);margin-bottom:9px;
+  box-shadow:var(--shadow);
+}
+.notice-card.pinned{border-left-color:#f59e0b;background:linear-gradient(180deg,var(--card) 0%,var(--warn-bg) 100%)}
+.notice-card.unread{border-left-color:var(--bad)}
+body.dark .notice-card{background:#0f1a2c;border-color:#23324a}
+body.dark .notice-card.pinned{background:linear-gradient(180deg,#152338 0%,rgba(245,158,11,.1) 100%);border-left-color:#fbbf24}
+body.dark .notice-card.unread{border-left-color:var(--bad)}
+.notice-body{font-size:13px;color:var(--text);margin:7px 0;line-height:1.5;white-space:pre-line}
+.seen-list{
+  margin-top:8px;padding:9px 10px;border-radius:10px;
+  background:var(--input);border:1px solid var(--line);font-size:12px;
+}
+body.dark .seen-list{background:#0c1524;border-color:#2c3e5a}
+
 </style>
 </head>
 <body>
@@ -1634,6 +1678,8 @@ const APP_ICONS = {
   wip: `<path class="ic-fill" d="M4 7h12l-3-3M20 17H8l3 3"/><path d="M4 7h15"/><path d="M15 3l4 4-4 4"/><path d="M20 17H5"/><path d="M9 13l-4 4 4 4"/>`,
   backup: `<path class="ic-fill" d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><circle cx="12" cy="10" r="2.2"/><path d="M8.5 16c.6-1.8 2-2.8 3.5-2.8s2.9 1 3.5 2.8"/>`,
   qc: `<circle class="ic-fill" cx="11" cy="11" r="7"/><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/><path d="M8.2 11.2l2 2 3.8-4"/>`,
+  handover: `<rect class="ic-fill" x="4" y="3.5" width="16" height="17" rx="2"/><rect x="4" y="3.5" width="16" height="17" rx="2"/><line x1="8" y1="8.5" x2="16" y2="8.5"/><line x1="8" y1="12.5" x2="16" y2="12.5"/><line x1="8" y1="16.5" x2="12.5" y2="16.5"/>`,
+  notices: `<path class="ic-fill" d="M4 10v4h3.5l5.5 4V6L7.5 10z"/><path d="M4 10v4h3.5l5.5 4V6L7.5 10H4z"/><path d="M16.5 8.5a4.5 4.5 0 0 1 0 7"/><path d="M19 6a8 8 0 0 1 0 12"/>`,
   downtime: `<circle class="ic-fill" cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.8 1.8"/><path d="M9.5 2.5h5"/><path d="M12 2.5V5"/>`,
   leave: `<rect class="ic-fill" x="3.5" y="5" width="17" height="15.5" rx="2.5"/><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><line x1="8" y1="2.8" x2="8" y2="6.6"/><line x1="16" y1="2.8" x2="16" y2="6.6"/><line x1="3.5" y1="10" x2="20.5" y2="10"/><path d="M9.2 14.8l2 2 3.8-3.8"/>`,
   attendance: `<path class="ic-fill" d="M12 2.5a6.8 6.8 0 0 0-6.8 6.8c0 4.9 6.8 12.2 6.8 12.2s6.8-7.3 6.8-12.2A6.8 6.8 0 0 0 12 2.5z"/><path d="M12 2.5a6.8 6.8 0 0 0-6.8 6.8c0 4.9 6.8 12.2 6.8 12.2s6.8-7.3 6.8-12.2A6.8 6.8 0 0 0 12 2.5z"/><circle cx="12" cy="9.3" r="2.4"/>`,
@@ -1853,6 +1899,23 @@ let state = {
   dtErr: "",
   openDowntimeCount: 0,
   dtDraft: {machineId:"", department:"Machine Shop", startLocal:"", fixedLocal:"", rootCause:"", attendedBy:""},
+  shSubTab: "log",
+  shData: null,
+  shLoaded: false,
+  shLoading: false,
+  shErr: "",
+  shFilterDept: "",
+  shFilterDate: "",
+  todayHandoversCount: 0,
+  shDraft: {department:"Machine Shop", shiftName:"Shift A", pendingJobs:"", machineIssues:"", nextPriority:""},
+  ntSubTab: "board",
+  ntData: null,
+  ntLoaded: false,
+  ntLoading: false,
+  ntErr: "",
+  unreadNoticesCount: 0,
+  ntExpandedReceipts: {},
+  ntDraft: {title:"", category:"Factory Circular", body:"", isPinned:false},
   showCreateRole: false,
   aiVoice: true,
   aiLang: "both",
@@ -2937,12 +3000,18 @@ function fetchActiveModules(){
         if(j.counts && typeof j.counts.pendingWipHandovers === "number") state.pendingWipCount = j.counts.pendingWipHandovers;
         if(j.counts && typeof j.counts.needsBackupCount === "number") state.needsBackupCount = j.counts.needsBackupCount;
         if(j.counts && typeof j.counts.pendingQcCount === "number") state.pendingQcCount = j.counts.pendingQcCount;
+        if(j.counts && typeof j.counts.urgentComplaints === "number") state.urgentComplaintsCount = j.counts.urgentComplaints;
         if(j.counts && typeof j.counts.openDowntimeCount === "number") state.openDowntimeCount = j.counts.openDowntimeCount;
+        if(j.counts && typeof j.counts.todayHandovers === "number") state.todayHandoversCount = j.counts.todayHandovers;
+        if(j.counts && typeof j.counts.unreadNotices === "number") state.unreadNoticesCount = j.counts.unreadNotices;
+        if(!state.activeModules.plant_complaints) state.urgentComplaintsCount = 0;
         if(!state.activeModules.staff_leave) state.pendingLeavesCount = 0;
         if(!state.activeModules.wip_stage_handover) state.pendingWipCount = 0;
         if(!state.activeModules.staff_backup_coverage) state.needsBackupCount = 0;
         if(!state.activeModules.qc_rework) state.pendingQcCount = 0;
         if(!state.activeModules.machine_downtime) state.openDowntimeCount = 0;
+        if(!state.activeModules.shift_handover) state.todayHandoversCount = 0;
+        if(!state.activeModules.plant_notice_board) state.unreadNoticesCount = 0;
         saveCachedActiveModules();
         if(!isUserTyping()) render();
       }
@@ -3504,6 +3573,82 @@ function fetchMachineDowntime(silent=false){
       state.dtLoading = false;
       state.dtErr = "Server unreachable. Check internet connection.";
       if(state.tab === "downtime" && !isUserTyping()) render();
+    });
+}
+
+/* Section 8 Helpers: Shift Handover & Plant Notice Board */
+const HANDOVER_SHIFTS = ["Shift A", "Shift B", "General"];
+const NOTICE_CATEGORIES = ["Factory Circular", "Overtime Instruction", "Safety Alert", "Holiday Notice", "General"];
+
+function fetchShiftHandovers(silent=false){
+  if(!state.user || !isModuleEnabled("shift_handover")) return;
+  if(location.protocol === "file:"){ state.shLoaded = true; state.shLoading = false; return; }
+  if(state.shLoading) return;
+  state.shLoading = true;
+  state.shErr = "";
+  if(!silent && state.tab === "handover") render();
+  const qs = new URLSearchParams();
+  if(state.shFilterDept) qs.set("department", state.shFilterDept);
+  if(state.shFilterDate) qs.set("date", state.shFilterDate);
+  const url = "/api/shift-handovers" + (qs.toString() ? "?" + qs.toString() : "");
+  fetch(url, {cache:"no-store"})
+    .then(r => r.json().then(j => ({ok: r.ok, status: r.status, j})))
+    .then(({ok, status, j}) => {
+      state.shLoading = false;
+      if(status === 403 && j && j.error === "Module disabled by Admin"){
+        state.activeModules.shift_handover = false;
+        state.todayHandoversCount = 0;
+        saveCachedActiveModules();
+        if(state.tab === "handover") state.tab = "home";
+        render();
+        return;
+      }
+      if(!ok) state.shErr = (j && j.error) || "Could not load shift handovers.";
+      else{
+        state.shData = j;
+        state.shLoaded = true;
+        if(typeof j.todayCount === "number") state.todayHandoversCount = j.todayCount;
+      }
+      if(state.tab === "handover" && !isUserTyping()) render();
+    })
+    .catch(() => {
+      state.shLoading = false;
+      state.shErr = "Server unreachable. Check internet connection.";
+      if(state.tab === "handover" && !isUserTyping()) render();
+    });
+}
+
+function fetchPlantNotices(silent=false){
+  if(!state.user || !isModuleEnabled("plant_notice_board")) return;
+  if(location.protocol === "file:"){ state.ntLoaded = true; state.ntLoading = false; return; }
+  if(state.ntLoading) return;
+  state.ntLoading = true;
+  state.ntErr = "";
+  if(!silent && state.tab === "notices") render();
+  fetch("/api/notices", {cache:"no-store"})
+    .then(r => r.json().then(j => ({ok: r.ok, status: r.status, j})))
+    .then(({ok, status, j}) => {
+      state.ntLoading = false;
+      if(status === 403 && j && j.error === "Module disabled by Admin"){
+        state.activeModules.plant_notice_board = false;
+        state.unreadNoticesCount = 0;
+        saveCachedActiveModules();
+        if(state.tab === "notices") state.tab = "home";
+        render();
+        return;
+      }
+      if(!ok) state.ntErr = (j && j.error) || "Could not load plant notices.";
+      else{
+        state.ntData = j;
+        state.ntLoaded = true;
+        if(typeof j.unreadCount === "number") state.unreadNoticesCount = j.unreadCount;
+      }
+      if(state.tab === "notices" && !isUserTyping()) render();
+    })
+    .catch(() => {
+      state.ntLoading = false;
+      state.ntErr = "Server unreachable. Check internet connection.";
+      if(state.tab === "notices" && !isUserTyping()) render();
     });
 }
 
@@ -4905,6 +5050,8 @@ function render(){
     ...(isModuleEnabled("staff_backup_coverage") ? [["backup", "Staff Backup", state.needsBackupCount ? String(state.needsBackupCount) : "", "backup"]] : []),
     ...(isModuleEnabled("qc_rework") ? [["qc", "QC & Rework", state.pendingQcCount ? String(state.pendingQcCount) : "", "qc"]] : []),
     ...(isModuleEnabled("machine_downtime") ? [["downtime", "Machine Downtime", state.openDowntimeCount ? String(state.openDowntimeCount) : "", "downtime"]] : []),
+    ...(isModuleEnabled("shift_handover") ? [["handover", "Shift Handover", state.todayHandoversCount ? String(state.todayHandoversCount) : "", "handover"]] : []),
+    ...(isModuleEnabled("plant_notice_board") ? [["notices", "Notice Board", state.unreadNoticesCount ? `${state.unreadNoticesCount} New` : "", "notices"]] : []),
     ...(canManageMembers() ? [["members", "7. Members", String(state.users.length), "members"]] : []),
     ...(canViewReports() ? [["reports", "Reports", pendingCount ? String(pendingCount) : "", "reports"]] : []),
     ...(isAdmin() ? [["admin", "Settings (Admin)", "Admin", "admin"]] : [])
@@ -4961,7 +5108,7 @@ function render(){
             ${navItems.map(([k, lbl, bdg, ic]) => `
               <button class="menu-item ${state.tab===k?"active":""}" data-nav="${k}">
                 <span class="menu-item-l"><span class="menu-ic">${appIcon(ic, 17)}</span><span>${esc(lbl)}</span></span>
-                ${bdg ? `<span class="pill ${k==="complaints"||k==="backup"||k==="downtime"?"bad":(k==="attendance"?"ok":(k==="leaves"||k==="wip"||k==="qc"||k==="reports"?"warn":(k==="admin"?"teal":"")))}">${esc(bdg)}</span>` : ""}
+                ${bdg ? `<span class="pill ${k==="complaints"||k==="backup"||k==="downtime"||k==="notices"?"bad":(k==="attendance"||k==="handover"?"ok":(k==="leaves"||k==="wip"||k==="qc"||k==="reports"?"warn":(k==="admin"?"teal":"")))}">${esc(bdg)}</span>` : ""}
               </button>
             `).join("")}
 
@@ -5095,6 +5242,8 @@ function render(){
   else if(state.tab === "backup") renderBackupTab(body);
   else if(state.tab === "qc") renderQcTab(body);
   else if(state.tab === "downtime") renderDowntimeTab(body);
+  else if(state.tab === "handover") renderShiftHandoverTab(body);
+  else if(state.tab === "notices") renderNoticeBoardTab(body);
   else if(state.tab === "members") renderMembersTab(body);
   else if(state.tab === "reports") renderReportsTab(body);
   else if(state.tab === "admin") renderAdminTab(body);
@@ -5183,121 +5332,185 @@ function renderHomeTab(el){
       </div>
     ` : ""}
 
-    <div class="kpis">
-      <div class="kpi" style="cursor:pointer" data-go="lots"><div class="kpi-hd"><small>In Production Lots</small><span class="kpi-ic">${appIcon("lots", 14)}</span></div><b>${prodLots.length}</b></div>
-      <div class="kpi" style="cursor:pointer" data-go="fit"><div class="kpi-hd"><small>Fitted Ready</small><span class="kpi-ic" style="background:var(--ok-bg);color:var(--ok)">${appIcon("fit", 14)}</span></div><b style="color:var(--ok)">B ${fitAv.madeBody} · D ${fitAv.madeDoor}</b></div>
-      <div class="kpi" style="cursor:pointer" data-go="reports"><div class="kpi-hd"><small>Unverified</small><span class="kpi-ic" style="background:${pendingVer?"var(--warn-bg)":"var(--teal-soft)"};color:${pendingVer?"var(--warn)":"var(--teal-dark)"}">${appIcon("pending", 14)}</span></div><b style="color:${pendingVer?"var(--warn)":"var(--teal-dark)"}">${pendingVer}</b></div>
-    </div>
+    ${(() => {
+      const targetBody = (state.targets || []).reduce((a, t) => a + whole(t.bodyQty), 0);
+      const targetDoor = (state.targets || []).reduce((a, t) => a + whole(t.doorQty), 0);
+      const effTargetB = targetBody > 0 ? targetBody : totLotB;
+      const effTargetD = targetDoor > 0 ? targetDoor : totLotD;
+      const achB = fitAv.madeBody;
+      const achD = fitAv.madeDoor;
+      const achPct = effTargetB > 0 ? Math.min(100, Math.round((achB / effTargetB) * 100)) : 0;
+      const totalActiveStaff = state.attendanceTotalStaff || (state.users || []).filter(u => !u.blocked && !u.pending).length;
 
-    ${isModuleEnabled("plant_complaints") ? `
-      <div class="home-mod-strip ${state.urgentComplaintsCount ? "urgent" : ""} no-print">
-        <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
-          <span class="menu-ic" style="background:${state.activeComplaintsCount ? "var(--bad-bg)" : "var(--teal-soft)"};color:${state.activeComplaintsCount ? "var(--bad)" : "var(--teal-dark)"};border-color:transparent">${appIcon("complaints", 18)}</span>
-          <div style="min-width:0">
-            <div style="font-weight:800;font-size:13.8px;color:var(--brand);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-              <span>Plant Complaints &amp; Maintenance</span>
-              <span class="pill ${state.activeComplaintsCount ? "bad" : "ok"}">${state.activeComplaintsCount} Active</span>
-            </div>
-            <div class="muted">${state.urgentComplaintsCount ? `${state.urgentComplaintsCount} Urgent / Line-Stoppage attention needed` : "Report machine breakdowns, electrical, welding or facility issues"}</div>
-          </div>
-        </div>
-        <div style="display:flex;gap:6px;flex:0 0 auto">
-          <button type="button" class="sm" id="btnHomeCmpActive">View Active</button>
-          <button type="button" class="teal sm" id="btnHomeCmpRaise">+ Raise</button>
-        </div>
-      </div>
-    ` : ""}
+      const cards = [];
 
-    ${isModuleEnabled("staff_attendance") ? `
-      <div class="home-att-strip no-print">
-        <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
-          <span class="menu-ic" style="background:var(--teal-soft);color:var(--teal-dark);border-color:transparent">${appIcon("attendance", 18)}</span>
-          <div style="min-width:0">
-            <div style="font-weight:800;font-size:13.8px;color:var(--brand);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-              <span>Staff GPS Attendance</span>
-              <span class="pill ok">${state.attendanceOnDutyCount}/${state.attendanceTotalStaff || (state.users || []).filter(u => !u.blocked && !u.pending).length} On Duty</span>
-            </div>
-            <div class="muted">Geofenced GPS check-in/out &amp; live on-duty staff directory</div>
+      // 1. Production Achieved vs. Target (ALWAYS VISIBLE)
+      cards.push(`
+        <div class="cmd-card span2 tone-ok" data-go="targets">
+          <div class="cmd-top">
+            <span class="cmd-lbl">${appIcon("targets", 14)}<span>Production Achieved vs. Target</span></span>
+            <span class="pill ok">${achPct}% · ${prodLots.length} Active Lots</span>
           </div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">
+            <div class="cmd-val" style="color:var(--ok)">B ${achB} / ${effTargetB} <span style="color:var(--muted);font-weight:600;font-size:13px">· D ${achD} / ${effTargetD}</span></div>
+            <div class="cmd-sub">Unverified reports: <b style="color:${pendingVer?"var(--warn)":"var(--teal-dark)"}">${pendingVer}</b></div>
+          </div>
+          <div class="progress-bar" style="margin-top:2px"><div class="progress-fill" style="width:${achPct}%"></div></div>
         </div>
-        <div style="display:flex;gap:6px;flex:0 0 auto">
-          <button type="button" class="sm" id="btnHomeAttDir">On-Duty</button>
-          <button type="button" class="teal sm" id="btnHomeAttPunch">📍 Punch</button>
-        </div>
-      </div>
-    ` : ""}
+      `);
 
-    ${isModuleEnabled("staff_leave") ? `
-      <div class="home-leave-strip no-print">
-        <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
-          <span class="menu-ic" style="background:rgba(139,92,246,.14);color:#7c3aed;border-color:transparent">${appIcon("leave", 18)}</span>
-          <div style="min-width:0">
-            <div style="font-weight:800;font-size:13.8px;color:var(--brand);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-              <span>Staff Leave</span>
-              ${(canReviewLeaves() && state.pendingLeavesCount) ? `<span class="pill warn">${state.pendingLeavesCount} Pending</span>` : `<span class="pill">Plant Staff</span>`}
+      // 2. Staff On-Duty Today (ONLY if staff_attendance is ON)
+      if(isModuleEnabled("staff_attendance")){
+        cards.push(`
+          <div class="cmd-card tone-ok" id="btnHomeAttPunch">
+            <div class="cmd-top">
+              <span class="cmd-lbl">${appIcon("attendance", 14)}<span>Staff On-Duty Today</span></span>
+              <span class="pill ok">GPS</span>
             </div>
-            <div class="muted">${canReviewLeaves() ? "Apply for leave or approve/reject pending staff requests" : "Apply for leave and track approval status"}</div>
+            <div class="cmd-val">${state.attendanceOnDutyCount} / ${totalActiveStaff}</div>
+            <div class="cmd-sub">Tap to GPS Punch or view On-Duty list</div>
           </div>
-        </div>
-        <div style="display:flex;gap:6px;flex:0 0 auto">
-          ${canReviewLeaves() ? `<button type="button" class="sm ${state.pendingLeavesCount ? "ok" : ""}" id="btnHomeLvQueue">Queue${state.pendingLeavesCount ? ` (${state.pendingLeavesCount})` : ""}</button>` : `<button type="button" class="sm" id="btnHomeLvHist">History</button>`}
-          <button type="button" class="teal sm" id="btnHomeLvApply">+ Apply</button>
-        </div>
-      </div>
-    ` : ""}
+        `);
+      }
 
-    ${(isModuleEnabled("wip_stage_handover") || isModuleEnabled("staff_backup_coverage") || isModuleEnabled("qc_rework") || isModuleEnabled("machine_downtime")) ? `
-      <div class="home-ops-grid no-print">
-        ${isModuleEnabled("wip_stage_handover") ? `
-          <div class="home-ops-tile ${state.pendingWipCount ? "warn" : "ok"}" data-go="wip">
-            <div style="display:flex;align-items:center;gap:8px;min-width:0">
-              <span class="menu-ic" style="background:var(--teal-soft);color:var(--teal-dark);border-color:transparent">${appIcon("wip", 17)}</span>
-              <div style="min-width:0">
-                <div style="font-weight:800;font-size:13px;color:var(--brand)">WIP Handover</div>
-                <div class="muted" style="font-size:11px">Stage transfers</div>
-              </div>
+      // 3. Active & Urgent Complaints (ONLY if plant_complaints is ON)
+      if(isModuleEnabled("plant_complaints")){
+        const hasUrg = state.urgentComplaintsCount > 0;
+        const hasAct = state.activeComplaintsCount > 0;
+        cards.push(`
+          <div class="cmd-card ${hasUrg ? "tone-bad" : (hasAct ? "tone-warn" : "tone-ok")}" id="btnHomeCmpActive">
+            <div class="cmd-top">
+              <span class="cmd-lbl">${appIcon("complaints", 14)}<span>Active Complaints</span></span>
+              <span class="pill ${hasUrg ? "bad" : (hasAct ? "warn" : "ok")}">${hasUrg ? state.urgentComplaintsCount + " Urgent" : (hasAct ? "Active" : "Clear")}</span>
             </div>
-            <span class="pill ${state.pendingWipCount ? "warn" : "ok"}">${state.pendingWipCount ? state.pendingWipCount + " Pending" : "Clear"}</span>
+            <div class="cmd-val" style="color:${hasUrg ? "var(--bad)" : (hasAct ? "var(--warn)" : "var(--ok)")}">${state.activeComplaintsCount} Open</div>
+            <div class="cmd-sub">${hasUrg ? `${state.urgentComplaintsCount} Urgent / Line-Stoppage` : "No urgent stoppages"}</div>
           </div>
-        ` : ""}
-        ${isModuleEnabled("staff_backup_coverage") ? `
-          <div class="home-ops-tile ${state.needsBackupCount ? "alert" : "ok"}" data-go="backup">
-            <div style="display:flex;align-items:center;gap:8px;min-width:0">
-              <span class="menu-ic" style="background:${state.needsBackupCount ? "var(--bad-bg)" : "var(--teal-soft)"};color:${state.needsBackupCount ? "var(--bad)" : "var(--teal-dark)"};border-color:transparent">${appIcon("backup", 17)}</span>
-              <div style="min-width:0">
-                <div style="font-weight:800;font-size:13px;color:var(--brand)">Staff Backup</div>
-                <div class="muted" style="font-size:11px">Shop coverage</div>
-              </div>
+        `);
+      }
+
+      // 4. Pending Leave Approvals (ONLY if staff_leave is ON)
+      if(isModuleEnabled("staff_leave")){
+        const pLv = state.pendingLeavesCount || 0;
+        cards.push(`
+          <div class="cmd-card ${pLv ? "tone-warn" : "tone-purple"}" id="${canReviewLeaves() ? "btnHomeLvQueue" : "btnHomeLvApply"}">
+            <div class="cmd-top">
+              <span class="cmd-lbl">${appIcon("leave", 14)}<span>${canReviewLeaves() ? "Pending Leaves" : "Staff Leave"}</span></span>
+              <span class="pill ${pLv ? "warn" : ""}">${canReviewLeaves() ? (pLv ? pLv + " Queue" : "All Clear") : "Apply"}</span>
             </div>
-            <span class="pill ${state.needsBackupCount ? "bad" : "ok"}">${state.needsBackupCount ? state.needsBackupCount + " Needs" : "Covered"}</span>
+            <div class="cmd-val">${canReviewLeaves() ? pLv + " Pending" : "Apply / Track"}</div>
+            <div class="cmd-sub">${canReviewLeaves() ? "Tap to approve or reject requests" : "Submit or view your leave history"}</div>
           </div>
-        ` : ""}
-        ${isModuleEnabled("qc_rework") ? `
-          <div class="home-ops-tile ${state.pendingQcCount ? "warn" : "ok"}" data-go="qc">
-            <div style="display:flex;align-items:center;gap:8px;min-width:0">
-              <span class="menu-ic" style="background:var(--warn-bg);color:var(--warn);border-color:transparent">${appIcon("qc", 17)}</span>
-              <div style="min-width:0">
-                <div style="font-weight:800;font-size:13px;color:var(--brand)">QC &amp; Rework</div>
-                <div class="muted" style="font-size:11px">Defect photo log</div>
-              </div>
+        `);
+      }
+
+      // 5. Unattended Shops / Backup Needed (ONLY if staff_backup_coverage is ON)
+      if(isModuleEnabled("staff_backup_coverage")){
+        const nb = state.needsBackupCount || 0;
+        cards.push(`
+          <div class="cmd-card ${nb ? "tone-bad" : "tone-ok"}" data-go="backup">
+            <div class="cmd-top">
+              <span class="cmd-lbl">${appIcon("backup", 14)}<span>Backup Needed</span></span>
+              <span class="pill ${nb ? "bad" : "ok"}">${nb ? "⚠ Alert" : "Covered"}</span>
             </div>
-            <span class="pill ${state.pendingQcCount ? "warn" : "ok"}">${state.pendingQcCount ? state.pendingQcCount + " Active" : "Clear"}</span>
+            <div class="cmd-val" style="color:${nb ? "var(--bad)" : "var(--ok)"}">${nb} ${nb === 1 ? "Shop" : "Shops"}</div>
+            <div class="cmd-sub">${nb ? "Primary staff away — tap to assign" : "All mapped shops covered"}</div>
           </div>
-        ` : ""}
-        ${isModuleEnabled("machine_downtime") ? `
-          <div class="home-ops-tile ${state.openDowntimeCount ? "alert" : "ok"}" data-go="downtime">
-            <div style="display:flex;align-items:center;gap:8px;min-width:0">
-              <span class="menu-ic" style="background:${state.openDowntimeCount ? "var(--bad-bg)" : "var(--teal-soft)"};color:${state.openDowntimeCount ? "var(--bad)" : "var(--teal-dark)"};border-color:transparent">${appIcon("downtime", 17)}</span>
-              <div style="min-width:0">
-                <div style="font-weight:800;font-size:13px;color:var(--brand)">Downtime Log</div>
-                <div class="muted" style="font-size:11px">Machine repairs</div>
+        `);
+      }
+
+      // 6. Active Machine Downtime & Open Rework (ONLY if machine_downtime / qc_rework are ON)
+      if(isModuleEnabled("machine_downtime") || isModuleEnabled("qc_rework")){
+        const dtOn = isModuleEnabled("machine_downtime");
+        const qcOn = isModuleEnabled("qc_rework");
+        const od = state.openDowntimeCount || 0;
+        const pq = state.pendingQcCount || 0;
+        if(dtOn && qcOn){
+          cards.push(`
+            <div class="cmd-card ${od ? "tone-bad" : (pq ? "tone-warn" : "tone-ok")}" data-go="${od ? "downtime" : "qc"}">
+              <div class="cmd-top">
+                <span class="cmd-lbl">${appIcon("downtime", 14)}<span>Downtime &amp; Rework</span></span>
+                <span class="pill ${od ? "bad" : (pq ? "warn" : "ok")}">${od ? od + " Down" : "Running"}</span>
               </div>
+              <div class="cmd-val">${od} Down · ${pq} QC</div>
+              <div class="cmd-sub">Active machine breakdowns &amp; open QC rework</div>
             </div>
-            <span class="pill ${state.openDowntimeCount ? "bad" : "ok"}">${state.openDowntimeCount ? state.openDowntimeCount + " Open" : "0 Open"}</span>
+          `);
+        } else if(dtOn){
+          cards.push(`
+            <div class="cmd-card ${od ? "tone-bad" : "tone-ok"}" data-go="downtime">
+              <div class="cmd-top">
+                <span class="cmd-lbl">${appIcon("downtime", 14)}<span>Machine Downtime</span></span>
+                <span class="pill ${od ? "bad" : "ok"}">${od ? "Open" : "Clear"}</span>
+              </div>
+              <div class="cmd-val">${od} Active</div>
+              <div class="cmd-sub">Tap to log or fix machine breakdown</div>
+            </div>
+          `);
+        } else if(qcOn){
+          cards.push(`
+            <div class="cmd-card ${pq ? "tone-warn" : "tone-ok"}" data-go="qc">
+              <div class="cmd-top">
+                <span class="cmd-lbl">${appIcon("qc", 14)}<span>Open QC Rework</span></span>
+                <span class="pill ${pq ? "warn" : "ok"}">${pq ? "Active" : "Clear"}</span>
+              </div>
+              <div class="cmd-val">${pq} Open</div>
+              <div class="cmd-sub">Tap to inspect or clear QC defects</div>
+            </div>
+          `);
+        }
+      }
+
+      // 7. Unread Plant Notices (ONLY if plant_notice_board is ON)
+      if(isModuleEnabled("plant_notice_board")){
+        const un = state.unreadNoticesCount || 0;
+        cards.push(`
+          <div class="cmd-card ${un ? "tone-bad" : "tone-ok"}" data-go="notices">
+            <div class="cmd-top">
+              <span class="cmd-lbl">${appIcon("notices", 14)}<span>Plant Notices</span></span>
+              <span class="pill ${un ? "bad" : "ok"}">${un ? un + " Unread" : "All Seen"}</span>
+            </div>
+            <div class="cmd-val" style="color:${un ? "var(--bad)" : "var(--brand)"}">${un ? un + " Unread" : "Up to Date"}</div>
+            <div class="cmd-sub">Circulars, overtime &amp; safety alerts</div>
           </div>
-        ` : ""}
-      </div>
-    ` : ""}
+        `);
+      }
+
+      // 8. WIP Handover & Shift Handover quick tiles (ONLY if enabled)
+      if(isModuleEnabled("wip_stage_handover")){
+        const pw = state.pendingWipCount || 0;
+        cards.push(`
+          <div class="cmd-card ${pw ? "tone-warn" : "tone-ok"}" data-go="wip">
+            <div class="cmd-top">
+              <span class="cmd-lbl">${appIcon("wip", 14)}<span>WIP Handover</span></span>
+              <span class="pill ${pw ? "warn" : "ok"}">${pw ? pw + " Pending" : "Clear"}</span>
+            </div>
+            <div class="cmd-val">${pw} Waiting</div>
+            <div class="cmd-sub">Internal stage-to-stage receipt queue</div>
+          </div>
+        `);
+      }
+      if(isModuleEnabled("shift_handover")){
+        const th = state.todayHandoversCount || 0;
+        cards.push(`
+          <div class="cmd-card tone-ok" data-go="handover">
+            <div class="cmd-top">
+              <span class="cmd-lbl">${appIcon("handover", 14)}<span>Shift Handover</span></span>
+              <span class="pill teal">Today: ${th}</span>
+            </div>
+            <div class="cmd-val">${th} Logged</div>
+            <div class="cmd-sub">End-of-shift pending jobs &amp; priorities</div>
+          </div>
+        `);
+      }
+
+      return `
+        <div class="card-hd" style="margin:2px 2px 8px">
+          <h2>Live Plant Command Dashboard</h2>
+          ${isAdmin() ? `<button type="button" class="sm" data-go="admin">⚙ Modules</button>` : ""}
+        </div>
+        <div class="cmd-grid no-print">${cards.join("")}</div>`;
+    })()}
 
     <div class="card-hd" style="margin:2px 2px 8px">
       <h2>Plant Process Flow</h2>
@@ -10098,6 +10311,359 @@ function renderDowntimeTab(el){
   });
 }
 
+/* SECTION 8A: STAFF SHIFT HANDOVER LOG TAB (Guarded by shift_handover toggle) */
+function renderShiftHandoverTab(el){
+  if(!isModuleEnabled("shift_handover")){
+    state.tab = "home"; render(); return;
+  }
+  if(!state.shLoaded && !state.shLoading) fetchShiftHandovers(true);
+  const sub = state.shSubTab || "log";
+  const sd = state.shData || {};
+  const list = Array.isArray(sd.handovers) ? sd.handovers : [];
+  let bodyHtml = "";
+
+  if(sub === "log"){
+    bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>Shift Handover Logs (${list.length})</h2>
+            <div class="muted">Structured end-of-shift notes per department (Plant Staff only)</div>
+          </div>
+          <button type="button" class="sm" id="btnShRef" title="Refresh">↻</button>
+        </div>
+        <div class="form-grid" style="margin-bottom:10px">
+          <label>Filter Department
+            <select id="shFiltDept">
+              <option value="">All Departments</option>
+              ${COMPLAINT_DEPARTMENTS.map(d => `<option value="${esc(d)}"${state.shFilterDept===d?" selected":""}>${esc(d)}</option>`).join("")}
+            </select>
+          </label>
+          <label>Filter Date
+            <input type="date" id="shFiltDate" value="${esc(state.shFilterDate || "")}">
+          </label>
+        </div>
+        ${state.shLoading ? `<div class="muted" style="margin-bottom:8px">Loading handovers...</div>` : ""}
+        ${state.shErr ? `<div class="toast err" style="margin-bottom:8px"><span>${esc(state.shErr)}</span></div>` : ""}
+        ${list.length ? list.map(h => `
+          <div class="ops-card">
+            <div class="item-title">
+              <span>#${h.id} · ${esc(h.department)}</span>
+              <span class="pill teal">${esc(h.shift_name)}</span>
+              <span class="pill">${esc(h.work_date)}</span>
+            </div>
+            <div class="item-meta" style="margin-top:6px"><b>Pending Jobs:</b> ${esc(h.pending_jobs)}</div>
+            ${h.machine_issues ? `<div class="item-meta" style="color:var(--warn)"><b>Machine/Tool Issues:</b> ${esc(h.machine_issues)}</div>` : ""}
+            <div class="item-meta" style="color:var(--teal-dark)"><b>Priority for Next Shift:</b> ${esc(h.next_shift_priority)}</div>
+            <div class="item-meta" style="margin-top:6px;padding-top:5px;border-top:1px dashed var(--line)">
+              Submitted by <b>${esc(h.submitted_by)}</b> · ${esc(h.submitted_at_ist)}
+            </div>
+          </div>
+        `).join("") : `<div class="muted" style="text-align:center;padding:14px 0">No shift handovers found for this filter.</div>`}
+      </div>`;
+  } else {
+    const dr = state.shDraft || {department:"Machine Shop", shiftName:"Shift A", pendingJobs:"", machineIssues:"", nextPriority:""};
+    bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>End-of-Shift Handover Form</h2>
+            <div class="muted">Pass pending jobs, tool issues &amp; priorities clearly to the incoming shift</div>
+          </div>
+          <span class="pill teal">${esc(todayISO())}</span>
+        </div>
+        <div class="form-grid">
+          <label>Department *
+            <select id="shDept">
+              ${COMPLAINT_DEPARTMENTS.map(d => `<option value="${esc(d)}"${dr.department===d?" selected":""}>${esc(d)}</option>`).join("")}
+            </select>
+          </label>
+          <label>Ending Shift *
+            <select id="shShift">
+              ${HANDOVER_SHIFTS.map(s => `<option value="${esc(s)}"${dr.shiftName===s?" selected":""}>${esc(s)}</option>`).join("")}
+            </select>
+          </label>
+          <label class="span2">Pending Jobs *
+            <textarea id="shPend" placeholder="List unfinished batches/models or trolley stages remaining...">${esc(dr.pendingJobs || "")}</textarea>
+          </label>
+          <label class="span2">Unresolved Machine / Tool Issues (Optional)
+            <textarea id="shMach" placeholder="Mention any machine alerts, welding wire/nozzle checks, or tooling faults...">${esc(dr.machineIssues || "")}</textarea>
+          </label>
+          <label class="span2">Priority for Next Shift *
+            <textarea id="shPrio" placeholder="What must the incoming supervisor start first?">${esc(dr.nextPriority || "")}</textarea>
+          </label>
+        </div>
+        <div id="shFormErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
+        <button type="button" class="teal btn-block" style="margin-top:12px" id="btnSubmitSh">Submit Shift Handover</button>
+      </div>`;
+  }
+
+  el.innerHTML = `
+    <div class="subtabs no-print">
+      <button type="button" class="subtab-btn ${sub==="log"?"active":""}" data-shtab="log">${appIcon("handover", 15)}<span>Handover Feed (${list.length})</span></button>
+      <button type="button" class="subtab-btn ${sub==="new"?"active":""}" data-shtab="new">${appIcon("check", 15)}<span>+ New Handover</span></button>
+    </div>
+    ${bodyHtml}`;
+
+  el.querySelectorAll("[data-shtab]").forEach(b => {
+    b.onclick = () => { state.shSubTab = b.dataset.shtab; fetchShiftHandovers(true); render(); };
+  });
+  if(document.getElementById("btnShRef")) document.getElementById("btnShRef").onclick = () => fetchShiftHandovers(false);
+  if(document.getElementById("shFiltDept")){
+    document.getElementById("shFiltDept").onchange = e => { state.shFilterDept = e.target.value; state.shLoaded = false; fetchShiftHandovers(false); };
+  }
+  if(document.getElementById("shFiltDate")){
+    document.getElementById("shFiltDate").onchange = e => { state.shFilterDate = e.target.value; state.shLoaded = false; fetchShiftHandovers(false); };
+  }
+
+  if(sub === "new" && document.getElementById("btnSubmitSh")){
+    const dr = state.shDraft;
+    document.getElementById("shDept").onchange = e => { dr.department = e.target.value; };
+    document.getElementById("shShift").onchange = e => { dr.shiftName = e.target.value; };
+    document.getElementById("shPend").oninput = e => { dr.pendingJobs = e.target.value; };
+    document.getElementById("shMach").oninput = e => { dr.machineIssues = e.target.value; };
+    document.getElementById("shPrio").oninput = e => { dr.nextPriority = e.target.value; };
+
+    document.getElementById("btnSubmitSh").onclick = () => {
+      const errEl = document.getElementById("shFormErr");
+      errEl.textContent = "";
+      if(dr.pendingJobs.trim().length < 2){ errEl.textContent = "Enter Pending Jobs (or 'None')."; return; }
+      if(dr.nextPriority.trim().length < 2){ errEl.textContent = "Enter Priority for Next Shift."; return; }
+      if(location.protocol === "file:"){ errEl.textContent = "Requires server connection."; return; }
+      const btn = document.getElementById("btnSubmitSh");
+      btn.disabled = true; btn.textContent = "Submitting...";
+      fetch("/api/shift-handovers", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          department: dr.department, shift_name: dr.shiftName,
+          pending_jobs: dr.pendingJobs.trim(),
+          machine_issues: dr.machineIssues.trim(),
+          next_shift_priority: dr.nextPriority.trim()
+        })
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, status: r.status, j})))
+        .then(({ok, status, j}) => {
+          btn.disabled = false; btn.textContent = "Submit Shift Handover";
+          if(status === 403 && j && j.error === "Module disabled by Admin"){
+            state.activeModules.shift_handover = false; saveCachedActiveModules(); state.tab = "home"; render(); return;
+          }
+          if(!ok){ errEl.textContent = (j && j.error) || "Could not submit shift handover."; return; }
+          const depLbl = `${dr.department} (${dr.shiftName})`;
+          state.shDraft = {department:dr.department, shiftName:dr.shiftName, pendingJobs:"", machineIssues:"", nextPriority:""};
+          state.shSubTab = "log";
+          state.shLoaded = false;
+          fetchShiftHandovers(true);
+          fetchActiveModules();
+          render();
+          showSubmitPopup("Shift Handover Logged!", depLbl, "Visible to incoming shift staff");
+        })
+        .catch(() => { btn.disabled = false; btn.textContent = "Submit Shift Handover"; errEl.textContent = "Server unreachable."; });
+    };
+  }
+}
+
+/* SECTION 8B: PLANT NOTICE BOARD TAB (Pin to Top + Per-Staff Seen/Read Tracking) */
+function renderNoticeBoardTab(el){
+  if(!isModuleEnabled("plant_notice_board")){
+    state.tab = "home"; render(); return;
+  }
+  if(!state.ntLoaded && !state.ntLoading) fetchPlantNotices(true);
+  const nd = state.ntData || {};
+  const canPost = canReviewLeaves();
+  let sub = state.ntSubTab || "board";
+  if(sub === "post" && !canPost) sub = "board";
+  const notices = Array.isArray(nd.notices) ? nd.notices : [];
+  let bodyHtml = "";
+
+  if(sub === "board"){
+    bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>Plant Notice Board (${notices.length})</h2>
+            <div class="muted">Factory circulars, overtime instructions, safety alerts &amp; holiday notices</div>
+          </div>
+          <button type="button" class="sm" id="btnNtRef" title="Refresh">↻</button>
+        </div>
+        ${state.ntLoading ? `<div class="muted" style="margin-bottom:8px">Loading notices...</div>` : ""}
+        ${state.ntErr ? `<div class="toast err" style="margin-bottom:8px"><span>${esc(state.ntErr)}</span></div>` : ""}
+        ${notices.length ? notices.map(n => {
+          const isExp = !!state.ntExpandedReceipts[n.id];
+          const catCls = n.category === "Safety Alert" ? "bad" : (n.category === "Overtime Instruction" ? "warn" : "teal");
+          return `
+            <div class="notice-card ${n.is_pinned ? "pinned" : ""} ${!n.is_read ? "unread" : ""}">
+              <div class="cmp-head">
+                <div class="item-title">
+                  ${n.is_pinned ? `<span class="pill warn">📌 Pinned</span>` : ""}
+                  <span class="pill ${catCls}">${esc(n.category)}</span>
+                  ${!n.is_read ? `<span class="pill bad">Unread</span>` : `<span class="pill ok">✓ Seen</span>`}
+                </div>
+                <span class="pill">👁 ${n.seen_count}/${n.total_staff} Staff</span>
+              </div>
+              <div style="font-weight:800;font-size:15px;color:var(--brand);margin-top:6px">${esc(n.title)}</div>
+              <div class="notice-body">${esc(n.body)}</div>
+              <div class="item-meta">Posted by <b>${esc(n.posted_by)}</b> · ${esc(n.posted_at_ist)}</div>
+              <div class="lv-actions">
+                ${!n.is_read ? `<button type="button" class="teal sm" style="flex:1;height:34px" data-nt-read="${n.id}">✓ Mark as Read / Seen</button>` : ""}
+                ${canPost ? `<button type="button" class="sm" data-nt-receipts="${n.id}">${isExp ? "Hide Seen List" : `👁 Who Read (${n.seen_count}/${n.total_staff})`}</button>` : ""}
+                ${canPost ? `<button type="button" class="sm" data-nt-pin="${n.id}">${n.is_pinned ? "Unpin" : "📌 Pin"}</button>` : ""}
+                ${canPost ? `<button type="button" class="bad sm" data-nt-del="${n.id}">Delete</button>` : ""}
+              </div>
+              ${(canPost && isExp) ? `
+                <div class="seen-list">
+                  <div style="font-weight:700;color:var(--ok);margin-bottom:4px">✓ Seen By (${(n.readers || []).length}):</div>
+                  ${(n.readers || []).length
+                    ? (n.readers || []).map(r => `<div class="muted">• <b>${esc(r.staff_name)}</b> (${esc(r.department)}) — ${esc(r.read_at_ist)}</div>`).join("")
+                    : `<div class="muted">No staff have read this yet.</div>`}
+                  <div style="font-weight:700;color:var(--bad);margin:8px 0 4px">⏳ Pending / Unread (${(n.unread_staff || []).length}):</div>
+                  ${(n.unread_staff || []).length
+                    ? `<div class="muted">${(n.unread_staff || []).map(u => `${esc(u.staff_name)} (${esc(u.department)})`).join(", ")}</div>`
+                    : `<div class="muted" style="color:var(--ok)">✓ Every active plant staff member has read this notice!</div>`}
+                </div>
+              ` : ""}
+            </div>`;
+        }).join("") : `<div class="muted" style="text-align:center;padding:16px 0">No plant notices posted yet.</div>`}
+      </div>`;
+  } else {
+    const dr = state.ntDraft || {title:"", category:"Factory Circular", body:"", isPinned:false};
+    bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>Post New Plant Notice</h2>
+            <div class="muted">Broadcasts to all Plant Staff with individual Seen/Read tracking</div>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label>Category *
+            <select id="ntCat">
+              ${NOTICE_CATEGORIES.map(c => `<option value="${esc(c)}"${dr.category===c?" selected":""}>${esc(c)}</option>`).join("")}
+            </select>
+          </label>
+          <label class="span2">Notice Title *
+            <input id="ntTitle" value="${esc(dr.title || "")}" placeholder="e.g. Sunday Overtime Shift Timing / Safety Helmet Mandate">
+          </label>
+          <label class="span2">Circular / Notice Message *
+            <textarea id="ntBody" placeholder="Write complete circular details, shift timings, or safety instructions...">${esc(dr.body || "")}</textarea>
+          </label>
+        </div>
+        <div class="switch-row" style="margin-top:10px">
+          <div>
+            <div style="font-weight:700;font-size:13px">📌 Pin to Top of Notice Board</div>
+            <div class="muted">Keep this circular highlighted at the top for all staff</div>
+          </div>
+          <input type="checkbox" id="ntPin"${dr.isPinned?" checked":""}>
+        </div>
+        <div id="ntFormErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
+        <button type="button" class="teal btn-block" style="margin-top:12px" id="btnPostNotice">Publish Notice</button>
+      </div>`;
+  }
+
+  el.innerHTML = `
+    <div class="subtabs no-print">
+      <button type="button" class="subtab-btn ${sub==="board"?"active":""}" data-nttab="board">${appIcon("notices", 15)}<span>Notice Board${state.unreadNoticesCount ? ` (${state.unreadNoticesCount} Unread)` : ""}</span></button>
+      ${canPost ? `<button type="button" class="subtab-btn ${sub==="post"?"active":""}" data-nttab="post">${appIcon("complaints", 15)}<span>+ Post Notice</span></button>` : ""}
+    </div>
+    ${bodyHtml}`;
+
+  el.querySelectorAll("[data-nttab]").forEach(b => {
+    b.onclick = () => { state.ntSubTab = b.dataset.nttab; fetchPlantNotices(true); render(); };
+  });
+  if(document.getElementById("btnNtRef")) document.getElementById("btnNtRef").onclick = () => fetchPlantNotices(false);
+
+  if(sub === "post" && document.getElementById("btnPostNotice")){
+    const dr = state.ntDraft;
+    document.getElementById("ntCat").onchange = e => { dr.category = e.target.value; };
+    document.getElementById("ntTitle").oninput = e => { dr.title = e.target.value; };
+    document.getElementById("ntBody").oninput = e => { dr.body = e.target.value; };
+    document.getElementById("ntPin").onchange = e => { dr.isPinned = e.target.checked; };
+
+    document.getElementById("btnPostNotice").onclick = () => {
+      const errEl = document.getElementById("ntFormErr");
+      errEl.textContent = "";
+      if(dr.title.trim().length < 3){ errEl.textContent = "Enter a Notice Title (min 3 chars)."; return; }
+      if(dr.body.trim().length < 3){ errEl.textContent = "Enter Notice message details."; return; }
+      if(location.protocol === "file:"){ errEl.textContent = "Requires server connection."; return; }
+      const btn = document.getElementById("btnPostNotice");
+      btn.disabled = true; btn.textContent = "Publishing...";
+      fetch("/api/notices", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          title: dr.title.trim(), category: dr.category,
+          body: dr.body.trim(), is_pinned: !!dr.isPinned
+        })
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, status: r.status, j})))
+        .then(({ok, status, j}) => {
+          btn.disabled = false; btn.textContent = "Publish Notice";
+          if(status === 403 && j && j.error === "Module disabled by Admin"){
+            state.activeModules.plant_notice_board = false; saveCachedActiveModules(); state.tab = "home"; render(); return;
+          }
+          if(!ok){ errEl.textContent = (j && j.error) || "Could not publish notice."; return; }
+          const ttl = dr.title.trim();
+          state.ntDraft = {title:"", category:"Factory Circular", body:"", isPinned:false};
+          state.ntSubTab = "board";
+          state.ntLoaded = false;
+          fetchPlantNotices(true);
+          fetchActiveModules();
+          render();
+          showSubmitPopup("Notice Published!", ttl, "Seen/Read tracking active");
+        })
+        .catch(() => { btn.disabled = false; btn.textContent = "Publish Notice"; errEl.textContent = "Server unreachable."; });
+    };
+  }
+
+  el.querySelectorAll("[data-nt-read]").forEach(btn => {
+    btn.onclick = () => {
+      const nid = Number(btn.dataset.ntRead);
+      btn.disabled = true;
+      fetch(`/api/notices/${nid}/read`, {method: "POST"})
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          if(ok){
+            if(typeof j.unreadCount === "number") state.unreadNoticesCount = j.unreadCount;
+            state.ntLoaded = false;
+            fetchPlantNotices(true);
+            fetchActiveModules();
+            render();
+            notify("ok", "Notice marked as Read.");
+          }
+        });
+    };
+  });
+
+  el.querySelectorAll("[data-nt-receipts]").forEach(btn => {
+    btn.onclick = () => {
+      const nid = btn.dataset.ntReceipts;
+      state.ntExpandedReceipts[nid] = !state.ntExpandedReceipts[nid];
+      render();
+    };
+  });
+
+  el.querySelectorAll("[data-nt-pin]").forEach(btn => {
+    btn.onclick = () => {
+      fetch(`/api/notices/${btn.dataset.ntPin}/pin`, {method: "POST"})
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok}) => {
+          if(ok){ state.ntLoaded = false; fetchPlantNotices(true); render(); }
+        });
+    };
+  });
+
+  el.querySelectorAll("[data-nt-del]").forEach(btn => {
+    btn.onclick = () => {
+      if(!confirm("Delete this notice permanently?")) return;
+      fetch(`/api/notices/${btn.dataset.ntDel}`, {method: "DELETE"})
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok}) => {
+          if(ok){ state.ntLoaded = false; fetchPlantNotices(true); fetchActiveModules(); render(); }
+        });
+    };
+  });
+}
+
 /* ADMIN CONTROL & SETTINGS TAB (Clean Tabbed Control Center) */
 function renderAdminTab(el){
   if(!isAdmin()) return;
@@ -10701,6 +11267,8 @@ function renderAdminTab(el){
           if(!state.activeModules.staff_backup_coverage){ state.needsBackupCount = 0; state.backupData = null; } else state.backupLoaded = false;
           if(!state.activeModules.qc_rework){ state.pendingQcCount = 0; state.qcData = null; } else state.qcLoaded = false;
           if(!state.activeModules.machine_downtime){ state.openDowntimeCount = 0; state.dtData = null; } else state.dtLoaded = false;
+          if(!state.activeModules.shift_handover){ state.todayHandoversCount = 0; state.shData = null; } else state.shLoaded = false;
+          if(!state.activeModules.plant_notice_board){ state.unreadNoticesCount = 0; state.ntData = null; } else state.ntLoaded = false;
           fetchActiveModules();
           saveCachedActiveModules();
           render();
