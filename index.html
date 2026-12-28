@@ -1337,6 +1337,48 @@ body.dark .lv-card.st-rejected{border-left-color:var(--bad)}
   margin-top:9px;padding-top:9px;border-top:1px dashed var(--line);
 }
 
+/* === SECTIONS 6 & 7: WIP HANDOVER, BACKUP COVERAGE, QC REWORK & MACHINE DOWNTIME === */
+.home-ops-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;
+}
+@media (max-width:440px){.home-ops-grid{grid-template-columns:1fr}}
+.home-ops-tile{
+  background:var(--card);border:1.5px solid var(--line);border-radius:14px;
+  padding:11px 12px;box-shadow:var(--shadow);cursor:pointer;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  transition:transform .12s ease,border-color .16s ease;
+}
+.home-ops-tile:hover{border-color:var(--teal);transform:translateY(-1px)}
+.home-ops-tile.alert{border-left:4px solid var(--bad)}
+.home-ops-tile.warn{border-left:4px solid var(--warn)}
+.home-ops-tile.ok{border-left:4px solid var(--teal)}
+body.dark .home-ops-tile{background:linear-gradient(180deg,#132036 0%,#0f1a2c 100%);border-color:#23324a}
+.ops-card{
+  border:1px solid var(--line);border-left:4px solid var(--teal);
+  border-radius:14px;padding:12px 13px;background:var(--card);margin-bottom:9px;
+  box-shadow:var(--shadow);
+}
+.ops-card.st-warn{border-left-color:var(--warn)}
+.ops-card.st-bad{border-left-color:var(--bad)}
+.ops-card.st-ok{border-left-color:var(--ok)}
+body.dark .ops-card{background:#0f1a2c;border-color:#23324a}
+body.dark .ops-card.st-warn{border-left-color:var(--warn)}
+body.dark .ops-card.st-bad{border-left-color:var(--bad)}
+body.dark .ops-card.st-ok{border-left-color:var(--ok)}
+.wip-bn-bar{
+  display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;
+}
+.qc-step-bar{
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:7px 0;font-size:11.5px;font-weight:700;
+}
+.dt-mins-badge{
+  font-size:12.5px;font-weight:800;padding:4px 10px;border-radius:999px;
+  background:var(--warn-bg);color:var(--warn);border:1px solid #f2cf8d;
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.dt-mins-badge.open{background:var(--bad-bg);color:var(--bad);border-color:#f3bcbc}
+.dt-mins-badge.fixed{background:var(--ok-bg);color:var(--ok);border-color:#b2e2c6}
+
 </style>
 </head>
 <body>
@@ -1589,6 +1631,10 @@ const APP_ICONS = {
   members: `<circle class="ic-fill" cx="9" cy="8" r="3.5"/><circle cx="9" cy="8" r="3.5"/><path d="M3 19.5c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="16.8" cy="9.2" r="2.5"/><path d="M16.8 14.5c2.2.2 4.2 1.6 4.2 4.5"/>`,
   reports: `<rect class="ic-fill" x="4" y="13" width="3.5" height="7" rx="1"/><rect class="ic-fill" x="10.2" y="9" width="3.5" height="11" rx="1"/><rect class="ic-fill" x="16.5" y="5" width="3.5" height="15" rx="1"/><path d="M4 20h16"/><rect x="4" y="13" width="3.5" height="7" rx="1"/><rect x="10.2" y="9" width="3.5" height="11" rx="1"/><rect x="16.5" y="5" width="3.5" height="15" rx="1"/>`,
   admin: `<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle class="ic-fill" cx="9" cy="6" r="2.2"/><circle cx="9" cy="6" r="2.2"/><circle class="ic-fill" cx="15" cy="12" r="2.2"/><circle cx="15" cy="12" r="2.2"/><circle class="ic-fill" cx="10" cy="18" r="2.2"/><circle cx="10" cy="18" r="2.2"/>`,
+  wip: `<path class="ic-fill" d="M4 7h12l-3-3M20 17H8l3 3"/><path d="M4 7h15"/><path d="M15 3l4 4-4 4"/><path d="M20 17H5"/><path d="M9 13l-4 4 4 4"/>`,
+  backup: `<path class="ic-fill" d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><circle cx="12" cy="10" r="2.2"/><path d="M8.5 16c.6-1.8 2-2.8 3.5-2.8s2.9 1 3.5 2.8"/>`,
+  qc: `<circle class="ic-fill" cx="11" cy="11" r="7"/><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/><path d="M8.2 11.2l2 2 3.8-4"/>`,
+  downtime: `<circle class="ic-fill" cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.8 1.8"/><path d="M9.5 2.5h5"/><path d="M12 2.5V5"/>`,
   leave: `<rect class="ic-fill" x="3.5" y="5" width="17" height="15.5" rx="2.5"/><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><line x1="8" y1="2.8" x2="8" y2="6.6"/><line x1="16" y1="2.8" x2="16" y2="6.6"/><line x1="3.5" y1="10" x2="20.5" y2="10"/><path d="M9.2 14.8l2 2 3.8-3.8"/>`,
   attendance: `<path class="ic-fill" d="M12 2.5a6.8 6.8 0 0 0-6.8 6.8c0 4.9 6.8 12.2 6.8 12.2s6.8-7.3 6.8-12.2A6.8 6.8 0 0 0 12 2.5z"/><path d="M12 2.5a6.8 6.8 0 0 0-6.8 6.8c0 4.9 6.8 12.2 6.8 12.2s6.8-7.3 6.8-12.2A6.8 6.8 0 0 0 12 2.5z"/><circle cx="12" cy="9.3" r="2.4"/>`,
   complaints: `<path class="ic-fill" d="M12 3L2.5 19.5a1.2 1.2 0 0 0 1.04 1.8h16.92a1.2 1.2 0 0 0 1.04-1.8L12 3z"/><path d="M12 3L2.5 19.5a1.2 1.2 0 0 0 1.04 1.8h16.92a1.2 1.2 0 0 0 1.04-1.8L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17.2" r="0.9" fill="currentColor"/>`,
@@ -1778,6 +1824,35 @@ let state = {
   leavesErr: "",
   pendingLeavesCount: 0,
   leaveDraft: {leaveType:"Casual", fromDate:todayISO(), toDate:todayISO(), reason:""},
+  wipSubTab: "pending",
+  wipData: null,
+  wipLoaded: false,
+  wipLoading: false,
+  wipErr: "",
+  pendingWipCount: 0,
+  wipDraft: {fromStage:"Fabrication", toStage:"Pre-Treatment", model:"", sentQty:"", strength:"", remarks:""},
+  backupSubTab: "today",
+  backupDate: todayISO(),
+  backupData: null,
+  backupLoaded: false,
+  backupLoading: false,
+  backupErr: "",
+  needsBackupCount: 0,
+  backupOwnDraft: {shopName:"Fabrication", lineName:"General", shiftName:"AB", primaryStaffId:""},
+  qcSubTab: "active",
+  qcData: null,
+  qcLoaded: false,
+  qcLoading: false,
+  qcErr: "",
+  pendingQcCount: 0,
+  qcDraft: {defectType:"Paint Flaw", department:"Powder Coating", model:"", qty:1, remarks:"", photo:"", photoKb:0},
+  dtSubTab: "log",
+  dtData: null,
+  dtLoaded: false,
+  dtLoading: false,
+  dtErr: "",
+  openDowntimeCount: 0,
+  dtDraft: {machineId:"", department:"Machine Shop", startLocal:"", fixedLocal:"", rootCause:"", attendedBy:""},
   showCreateRole: false,
   aiVoice: true,
   aiLang: "both",
@@ -2859,9 +2934,15 @@ function fetchActiveModules(){
           state.attendanceOnDutyCount = 0;
           state.attendanceTotalStaff = 0;
         }
-        if(!state.activeModules.staff_leave){
-          state.pendingLeavesCount = 0;
-        }
+        if(j.counts && typeof j.counts.pendingWipHandovers === "number") state.pendingWipCount = j.counts.pendingWipHandovers;
+        if(j.counts && typeof j.counts.needsBackupCount === "number") state.needsBackupCount = j.counts.needsBackupCount;
+        if(j.counts && typeof j.counts.pendingQcCount === "number") state.pendingQcCount = j.counts.pendingQcCount;
+        if(j.counts && typeof j.counts.openDowntimeCount === "number") state.openDowntimeCount = j.counts.openDowntimeCount;
+        if(!state.activeModules.staff_leave) state.pendingLeavesCount = 0;
+        if(!state.activeModules.wip_stage_handover) state.pendingWipCount = 0;
+        if(!state.activeModules.staff_backup_coverage) state.needsBackupCount = 0;
+        if(!state.activeModules.qc_rework) state.pendingQcCount = 0;
+        if(!state.activeModules.machine_downtime) state.openDowntimeCount = 0;
         saveCachedActiveModules();
         if(!isUserTyping()) render();
       }
@@ -3249,6 +3330,180 @@ function fetchLeaves(silent=false){
       state.leavesLoading = false;
       state.leavesErr = "Server unreachable. Check internet connection.";
       if(state.tab === "leaves" && !isUserTyping()) render();
+    });
+}
+
+/* Sections 6 & 7 Helpers: WIP Handover, Staff Backup Coverage, QC Rework & Machine Downtime */
+const WIP_STAGES = ["Fabrication", "Pre-Treatment", "Powder Coating", "Assembly", "Packing"];
+const WIP_NEXT_STAGE = {
+  "Fabrication": "Pre-Treatment",
+  "Pre-Treatment": "Powder Coating",
+  "Powder Coating": "Assembly",
+  "Assembly": "Packing",
+  "Packing": "Assembly"
+};
+const BACKUP_SHOPS = [
+  "Machine Shop", "Fabrication", "Pre-Treatment", "Powder Coating",
+  "Assembly / Fitting", "Body Conveyor Line", "Door Fitting Line",
+  "Locker Making Line", "Spare Shop", "Packing"
+];
+const QC_DEFECT_TYPES = ["Paint Flaw", "Dent", "Welding/Alignment", "Missing Hardware", "Other"];
+
+function nowIstDatetimeLocal(){
+  const p = istParts();
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+function calcMinutesBetweenLocal(startLocal, endLocal){
+  if(!startLocal || !endLocal) return null;
+  const t1 = Date.parse(startLocal + ":00+05:30");
+  const t2 = Date.parse(endLocal + ":00+05:30");
+  if(isNaN(t1) || isNaN(t2) || t2 < t1) return null;
+  return Math.round((t2 - t1) / 60000);
+}
+
+function fmtDowntimeMins(mins){
+  const m = Math.max(0, Number(mins || 0));
+  if(m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return rem ? `${h}h ${rem}m (${m}m)` : `${h}h (${m}m)`;
+}
+
+function fetchWipHandovers(silent=false){
+  if(!state.user || !isModuleEnabled("wip_stage_handover")) return;
+  if(location.protocol === "file:"){ state.wipLoaded = true; state.wipLoading = false; return; }
+  if(state.wipLoading) return;
+  state.wipLoading = true;
+  state.wipErr = "";
+  if(!silent && state.tab === "wip") render();
+  fetch("/api/wip-handovers", {cache:"no-store"})
+    .then(r => r.json().then(j => ({ok: r.ok, status: r.status, j})))
+    .then(({ok, status, j}) => {
+      state.wipLoading = false;
+      if(status === 403 && j && j.error === "Module disabled by Admin"){
+        state.activeModules.wip_stage_handover = false;
+        state.pendingWipCount = 0;
+        saveCachedActiveModules();
+        if(state.tab === "wip") state.tab = "home";
+        render();
+        return;
+      }
+      if(!ok) state.wipErr = (j && j.error) || "Could not load WIP handovers.";
+      else{
+        state.wipData = j;
+        state.wipLoaded = true;
+        if(typeof j.pendingCount === "number") state.pendingWipCount = j.pendingCount;
+      }
+      if(state.tab === "wip" && !isUserTyping()) render();
+    })
+    .catch(() => {
+      state.wipLoading = false;
+      state.wipErr = "Server unreachable. Check internet connection.";
+      if(state.tab === "wip" && !isUserTyping()) render();
+    });
+}
+
+function fetchBackupCoverage(silent=false, targetDate=null){
+  if(!state.user || !isModuleEnabled("staff_backup_coverage")) return;
+  const dStr = targetDate || state.backupDate || todayISO();
+  if(location.protocol === "file:"){ state.backupLoaded = true; state.backupLoading = false; return; }
+  if(state.backupLoading) return;
+  state.backupLoading = true;
+  state.backupErr = "";
+  if(!silent && state.tab === "backup") render();
+  fetch("/api/backup-coverage?date=" + encodeURIComponent(dStr), {cache:"no-store"})
+    .then(r => r.json().then(j => ({ok: r.ok, status: r.status, j})))
+    .then(({ok, status, j}) => {
+      state.backupLoading = false;
+      if(status === 403 && j && j.error === "Module disabled by Admin"){
+        state.activeModules.staff_backup_coverage = false;
+        state.needsBackupCount = 0;
+        saveCachedActiveModules();
+        if(state.tab === "backup") state.tab = "home";
+        render();
+        return;
+      }
+      if(!ok) state.backupErr = (j && j.error) || "Could not load staff backup coverage.";
+      else{
+        state.backupData = j;
+        state.backupLoaded = true;
+        if(dStr === todayISO() && typeof j.needsBackupCount === "number") state.needsBackupCount = j.needsBackupCount;
+      }
+      if(state.tab === "backup" && !isUserTyping()) render();
+    })
+    .catch(() => {
+      state.backupLoading = false;
+      state.backupErr = "Server unreachable. Check internet connection.";
+      if(state.tab === "backup" && !isUserTyping()) render();
+    });
+}
+
+function fetchQcRework(silent=false){
+  if(!state.user || !isModuleEnabled("qc_rework")) return;
+  if(location.protocol === "file:"){ state.qcLoaded = true; state.qcLoading = false; return; }
+  if(state.qcLoading) return;
+  state.qcLoading = true;
+  state.qcErr = "";
+  if(!silent && state.tab === "qc") render();
+  fetch("/api/qc-rework", {cache:"no-store"})
+    .then(r => r.json().then(j => ({ok: r.ok, status: r.status, j})))
+    .then(({ok, status, j}) => {
+      state.qcLoading = false;
+      if(status === 403 && j && j.error === "Module disabled by Admin"){
+        state.activeModules.qc_rework = false;
+        state.pendingQcCount = 0;
+        saveCachedActiveModules();
+        if(state.tab === "qc") state.tab = "home";
+        render();
+        return;
+      }
+      if(!ok) state.qcErr = (j && j.error) || "Could not load QC & Rework logs.";
+      else{
+        state.qcData = j;
+        state.qcLoaded = true;
+        if(j.counts && typeof j.counts.active === "number") state.pendingQcCount = j.counts.active;
+      }
+      if(state.tab === "qc" && !isUserTyping()) render();
+    })
+    .catch(() => {
+      state.qcLoading = false;
+      state.qcErr = "Server unreachable. Check internet connection.";
+      if(state.tab === "qc" && !isUserTyping()) render();
+    });
+}
+
+function fetchMachineDowntime(silent=false){
+  if(!state.user || !isModuleEnabled("machine_downtime")) return;
+  if(location.protocol === "file:"){ state.dtLoaded = true; state.dtLoading = false; return; }
+  if(state.dtLoading) return;
+  state.dtLoading = true;
+  state.dtErr = "";
+  if(!silent && state.tab === "downtime") render();
+  fetch("/api/machine-downtime", {cache:"no-store"})
+    .then(r => r.json().then(j => ({ok: r.ok, status: r.status, j})))
+    .then(({ok, status, j}) => {
+      state.dtLoading = false;
+      if(status === 403 && j && j.error === "Module disabled by Admin"){
+        state.activeModules.machine_downtime = false;
+        state.openDowntimeCount = 0;
+        saveCachedActiveModules();
+        if(state.tab === "downtime") state.tab = "home";
+        render();
+        return;
+      }
+      if(!ok) state.dtErr = (j && j.error) || "Could not load machine downtime register.";
+      else{
+        state.dtData = j;
+        state.dtLoaded = true;
+        if(j.summary && typeof j.summary.openCount === "number") state.openDowntimeCount = j.summary.openCount;
+      }
+      if(state.tab === "downtime" && !isUserTyping()) render();
+    })
+    .catch(() => {
+      state.dtLoading = false;
+      state.dtErr = "Server unreachable. Check internet connection.";
+      if(state.tab === "downtime" && !isUserTyping()) render();
     });
 }
 
@@ -4646,6 +4901,10 @@ function render(){
     ...(isModuleEnabled("plant_complaints") ? [["complaints", "Complaints", state.activeComplaintsCount ? String(state.activeComplaintsCount) : "", "complaints"]] : []),
     ...(isModuleEnabled("staff_attendance") ? [["attendance", "Staff Attendance", state.attendanceTotalStaff ? `${state.attendanceOnDutyCount}/${state.attendanceTotalStaff}` : "", "attendance"]] : []),
     ...(isModuleEnabled("staff_leave") ? [["leaves", "Staff Leave", (canReviewLeaves() && state.pendingLeavesCount) ? String(state.pendingLeavesCount) : "", "leave"]] : []),
+    ...(isModuleEnabled("wip_stage_handover") ? [["wip", "WIP Handover", state.pendingWipCount ? String(state.pendingWipCount) : "", "wip"]] : []),
+    ...(isModuleEnabled("staff_backup_coverage") ? [["backup", "Staff Backup", state.needsBackupCount ? String(state.needsBackupCount) : "", "backup"]] : []),
+    ...(isModuleEnabled("qc_rework") ? [["qc", "QC & Rework", state.pendingQcCount ? String(state.pendingQcCount) : "", "qc"]] : []),
+    ...(isModuleEnabled("machine_downtime") ? [["downtime", "Machine Downtime", state.openDowntimeCount ? String(state.openDowntimeCount) : "", "downtime"]] : []),
     ...(canManageMembers() ? [["members", "7. Members", String(state.users.length), "members"]] : []),
     ...(canViewReports() ? [["reports", "Reports", pendingCount ? String(pendingCount) : "", "reports"]] : []),
     ...(isAdmin() ? [["admin", "Settings (Admin)", "Admin", "admin"]] : [])
@@ -4702,7 +4961,7 @@ function render(){
             ${navItems.map(([k, lbl, bdg, ic]) => `
               <button class="menu-item ${state.tab===k?"active":""}" data-nav="${k}">
                 <span class="menu-item-l"><span class="menu-ic">${appIcon(ic, 17)}</span><span>${esc(lbl)}</span></span>
-                ${bdg ? `<span class="pill ${k==="complaints"?"bad":(k==="attendance"?"ok":(k==="leaves"||k==="reports"?"warn":(k==="admin"?"teal":"")))}">${esc(bdg)}</span>` : ""}
+                ${bdg ? `<span class="pill ${k==="complaints"||k==="backup"||k==="downtime"?"bad":(k==="attendance"?"ok":(k==="leaves"||k==="wip"||k==="qc"||k==="reports"?"warn":(k==="admin"?"teal":"")))}">${esc(bdg)}</span>` : ""}
               </button>
             `).join("")}
 
@@ -4832,6 +5091,10 @@ function render(){
   else if(state.tab === "complaints") renderComplaintsTab(body);
   else if(state.tab === "attendance") renderAttendanceTab(body);
   else if(state.tab === "leaves") renderLeavesTab(body);
+  else if(state.tab === "wip") renderWipTab(body);
+  else if(state.tab === "backup") renderBackupTab(body);
+  else if(state.tab === "qc") renderQcTab(body);
+  else if(state.tab === "downtime") renderDowntimeTab(body);
   else if(state.tab === "members") renderMembersTab(body);
   else if(state.tab === "reports") renderReportsTab(body);
   else if(state.tab === "admin") renderAdminTab(body);
@@ -4980,6 +5243,59 @@ function renderHomeTab(el){
           ${canReviewLeaves() ? `<button type="button" class="sm ${state.pendingLeavesCount ? "ok" : ""}" id="btnHomeLvQueue">Queue${state.pendingLeavesCount ? ` (${state.pendingLeavesCount})` : ""}</button>` : `<button type="button" class="sm" id="btnHomeLvHist">History</button>`}
           <button type="button" class="teal sm" id="btnHomeLvApply">+ Apply</button>
         </div>
+      </div>
+    ` : ""}
+
+    ${(isModuleEnabled("wip_stage_handover") || isModuleEnabled("staff_backup_coverage") || isModuleEnabled("qc_rework") || isModuleEnabled("machine_downtime")) ? `
+      <div class="home-ops-grid no-print">
+        ${isModuleEnabled("wip_stage_handover") ? `
+          <div class="home-ops-tile ${state.pendingWipCount ? "warn" : "ok"}" data-go="wip">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0">
+              <span class="menu-ic" style="background:var(--teal-soft);color:var(--teal-dark);border-color:transparent">${appIcon("wip", 17)}</span>
+              <div style="min-width:0">
+                <div style="font-weight:800;font-size:13px;color:var(--brand)">WIP Handover</div>
+                <div class="muted" style="font-size:11px">Stage transfers</div>
+              </div>
+            </div>
+            <span class="pill ${state.pendingWipCount ? "warn" : "ok"}">${state.pendingWipCount ? state.pendingWipCount + " Pending" : "Clear"}</span>
+          </div>
+        ` : ""}
+        ${isModuleEnabled("staff_backup_coverage") ? `
+          <div class="home-ops-tile ${state.needsBackupCount ? "alert" : "ok"}" data-go="backup">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0">
+              <span class="menu-ic" style="background:${state.needsBackupCount ? "var(--bad-bg)" : "var(--teal-soft)"};color:${state.needsBackupCount ? "var(--bad)" : "var(--teal-dark)"};border-color:transparent">${appIcon("backup", 17)}</span>
+              <div style="min-width:0">
+                <div style="font-weight:800;font-size:13px;color:var(--brand)">Staff Backup</div>
+                <div class="muted" style="font-size:11px">Shop coverage</div>
+              </div>
+            </div>
+            <span class="pill ${state.needsBackupCount ? "bad" : "ok"}">${state.needsBackupCount ? state.needsBackupCount + " Needs" : "Covered"}</span>
+          </div>
+        ` : ""}
+        ${isModuleEnabled("qc_rework") ? `
+          <div class="home-ops-tile ${state.pendingQcCount ? "warn" : "ok"}" data-go="qc">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0">
+              <span class="menu-ic" style="background:var(--warn-bg);color:var(--warn);border-color:transparent">${appIcon("qc", 17)}</span>
+              <div style="min-width:0">
+                <div style="font-weight:800;font-size:13px;color:var(--brand)">QC &amp; Rework</div>
+                <div class="muted" style="font-size:11px">Defect photo log</div>
+              </div>
+            </div>
+            <span class="pill ${state.pendingQcCount ? "warn" : "ok"}">${state.pendingQcCount ? state.pendingQcCount + " Active" : "Clear"}</span>
+          </div>
+        ` : ""}
+        ${isModuleEnabled("machine_downtime") ? `
+          <div class="home-ops-tile ${state.openDowntimeCount ? "alert" : "ok"}" data-go="downtime">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0">
+              <span class="menu-ic" style="background:${state.openDowntimeCount ? "var(--bad-bg)" : "var(--teal-soft)"};color:${state.openDowntimeCount ? "var(--bad)" : "var(--teal-dark)"};border-color:transparent">${appIcon("downtime", 17)}</span>
+              <div style="min-width:0">
+                <div style="font-weight:800;font-size:13px;color:var(--brand)">Downtime Log</div>
+                <div class="muted" style="font-size:11px">Machine repairs</div>
+              </div>
+            </div>
+            <span class="pill ${state.openDowntimeCount ? "bad" : "ok"}">${state.openDowntimeCount ? state.openDowntimeCount + " Open" : "0 Open"}</span>
+          </div>
+        ` : ""}
       </div>
     ` : ""}
 
@@ -8811,6 +9127,977 @@ function renderLeavesTab(el){
   });
 }
 
+/* SECTION 6A: WIP STAGE HANDOVER TAB (Guarded by wip_stage_handover toggle) */
+function renderWipTab(el){
+  if(!isModuleEnabled("wip_stage_handover")){
+    state.tab = "home"; render(); return;
+  }
+  if(!state.wipLoaded && !state.wipLoading) fetchWipHandovers(true);
+  const sub = state.wipSubTab || "pending";
+  const wd = state.wipData || {};
+  const pending = Array.isArray(wd.pending) ? wd.pending : [];
+  const confirmed = Array.isArray(wd.confirmed) ? wd.confirmed : [];
+  const bottlenecks = Array.isArray(wd.bottlenecks) ? wd.bottlenecks : [];
+  let bodyHtml = "";
+
+  if(sub === "pending"){
+    bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>Pending Stage Transfers (${pending.length})</h2>
+            <div class="muted">Unconfirmed transfers highlight live stage-to-stage bottlenecks</div>
+          </div>
+          <button type="button" class="sm" id="btnWipRef" title="Refresh">↻</button>
+        </div>
+        ${bottlenecks.length ? `
+          <div class="wip-bn-bar">
+            ${bottlenecks.map(b => `<span class="pill warn">⏳ ${esc(b.route)}: ${b.units} units (${b.transfers})</span>`).join("")}
+          </div>
+        ` : ""}
+        ${state.wipLoading ? `<div class="muted" style="margin-bottom:8px">Loading WIP transfers...</div>` : ""}
+        ${state.wipErr ? `<div class="toast err" style="margin-bottom:8px"><span>${esc(state.wipErr)}</span></div>` : ""}
+        ${pending.length ? pending.map(h => `
+          <div class="ops-card st-warn">
+            <div class="item-title">
+              <span>#${h.id}</span>
+              <span class="pill teal">${esc(h.from_stage)} → ${esc(h.to_stage)}</span>
+              <span class="pill">${esc(h.model_or_batch)}</span>
+              <span class="pill warn">Sent: ${h.sent_qty}</span>
+            </div>
+            <div class="item-meta" style="margin-top:5px">
+              Sent by <b>${esc(h.sent_by)}</b> · ${esc(h.sent_at_ist)}
+              ${h.shop_strength !== null && h.shop_strength !== undefined ? ` · Shop Strength: <b>${h.shop_strength}</b>` : ""}
+            </div>
+            ${h.remarks ? `<div class="item-meta"><b>Note:</b> ${esc(h.remarks)}</div>` : ""}
+            <div class="lv-actions">
+              <button type="button" class="ok sm" style="flex:1;height:36px" data-wip-confirm="${h.id}">✓ Confirm Receipt (${esc(h.to_stage)})</button>
+            </div>
+          </div>
+        `).join("") : `<div class="muted" style="text-align:center;padding:14px 0">✓ No pending unconfirmed WIP handovers.</div>`}
+      </div>`;
+  } else if(sub === "log"){
+    const dr = state.wipDraft || {fromStage:"Fabrication", toStage:"Pre-Treatment", model:"", sentQty:"", strength:"", remarks:""};
+    bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>Log Stage-to-Stage Handover</h2>
+            <div class="muted">Internal WIP unit transfer only (no raw material / PO stock)</div>
+          </div>
+          <span class="pill teal">Plant Flow</span>
+        </div>
+        <div class="form-grid">
+          <label>From Stage *
+            <select id="wipFrom">
+              ${WIP_STAGES.map(s => `<option value="${esc(s)}"${dr.fromStage===s?" selected":""}>${esc(s)}</option>`).join("")}
+            </select>
+          </label>
+          <label>To Stage *
+            <select id="wipTo">
+              ${WIP_STAGES.map(s => `<option value="${esc(s)}"${dr.toStage===s?" selected":""}>${esc(s)}</option>`).join("")}
+            </select>
+          </label>
+          <label class="span2">Model / Batch *
+            <input id="wipModel" list="modelList" value="${esc(dr.model || "")}" placeholder="e.g. URVASHI-3 MODEL or Lot 7K00011226">
+          </label>
+          <label>Units Transferred *
+            <input type="number" inputmode="numeric" id="wipQty" min="1" value="${esc(dr.sentQty || "")}" placeholder="e.g. 25">
+          </label>
+          <label>Shop Strength (Optional · Number Only)
+            <input type="number" inputmode="numeric" id="wipStr" min="0" max="500" value="${esc(dr.strength || "")}" placeholder="e.g. 12 (count only)">
+          </label>
+          <label class="span2">Transfer Remarks (Optional)
+            <input id="wipRem" value="${esc(dr.remarks || "")}" placeholder="Optional trolley/batch handover note">
+          </label>
+        </div>
+        <div id="wipFormErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
+        <button type="button" class="teal btn-block" style="margin-top:12px" id="btnSubmitWip">Log Internal Handover</button>
+      </div>`;
+  } else {
+    bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <h2>Confirmed Transfers (${confirmed.length})</h2>
+          <button type="button" class="sm" id="btnWipRef2" title="Refresh">↻</button>
+        </div>
+        ${confirmed.length ? confirmed.map(h => `
+          <div class="ops-card ${h.status==="Discrepancy"?"st-bad":"st-ok"}">
+            <div class="item-title">
+              <span>#${h.id} · ${esc(h.model_or_batch)}</span>
+              <span class="pill teal">${esc(h.from_stage)} → ${esc(h.to_stage)}</span>
+              <span class="pill ${h.status==="Discrepancy"?"bad":"ok"}">${esc(h.status)}</span>
+            </div>
+            <div class="item-meta" style="margin-top:4px">
+              Sent <b>${h.sent_qty}</b> → Received <b>${h.received_qty}</b>
+              ${h.shop_strength !== null && h.shop_strength !== undefined ? ` · Strength: <b>${h.shop_strength}</b>` : ""}
+            </div>
+            <div class="item-meta">Sent by ${esc(h.sent_by)} (${esc(h.sent_at_ist)})</div>
+            <div class="item-meta">Confirmed by <b>${esc(h.confirmed_by)}</b> (${esc(h.confirmed_at_ist)})${h.confirmed_remarks ? " · " + esc(h.confirmed_remarks) : ""}</div>
+          </div>
+        `).join("") : `<div class="muted" style="text-align:center;padding:14px 0">No confirmed handovers yet.</div>`}
+      </div>`;
+  }
+
+  el.innerHTML = `
+    <div class="subtabs no-print">
+      <button type="button" class="subtab-btn ${sub==="pending"?"active":""}" data-wiptab="pending">${appIcon("pending", 15)}<span>Pending (${pending.length})</span></button>
+      <button type="button" class="subtab-btn ${sub==="log"?"active":""}" data-wiptab="log">${appIcon("wip", 15)}<span>+ Log Handover</span></button>
+      <button type="button" class="subtab-btn ${sub==="confirmed"?"active":""}" data-wiptab="confirmed">${appIcon("check", 15)}<span>Confirmed (${confirmed.length})</span></button>
+    </div>
+    ${bodyHtml}`;
+
+  el.querySelectorAll("[data-wiptab]").forEach(b => {
+    b.onclick = () => { state.wipSubTab = b.dataset.wiptab; fetchWipHandovers(true); render(); };
+  });
+  if(document.getElementById("btnWipRef")) document.getElementById("btnWipRef").onclick = () => fetchWipHandovers(false);
+  if(document.getElementById("btnWipRef2")) document.getElementById("btnWipRef2").onclick = () => fetchWipHandovers(false);
+
+  if(sub === "log" && document.getElementById("btnSubmitWip")){
+    const dr = state.wipDraft;
+    const fEl = document.getElementById("wipFrom");
+    const tEl = document.getElementById("wipTo");
+    const mEl = document.getElementById("wipModel");
+    const qEl = document.getElementById("wipQty");
+    const sEl = document.getElementById("wipStr");
+    const rEl = document.getElementById("wipRem");
+    const errEl = document.getElementById("wipFormErr");
+    fEl.onchange = () => {
+      dr.fromStage = fEl.value;
+      if(WIP_NEXT_STAGE[dr.fromStage]){ dr.toStage = WIP_NEXT_STAGE[dr.fromStage]; tEl.value = dr.toStage; }
+    };
+    tEl.onchange = () => { dr.toStage = tEl.value; };
+    mEl.oninput = () => { dr.model = mEl.value; };
+    qEl.oninput = () => { dr.sentQty = qEl.value; };
+    sEl.oninput = () => { dr.strength = sEl.value; };
+    rEl.oninput = () => { dr.remarks = rEl.value; };
+
+    document.getElementById("btnSubmitWip").onclick = () => {
+      errEl.textContent = "";
+      if(dr.fromStage === dr.toStage){ errEl.textContent = "From Stage and To Stage must be different."; return; }
+      if(!dr.model.trim()){ errEl.textContent = "Enter Model or Batch."; return; }
+      const qty = parseInt(dr.sentQty, 10);
+      if(!qty || qty <= 0){ errEl.textContent = "Enter a valid positive quantity."; return; }
+      const strVal = String(dr.strength || "").trim();
+      if(strVal && !/^\d+$/.test(strVal)){ errEl.textContent = "Shop strength must be a number only."; return; }
+      if(location.protocol === "file:"){ errEl.textContent = "Requires server connection."; return; }
+      const btn = document.getElementById("btnSubmitWip");
+      btn.disabled = true; btn.textContent = "Logging...";
+      fetch("/api/wip-handovers", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          from_stage: dr.fromStage, to_stage: dr.toStage,
+          model_or_batch: dr.model.trim(), sent_qty: qty,
+          shop_strength: strVal === "" ? null : parseInt(strVal, 10),
+          remarks: dr.remarks.trim()
+        })
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, status: r.status, j})))
+        .then(({ok, status, j}) => {
+          btn.disabled = false; btn.textContent = "Log Internal Handover";
+          if(status === 403 && j && j.error === "Module disabled by Admin"){
+            state.activeModules.wip_stage_handover = false; saveCachedActiveModules(); state.tab = "home"; render(); return;
+          }
+          if(!ok){ errEl.textContent = (j && j.error) || "Could not log handover."; return; }
+          const route = `${dr.fromStage} → ${dr.toStage}`;
+          const mdl = dr.model.trim().toUpperCase();
+          state.wipDraft = {fromStage: dr.fromStage, toStage: dr.toStage, model:"", sentQty:"", strength:"", remarks:""};
+          state.wipSubTab = "pending";
+          state.wipLoaded = false;
+          fetchWipHandovers(true);
+          render();
+          showSubmitPopup("WIP Handover Logged!", `${route} · ${mdl}`, `${qty} units waiting confirmation`);
+        })
+        .catch(() => { btn.disabled = false; btn.textContent = "Log Internal Handover"; errEl.textContent = "Server unreachable."; });
+    };
+  }
+
+  el.querySelectorAll("[data-wip-confirm]").forEach(btn => {
+    btn.onclick = () => {
+      const hid = Number(btn.dataset.wipConfirm);
+      const h = pending.find(x => x.id === hid);
+      if(!h) return;
+      const bg = document.createElement("div");
+      bg.className = "modal-bg no-print";
+      bg.innerHTML = `
+        <div class="modal-box">
+          <div class="card-hd"><h2>Confirm Receipt #${h.id}</h2><button type="button" class="sm" id="wcX">✕</button></div>
+          <div class="muted" style="margin-bottom:10px"><b>${esc(h.from_stage)} → ${esc(h.to_stage)}</b> · ${esc(h.model_or_batch)} · Sent: <b>${h.sent_qty}</b></div>
+          <label>Received Quantity *
+            <input type="number" inputmode="numeric" id="wcQty" min="0" value="${h.sent_qty}">
+          </label>
+          <label style="margin-top:8px">Receiving Remarks (Required if qty differs)
+            <input id="wcRem" placeholder="e.g. All OK / 2 units short">
+          </label>
+          <div id="wcErr" class="muted" style="color:var(--bad);margin-top:6px;font-weight:600"></div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+            <button type="button" id="wcCancel">Cancel</button>
+            <button type="button" class="teal" id="wcSave">✓ Confirm Receipt</button>
+          </div>
+        </div>`;
+      document.body.appendChild(bg);
+      const close = () => bg.remove();
+      bg.querySelector("#wcX").onclick = close;
+      bg.querySelector("#wcCancel").onclick = close;
+      bg.onclick = e => { if(e.target === bg) close(); };
+      bg.querySelector("#wcSave").onclick = () => {
+        const rq = parseInt(bg.querySelector("#wcQty").value, 10);
+        const rm = bg.querySelector("#wcRem").value.trim();
+        if(isNaN(rq) || rq < 0){ bg.querySelector("#wcErr").textContent = "Enter valid received qty."; return; }
+        if(rq !== h.sent_qty && rm.length < 2){ bg.querySelector("#wcErr").textContent = "Enter brief discrepancy remark when received qty differs."; return; }
+        fetch(`/api/wip-handovers/${hid}/confirm`, {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({received_qty: rq, confirmed_remarks: rm})
+        })
+          .then(r => r.json().then(j => ({ok: r.ok, j})))
+          .then(({ok, j}) => {
+            if(!ok){ bg.querySelector("#wcErr").textContent = (j && j.error) || "Could not confirm receipt."; return; }
+            close();
+            state.wipLoaded = false;
+            fetchWipHandovers(true);
+            fetchActiveModules();
+            render();
+            showSubmitPopup(j.handover.status === "Discrepancy" ? "Discrepancy Logged!" : "Transfer Confirmed!", `${h.from_stage} → ${h.to_stage}`, `Received ${rq} / ${h.sent_qty} units`, j.handover.status === "Discrepancy" ? "warn" : "ok");
+          })
+          .catch(() => { bg.querySelector("#wcErr").textContent = "Server unreachable."; });
+      };
+    };
+  });
+}
+
+/* SECTION 6B: STAFF SHOP RESPONSIBILITY & BACKUP COVERAGE TAB */
+function renderBackupTab(el){
+  if(!isModuleEnabled("staff_backup_coverage")){
+    state.tab = "home"; render(); return;
+  }
+  if(!state.backupLoaded && !state.backupLoading) fetchBackupCoverage(true);
+  const bd = state.backupData || {};
+  const canManage = canReviewLeaves();
+  let sub = state.backupSubTab || "today";
+  if(sub === "ownership" && !canManage) sub = "today";
+
+  const ownerships = Array.isArray(bd.ownerships) ? bd.ownerships : [];
+  const staff = Array.isArray(bd.staff) ? bd.staff : [];
+  const attOn = bd.attendanceEnabled !== false;
+  let bodyHtml = "";
+
+  if(sub === "today"){
+    bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>Shop Staff Coverage (${ownerships.length})</h2>
+            <div class="muted">${attOn ? "Live attendance check — flags Absent / On Leave primary staff as Needs Backup" : "Staff Attendance module is OFF — showing ownership & manual backup assignments"}</div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input type="date" id="bkDateIn" value="${esc(state.backupDate || todayISO())}" style="width:142px;height:34px;margin:0;font-size:12.5px">
+            <button type="button" class="sm" id="btnBkRef" title="Refresh">↻</button>
+          </div>
+        </div>
+        ${state.backupLoading ? `<div class="muted" style="margin-bottom:8px">Loading coverage...</div>` : ""}
+        ${state.backupErr ? `<div class="toast err" style="margin-bottom:8px"><span>${esc(state.backupErr)}</span></div>` : ""}
+        ${ownerships.length ? ownerships.map(o => {
+          const cardCls = o.needs_backup ? "st-bad" : (o.backup ? "st-warn" : "st-ok");
+          return `
+            <div class="ops-card ${cardCls}">
+              <div class="item-title">
+                <span>${esc(o.shop_name)}</span>
+                <span class="pill">${esc(o.line_name)} · Shift ${esc(o.shift_name)}</span>
+                ${o.needs_backup ? `<span class="pill bad">⚠ Needs Backup</span>` : (o.backup ? `<span class="pill ok">✓ Backup Assigned</span>` : `<span class="pill teal">Covered</span>`)}
+              </div>
+              <div class="item-meta" style="margin-top:5px">
+                Primary: <b>${esc(o.primary_staff_name)}</b>
+                <span class="pill ${attendanceStatusPillClass(o.primary_status)}" style="margin-left:5px">${esc(o.primary_status)}</span>
+              </div>
+              ${o.backup ? `
+                <div class="item-meta" style="margin-top:4px;color:var(--ok)">
+                  <b>Backup Today:</b> ${esc(o.backup.backup_staff_name)}${o.backup.reason ? ` (${esc(o.backup.reason)})` : ""} · Assigned by ${esc(o.backup.assigned_by)}
+                </div>
+              ` : ""}
+              ${canManage ? `
+                <div class="lv-actions">
+                  <button type="button" class="${o.needs_backup ? "bad" : "teal"} sm" style="flex:1;height:34px" data-bk-assign="${o.id}">
+                    ${o.backup ? "↻ Change Backup Staff" : "+ Assign Backup Staff"}
+                  </button>
+                </div>
+              ` : ""}
+            </div>`;
+        }).join("") : `
+          <div class="muted" style="text-align:center;padding:14px 0">
+            No shop staff ownership mapped yet.
+            ${canManage ? `<br><button type="button" class="teal sm" style="margin-top:8px" id="btnGoMapOwn">+ Map Primary Shop Staff</button>` : ""}
+          </div>`}
+      </div>`;
+  } else {
+    const dr = state.backupOwnDraft || {shopName:"Fabrication", lineName:"General", shiftName:"AB", primaryStaffId:""};
+    bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>Map Primary Shop Ownership</h2>
+            <div class="muted">Assign primary Plant Staff (Supervisor / Incharge) to each shop, line &amp; shift</div>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label>Shop *
+            <select id="ownShop">
+              ${BACKUP_SHOPS.map(s => `<option value="${esc(s)}"${dr.shopName===s?" selected":""}>${esc(s)}</option>`).join("")}
+            </select>
+          </label>
+          <label>Line / Section *
+            <input id="ownLine" value="${esc(dr.lineName || "General")}" placeholder="e.g. Body Line, Door Line, General">
+          </label>
+          <label>Shift *
+            <select id="ownShift">
+              <option value="AB"${dr.shiftName==="AB"?" selected":""}>Shift AB (General)</option>
+              <option value="A"${dr.shiftName==="A"?" selected":""}>Shift A</option>
+              <option value="B"${dr.shiftName==="B"?" selected":""}>Shift B</option>
+            </select>
+          </label>
+          <label>Primary Staff (Supervisor/Incharge) *
+            <select id="ownStaff">
+              <option value="">-- Select Staff --</option>
+              ${staff.map(s => `<option value="${esc(s.user_id)}"${dr.primaryStaffId===s.user_id?" selected":""}>${esc(s.staff_name)} (${esc(s.role)})</option>`).join("")}
+            </select>
+          </label>
+        </div>
+        <div id="ownErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
+        <button type="button" class="teal btn-block" style="margin-top:12px" id="btnSaveOwn">Save Shop Ownership</button>
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><h2>Mapped Ownerships (${ownerships.length})</h2></div>
+        ${ownerships.length ? `
+          <div class="item-list">
+            ${ownerships.map(o => `
+              <div class="item-row">
+                <div class="item-main">
+                  <div class="item-title"><span>${esc(o.shop_name)}</span><span class="pill">${esc(o.line_name)} · Shift ${esc(o.shift_name)}</span></div>
+                  <div class="item-meta">Primary: <b>${esc(o.primary_staff_name)}</b></div>
+                </div>
+                <button type="button" class="bad sm" data-own-del="${o.id}">Remove</button>
+              </div>
+            `).join("")}
+          </div>
+        ` : `<div class="muted">No mappings configured yet.</div>`}
+      </div>`;
+  }
+
+  el.innerHTML = `
+    <div class="subtabs no-print">
+      <button type="button" class="subtab-btn ${sub==="today"?"active":""}" data-bktab="today">${appIcon("backup", 15)}<span>Today's Coverage${bd.needsBackupCount ? ` (${bd.needsBackupCount} Needs)` : ""}</span></button>
+      ${canManage ? `<button type="button" class="subtab-btn ${sub==="ownership"?"active":""}" data-bktab="ownership">${appIcon("members", 15)}<span>Shop Ownership</span></button>` : ""}
+    </div>
+    ${bodyHtml}`;
+
+  el.querySelectorAll("[data-bktab]").forEach(b => {
+    b.onclick = () => { state.backupSubTab = b.dataset.bktab; fetchBackupCoverage(true); render(); };
+  });
+  if(document.getElementById("btnGoMapOwn")) document.getElementById("btnGoMapOwn").onclick = () => { state.backupSubTab = "ownership"; render(); };
+  if(document.getElementById("btnBkRef")) document.getElementById("btnBkRef").onclick = () => fetchBackupCoverage(false);
+  if(document.getElementById("bkDateIn")){
+    document.getElementById("bkDateIn").onchange = e => {
+      state.backupDate = e.target.value || todayISO();
+      state.backupLoaded = false;
+      fetchBackupCoverage(false, state.backupDate);
+    };
+  }
+
+  if(sub === "ownership" && document.getElementById("btnSaveOwn")){
+    const dr = state.backupOwnDraft;
+    document.getElementById("ownShop").onchange = e => { dr.shopName = e.target.value; };
+    document.getElementById("ownLine").oninput = e => { dr.lineName = e.target.value; };
+    document.getElementById("ownShift").onchange = e => { dr.shiftName = e.target.value; };
+    document.getElementById("ownStaff").onchange = e => { dr.primaryStaffId = e.target.value; };
+    document.getElementById("btnSaveOwn").onclick = () => {
+      const errEl = document.getElementById("ownErr");
+      errEl.textContent = "";
+      if(!dr.primaryStaffId){ errEl.textContent = "Select a primary staff member."; return; }
+      fetch("/api/backup-coverage/ownership", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          shop_name: dr.shopName,
+          line_name: (dr.lineName || "General").trim(),
+          shift_name: dr.shiftName || "AB",
+          primary_staff_id: dr.primaryStaffId
+        })
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          if(!ok){ errEl.textContent = (j && j.error) || "Could not save ownership."; return; }
+          state.backupLoaded = false;
+          fetchBackupCoverage(true);
+          fetchActiveModules();
+          render();
+          showSubmitPopup("Ownership Saved!", `${dr.shopName} (${dr.lineName})`, `Shift ${dr.shiftName}`);
+        })
+        .catch(() => { errEl.textContent = "Server unreachable."; });
+    };
+    el.querySelectorAll("[data-own-del]").forEach(btn => {
+      btn.onclick = () => {
+        if(!confirm("Remove this shop ownership mapping?")) return;
+        fetch(`/api/backup-coverage/ownership/${btn.dataset.ownDel}`, {method: "DELETE"})
+          .then(r => r.json().then(j => ({ok: r.ok, j})))
+          .then(({ok}) => {
+            if(ok){ state.backupLoaded = false; fetchBackupCoverage(true); fetchActiveModules(); render(); }
+          });
+      };
+    });
+  }
+
+  el.querySelectorAll("[data-bk-assign]").forEach(btn => {
+    btn.onclick = () => {
+      const oid = Number(btn.dataset.bkAssign);
+      const o = ownerships.find(x => x.id === oid);
+      if(!o) return;
+      const eligStaff = staff.filter(s => s.user_id !== o.primary_staff_id);
+      const bg = document.createElement("div");
+      bg.className = "modal-bg no-print";
+      bg.innerHTML = `
+        <div class="modal-box">
+          <div class="card-hd"><h2>Assign Backup Staff</h2><button type="button" class="sm" id="bkaX">✕</button></div>
+          <div class="muted" style="margin-bottom:10px">
+            <b>${esc(o.shop_name)}</b> (${esc(o.line_name)}, Shift ${esc(o.shift_name)})<br>
+            Primary: <b>${esc(o.primary_staff_name)}</b> (${esc(o.primary_status)}) · Date: ${esc(state.backupDate)}
+          </div>
+          <label>Select Backup Staff *
+            <select id="bkaStaff">
+              <option value="">-- Select Available Plant Staff --</option>
+              ${eligStaff.map(s => `<option value="${esc(s.user_id)}"${o.backup && o.backup.backup_staff_id===s.user_id?" selected":""}>${esc(s.staff_name)} (${esc(s.department)})</option>`).join("")}
+            </select>
+          </label>
+          <label style="margin-top:8px">Coverage Note (Optional)
+            <input id="bkaReason" value="${esc(o.backup ? o.backup.reason : (o.is_away ? `Covering ${o.primary_status}` : ""))}" placeholder="e.g. Covering approved leave">
+          </label>
+          <div id="bkaErr" class="muted" style="color:var(--bad);margin-top:6px;font-weight:600"></div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+            <button type="button" id="bkaCancel">Cancel</button>
+            <button type="button" class="teal" id="bkaSave">Assign Backup</button>
+          </div>
+        </div>`;
+      document.body.appendChild(bg);
+      const close = () => bg.remove();
+      bg.querySelector("#bkaX").onclick = close;
+      bg.querySelector("#bkaCancel").onclick = close;
+      bg.onclick = e => { if(e.target === bg) close(); };
+      bg.querySelector("#bkaSave").onclick = () => {
+        const bUid = bg.querySelector("#bkaStaff").value;
+        const rsn = bg.querySelector("#bkaReason").value.trim();
+        if(!bUid){ bg.querySelector("#bkaErr").textContent = "Select a backup staff member."; return; }
+        fetch("/api/backup-coverage/assign", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({ownership_id: oid, backup_staff_id: bUid, work_date: state.backupDate || todayISO(), reason: rsn})
+        })
+          .then(r => r.json().then(j => ({ok: r.ok, j})))
+          .then(({ok, j}) => {
+            if(!ok){ bg.querySelector("#bkaErr").textContent = (j && j.error) || "Could not assign backup."; return; }
+            close();
+            state.backupLoaded = false;
+            fetchBackupCoverage(true);
+            fetchActiveModules();
+            render();
+            showSubmitPopup("Backup Staff Assigned!", `${o.shop_name} (${o.line_name})`, "Notification sent to backup staff");
+          })
+          .catch(() => { bg.querySelector("#bkaErr").textContent = "Server unreachable."; });
+      };
+    };
+  });
+}
+
+/* SECTION 7A: QC & REWORK LOG TAB (Reuses compressImage(), Guarded by qc_rework toggle) */
+function renderQcTab(el){
+  if(!isModuleEnabled("qc_rework")){
+    state.tab = "home"; render(); return;
+  }
+  if(!state.qcLoaded && !state.qcLoading) fetchQcRework(true);
+  const sub = state.qcSubTab || "active";
+  const qd = state.qcData || {};
+  const activeLogs = Array.isArray(qd.activeLogs) ? qd.activeLogs : [];
+  const clearedLogs = Array.isArray(qd.clearedLogs) ? qd.clearedLogs : [];
+  let bodyHtml = "";
+
+  const renderQcCard = (x) => {
+    const isCleared = x.status === "Cleared";
+    const isReworked = x.status === "Reworked";
+    const cardCls = isCleared ? "st-ok" : (isReworked ? "" : "st-warn");
+    return `
+      <div class="ops-card ${cardCls}">
+        <div class="item-title">
+          <span>#${x.id} · ${esc(x.defect_type)}</span>
+          <span class="pill ${isCleared?"ok":(isReworked?"teal":"warn")}">${esc(x.status)}</span>
+          <span class="pill">${esc(x.department)}</span>
+          <span class="pill">Qty: ${x.qty}</span>
+        </div>
+        <div class="item-meta" style="margin-top:4px"><b>Model/Batch:</b> ${esc(x.model_or_batch)}</div>
+        ${x.remarks ? `<div class="item-meta"><b>Defect Note:</b> ${esc(x.remarks)}</div>` : ""}
+        ${x.photo_url ? `
+          <div class="cmp-thumb-row">
+            <img src="${esc(x.photo_url)}" class="cmp-thumb" data-zoom-src="${esc(x.photo_url)}" data-zoom-title="QC #${x.id} — ${esc(x.defect_type)}" alt="QC Photo">
+            <div class="muted" style="font-size:11.5px">Tap defect photo to inspect full screen</div>
+          </div>
+        ` : ""}
+        <div class="qc-step-bar">
+          <span class="pill ok">1. Logged: ${esc(x.logged_by)} (${esc(x.logged_at_ist)})</span>
+          ${x.reworked_by ? `<span class="pill teal">2. Reworked: ${esc(x.reworked_by)} (${esc(x.reworked_at_ist)})</span>` : ""}
+          ${x.cleared_by ? `<span class="pill ok">3. Cleared: ${esc(x.cleared_by)} (${esc(x.cleared_at_ist)})</span>` : ""}
+        </div>
+        ${x.rework_remarks ? `<div class="item-meta"><b>Rework Note:</b> ${esc(x.rework_remarks)}</div>` : ""}
+        ${x.clear_remarks ? `<div class="item-meta"><b>Clearance Note:</b> ${esc(x.clear_remarks)}</div>` : ""}
+        ${!isCleared ? `
+          <div class="lv-actions">
+            ${x.status === "Pending Rework"
+              ? `<button type="button" class="teal sm" style="flex:1;height:36px" data-qc-adv="${x.id}" data-qc-next="Reworked">🔧 Mark Reworked →</button>`
+              : `<button type="button" class="ok sm" style="flex:1;height:36px" data-qc-adv="${x.id}" data-qc-next="Cleared">✓ Mark QC Cleared</button>`}
+          </div>
+        ` : ""}
+      </div>`;
+  };
+
+  if(sub === "active"){
+    bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>Active QC &amp; Rework (${activeLogs.length})</h2>
+            <div class="muted">Workflow: Pending Rework → Reworked → Cleared</div>
+          </div>
+          <button type="button" class="sm" id="btnQcRef" title="Refresh">↻</button>
+        </div>
+        ${state.qcLoading ? `<div class="muted" style="margin-bottom:8px">Loading QC logs...</div>` : ""}
+        ${state.qcErr ? `<div class="toast err" style="margin-bottom:8px"><span>${esc(state.qcErr)}</span></div>` : ""}
+        ${activeLogs.length ? activeLogs.map(renderQcCard).join("") : `<div class="muted" style="text-align:center;padding:14px 0">✓ No pending QC rework items.</div>`}
+      </div>`;
+  } else if(sub === "log"){
+    const dr = state.qcDraft || {defectType:"Paint Flaw", department:"Powder Coating", model:"", qty:1, remarks:"", photo:"", photoKb:0};
+    bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>Log QC Defect &amp; Rework</h2>
+            <div class="muted">Reuses client-side photo compression (max 1000px JPEG)</div>
+          </div>
+          <span class="pill warn">Pending Rework</span>
+        </div>
+        <div class="form-grid">
+          <label>Defect Type *
+            <select id="qcType">
+              ${QC_DEFECT_TYPES.map(t => `<option value="${esc(t)}"${dr.defectType===t?" selected":""}>${esc(t)}</option>`).join("")}
+            </select>
+          </label>
+          <label>Department *
+            <select id="qcDept">
+              ${COMPLAINT_DEPARTMENTS.map(d => `<option value="${esc(d)}"${dr.department===d?" selected":""}>${esc(d)}</option>`).join("")}
+            </select>
+          </label>
+          <label>Model / Batch *
+            <input id="qcModel" list="modelList" value="${esc(dr.model || "")}" placeholder="e.g. MOHINI-3 MODEL">
+          </label>
+          <label>Defective Qty *
+            <input type="number" inputmode="numeric" id="qcQty" min="1" value="${esc(dr.qty || 1)}">
+          </label>
+          <label class="span2">Remarks / Defect Details
+            <textarea id="qcRem" placeholder="Describe defect location, shade mismatch, dent area, or missing hardware...">${esc(dr.remarks || "")}</textarea>
+          </label>
+          <div class="span2">
+            <label>Defect Photo Proof (Auto-Compressed)</label>
+            <div class="photo-drop">
+              <label style="margin:0;cursor:pointer;display:inline-block">
+                <span class="pill teal" style="height:34px;padding:0 14px;font-size:12.5px">📷 Capture / Upload Defect Photo</span>
+                <input type="file" id="qcPhotoIn" accept="image/*" capture="environment" style="display:none">
+              </label>
+              <div id="qcPhotoMeta" class="muted" style="margin-top:6px">
+                ${dr.photo ? `✓ Compressed photo ready (${dr.photoKb} KB)` : "Tap to take photo with camera or pick from gallery"}
+              </div>
+              ${dr.photo ? `
+                <img src="${dr.photo}" class="photo-prev-img" data-zoom-src="${dr.photo}" data-zoom-title="QC Defect Preview" alt="Preview">
+                <button type="button" class="bad sm" style="margin-top:8px" id="btnQcPhotoClr">Remove Photo</button>
+              ` : ""}
+            </div>
+          </div>
+        </div>
+        <div id="qcFormErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
+        <button type="button" class="teal btn-block" style="margin-top:12px" id="btnSubmitQc">Submit QC Defect</button>
+      </div>`;
+  } else {
+    bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <h2>Cleared QC History (${clearedLogs.length})</h2>
+          <button type="button" class="sm" id="btnQcRef2" title="Refresh">↻</button>
+        </div>
+        ${clearedLogs.length ? clearedLogs.map(renderQcCard).join("") : `<div class="muted" style="text-align:center;padding:14px 0">No cleared QC records yet.</div>`}
+      </div>`;
+  }
+
+  el.innerHTML = `
+    <div class="subtabs no-print">
+      <button type="button" class="subtab-btn ${sub==="active"?"active":""}" data-qctab="active">${appIcon("qc", 15)}<span>Active (${activeLogs.length})</span></button>
+      <button type="button" class="subtab-btn ${sub==="log"?"active":""}" data-qctab="log">${appIcon("complaints", 15)}<span>+ Log Defect</span></button>
+      <button type="button" class="subtab-btn ${sub==="cleared"?"active":""}" data-qctab="cleared">${appIcon("check", 15)}<span>Cleared (${clearedLogs.length})</span></button>
+    </div>
+    ${bodyHtml}`;
+
+  el.querySelectorAll("[data-qctab]").forEach(b => {
+    b.onclick = () => { state.qcSubTab = b.dataset.qctab; fetchQcRework(true); render(); };
+  });
+  el.querySelectorAll("[data-zoom-src]").forEach(img => {
+    img.onclick = () => openPhotoLightbox(img.dataset.zoomSrc, img.dataset.zoomTitle || "QC Photo");
+  });
+  if(document.getElementById("btnQcRef")) document.getElementById("btnQcRef").onclick = () => fetchQcRework(false);
+  if(document.getElementById("btnQcRef2")) document.getElementById("btnQcRef2").onclick = () => fetchQcRework(false);
+
+  if(sub === "log" && document.getElementById("btnSubmitQc")){
+    const dr = state.qcDraft;
+    document.getElementById("qcType").onchange = e => { dr.defectType = e.target.value; };
+    document.getElementById("qcDept").onchange = e => { dr.department = e.target.value; };
+    document.getElementById("qcModel").oninput = e => { dr.model = e.target.value; };
+    document.getElementById("qcQty").oninput = e => { dr.qty = e.target.value; };
+    document.getElementById("qcRem").oninput = e => { dr.remarks = e.target.value; };
+    if(document.getElementById("btnQcPhotoClr")){
+      document.getElementById("btnQcPhotoClr").onclick = () => { dr.photo = ""; dr.photoKb = 0; render(); };
+    }
+    document.getElementById("qcPhotoIn").onchange = e => {
+      const file = e.target.files && e.target.files[0];
+      if(!file) return;
+      const metaEl = document.getElementById("qcPhotoMeta");
+      if(metaEl) metaEl.textContent = "Compressing photo...";
+      compressImage(file, 1000, 0.7)
+        .then(res => { dr.photo = res.dataUrl; dr.photoKb = res.sizeKb; render(); })
+        .catch(err => { document.getElementById("qcFormErr").textContent = String(err || "Compression failed."); });
+    };
+    document.getElementById("btnSubmitQc").onclick = () => {
+      const errEl = document.getElementById("qcFormErr");
+      errEl.textContent = "";
+      if(!dr.model.trim()){ errEl.textContent = "Enter Model or Batch."; return; }
+      const qVal = parseInt(dr.qty, 10);
+      if(!qVal || qVal <= 0){ errEl.textContent = "Quantity must be at least 1."; return; }
+      if(location.protocol === "file:"){ errEl.textContent = "Requires server connection."; return; }
+      const btn = document.getElementById("btnSubmitQc");
+      btn.disabled = true; btn.textContent = "Saving...";
+      fetch("/api/qc-rework", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          defect_type: dr.defectType, department: dr.department,
+          model_or_batch: dr.model.trim(), qty: qVal,
+          remarks: dr.remarks.trim(), photo: dr.photo
+        })
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, status: r.status, j})))
+        .then(({ok, status, j}) => {
+          btn.disabled = false; btn.textContent = "Submit QC Defect";
+          if(status === 403 && j && j.error === "Module disabled by Admin"){
+            state.activeModules.qc_rework = false; saveCachedActiveModules(); state.tab = "home"; render(); return;
+          }
+          if(!ok){ errEl.textContent = (j && j.error) || "Could not log QC defect."; return; }
+          const dtLbl = `${dr.defectType} · ${dr.model.trim().toUpperCase()}`;
+          state.qcDraft = {defectType:"Paint Flaw", department:dr.department, model:"", qty:1, remarks:"", photo:"", photoKb:0};
+          state.qcSubTab = "active";
+          state.qcLoaded = false;
+          fetchQcRework(true);
+          fetchActiveModules();
+          render();
+          showSubmitPopup("QC Defect Logged!", dtLbl, `Qty ${qVal} · Pending Rework`, "warn");
+        })
+        .catch(() => { btn.disabled = false; btn.textContent = "Submit QC Defect"; errEl.textContent = "Server unreachable."; });
+    };
+  }
+
+  el.querySelectorAll("[data-qc-adv]").forEach(btn => {
+    btn.onclick = () => {
+      const qid = Number(btn.dataset.qcAdv);
+      const nextSt = btn.dataset.qcNext;
+      const bg = document.createElement("div");
+      bg.className = "modal-bg no-print";
+      bg.innerHTML = `
+        <div class="modal-box">
+          <div class="card-hd"><h2>Update QC #${qid} → ${esc(nextSt)}</h2><button type="button" class="sm" id="qcaX">✕</button></div>
+          <label>Remarks (Optional)
+            <input id="qcaRem" placeholder="${nextSt==="Reworked"?"e.g. Repainted & baked":"e.g. Inspected OK for packing"}">
+          </label>
+          <div id="qcaErr" class="muted" style="color:var(--bad);margin-top:6px;font-weight:600"></div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+            <button type="button" id="qcaCancel">Cancel</button>
+            <button type="button" class="teal" id="qcaSave">Confirm ${esc(nextSt)}</button>
+          </div>
+        </div>`;
+      document.body.appendChild(bg);
+      const close = () => bg.remove();
+      bg.querySelector("#qcaX").onclick = close;
+      bg.querySelector("#qcaCancel").onclick = close;
+      bg.onclick = e => { if(e.target === bg) close(); };
+      bg.querySelector("#qcaSave").onclick = () => {
+        const rm = bg.querySelector("#qcaRem").value.trim();
+        fetch(`/api/qc-rework/${qid}/advance`, {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({status: nextSt, remarks: rm})
+        })
+          .then(r => r.json().then(j => ({ok: r.ok, j})))
+          .then(({ok, j}) => {
+            if(!ok){ bg.querySelector("#qcaErr").textContent = (j && j.error) || "Update failed."; return; }
+            close();
+            state.qcLoaded = false;
+            fetchQcRework(true);
+            fetchActiveModules();
+            render();
+            showSubmitPopup(`QC #${qid} ${nextSt}!`, `${j.item.defect_type} · ${j.item.model_or_batch}`, nextSt);
+          })
+          .catch(() => { bg.querySelector("#qcaErr").textContent = "Server unreachable."; });
+      };
+    };
+  });
+}
+
+/* SECTION 7B: MACHINE DOWNTIME REGISTER TAB (Auto-linked + Standalone, Guarded by machine_downtime) */
+function renderDowntimeTab(el){
+  if(!isModuleEnabled("machine_downtime")){
+    state.tab = "home"; render(); return;
+  }
+  if(!state.dtLoaded && !state.dtLoading) fetchMachineDowntime(true);
+  const sub = state.dtSubTab || "log";
+  const dd = state.dtData || {};
+  const logs = Array.isArray(dd.logs) ? dd.logs : [];
+  const staff = Array.isArray(dd.staff) ? dd.staff : [];
+  const sm = dd.summary || {openCount:0, fixedCount:0, totalMinutesToday:0, totalMinutesAll:0};
+  const cmpOn = dd.complaintsEnabled !== false && isModuleEnabled("plant_complaints");
+  let bodyHtml = "";
+
+  if(sub === "log"){
+    bodyHtml = `
+      <div class="kpis">
+        <div class="kpi"><small>Open Now</small><b style="color:${sm.openCount?"var(--bad)":"var(--ok)"}">${sm.openCount}</b></div>
+        <div class="kpi"><small>Fixed</small><b style="color:var(--ok)">${sm.fixedCount}</b></div>
+        <div class="kpi"><small>Today Downtime</small><b>${esc(fmtDowntimeMins(sm.totalMinutesToday))}</b></div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>Machine Downtime Register (${logs.length})</h2>
+            <div class="muted">${cmpOn ? "Auto-syncs with Machine Breakdown & Welding/Press Fault complaints + manual entries" : "Standalone Mode (Plant Complaints is OFF — manual downtime works independently)"}</div>
+          </div>
+          <button type="button" class="sm" id="btnDtRef" title="Refresh">↻</button>
+        </div>
+        ${state.dtLoading ? `<div class="muted" style="margin-bottom:8px">Loading downtime register...</div>` : ""}
+        ${state.dtErr ? `<div class="toast err" style="margin-bottom:8px"><span>${esc(state.dtErr)}</span></div>` : ""}
+        ${logs.length ? logs.map(d => {
+          const isOpen = d.status === "Open";
+          return `
+            <div class="ops-card ${isOpen?"st-bad":"st-ok"}">
+              <div class="cmp-head">
+                <div class="item-title">
+                  <span>#${d.id} · ${esc(d.machine_id)}</span>
+                  <span class="pill">${esc(d.department)}</span>
+                  <span class="pill ${d.source==="Complaint"?"teal":""}">${d.source==="Complaint" && d.complaint_id ? `Complaint #${d.complaint_id}` : "Manual"}</span>
+                </div>
+                <span class="dt-mins-badge ${isOpen?"open":"fixed"}">${isOpen ? "⏱ " : "✓ "}${esc(fmtDowntimeMins(d.total_minutes))}</span>
+              </div>
+              <div class="item-meta" style="margin-top:5px">
+                <b>Start:</b> ${esc(d.start_time_ist)}
+                ${d.fixed_time_ist ? ` · <b>Fixed:</b> ${esc(d.fixed_time_ist)}` : " · <b>Status:</b> Breakdown Ongoing"}
+              </div>
+              ${d.root_cause ? `<div class="item-meta"><b>Root Cause:</b> ${esc(d.root_cause)}</div>` : ""}
+              <div class="item-meta"><b>Attended By:</b> ${esc(d.attended_by || "Unassigned")} · Logged by ${esc(d.logged_by)}</div>
+              ${isOpen ? `
+                <div class="lv-actions">
+                  <button type="button" class="ok sm" style="flex:1;height:36px" data-dt-fix="${d.id}">✓ Mark Machine Fixed &amp; Calculate Minutes</button>
+                </div>
+              ` : ""}
+            </div>`;
+        }).join("") : `<div class="muted" style="text-align:center;padding:14px 0">No machine downtime entries recorded yet.</div>`}
+      </div>`;
+  } else {
+    const dr = state.dtDraft;
+    if(!dr.startLocal) dr.startLocal = nowIstDatetimeLocal();
+    const previewMins = calcMinutesBetweenLocal(dr.startLocal, dr.fixedLocal);
+    bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>Log Manual Machine Downtime</h2>
+            <div class="muted">Standalone entry · Leave Fixed Time blank if breakdown is still ongoing</div>
+          </div>
+          <span class="dt-mins-badge ${previewMins !== null ? "fixed" : "open"}" id="dtMinsPreview">
+            ${previewMins !== null ? fmtDowntimeMins(previewMins) : "Open Timer"}
+          </span>
+        </div>
+        <div class="form-grid">
+          <label>Machine ID / Station *
+            <input id="dtMach" value="${esc(dr.machineId || "")}" placeholder="e.g. Power Press #4, NASH 940 V2, Fronius 320i">
+          </label>
+          <label>Department *
+            <select id="dtDept">
+              ${COMPLAINT_DEPARTMENTS.map(d => `<option value="${esc(d)}"${dr.department===d?" selected":""}>${esc(d)}</option>`).join("")}
+            </select>
+          </label>
+          <label>Breakdown Start Time (IST) *
+            <input type="datetime-local" id="dtStart" value="${esc(dr.startLocal)}">
+          </label>
+          <label>Fixed Time (IST · Optional)
+            <input type="datetime-local" id="dtFixed" value="${esc(dr.fixedLocal || "")}">
+          </label>
+          <label class="span2">Attended By Staff
+            <select id="dtStaff">
+              <option value="">-- Current Staff (${esc(state.user ? state.user.name : "")}) --</option>
+              ${staff.map(s => `<option value="${esc(s.staff_name)}"${dr.attendedBy===s.staff_name?" selected":""}>${esc(s.staff_name)} (${esc(s.department)})</option>`).join("")}
+            </select>
+          </label>
+          <label class="span2">Root Cause / Repair Notes
+            <textarea id="dtCause" placeholder="e.g. Hydraulic seal leak replaced / Fuse blown / Electrode tip dressed...">${esc(dr.rootCause || "")}</textarea>
+          </label>
+        </div>
+        <div id="dtFormErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
+        <button type="button" class="teal btn-block" style="margin-top:12px" id="btnSubmitDt">Save Downtime Entry</button>
+      </div>`;
+  }
+
+  el.innerHTML = `
+    <div class="subtabs no-print">
+      <button type="button" class="subtab-btn ${sub==="log"?"active":""}" data-dttab="log">${appIcon("downtime", 15)}<span>Downtime Log (${logs.length})</span></button>
+      <button type="button" class="subtab-btn ${sub==="add"?"active":""}" data-dttab="add">${appIcon("complaints", 15)}<span>+ Manual Entry</span></button>
+    </div>
+    ${bodyHtml}`;
+
+  el.querySelectorAll("[data-dttab]").forEach(b => {
+    b.onclick = () => { state.dtSubTab = b.dataset.dttab; fetchMachineDowntime(true); render(); };
+  });
+  if(document.getElementById("btnDtRef")) document.getElementById("btnDtRef").onclick = () => fetchMachineDowntime(false);
+
+  if(sub === "add" && document.getElementById("btnSubmitDt")){
+    const dr = state.dtDraft;
+    const mEl = document.getElementById("dtMach");
+    const dEl = document.getElementById("dtDept");
+    const sEl = document.getElementById("dtStart");
+    const fEl = document.getElementById("dtFixed");
+    const aEl = document.getElementById("dtStaff");
+    const cEl = document.getElementById("dtCause");
+    const pEl = document.getElementById("dtMinsPreview");
+    const errEl = document.getElementById("dtFormErr");
+
+    const syncDt = () => {
+      dr.machineId = mEl.value;
+      dr.department = dEl.value;
+      dr.startLocal = sEl.value;
+      dr.fixedLocal = fEl.value;
+      dr.attendedBy = aEl.value;
+      dr.rootCause = cEl.value;
+      const mins = calcMinutesBetweenLocal(dr.startLocal, dr.fixedLocal);
+      if(pEl){
+        if(dr.fixedLocal && mins === null){ pEl.textContent = "Invalid Time"; pEl.className = "dt-mins-badge open"; }
+        else if(mins !== null){ pEl.textContent = fmtDowntimeMins(mins); pEl.className = "dt-mins-badge fixed"; }
+        else{ pEl.textContent = "Open Timer"; pEl.className = "dt-mins-badge open"; }
+      }
+    };
+    [mEl, dEl, sEl, fEl, aEl, cEl].forEach(x => { if(x){ x.oninput = syncDt; x.onchange = syncDt; } });
+
+    document.getElementById("btnSubmitDt").onclick = () => {
+      syncDt();
+      errEl.textContent = "";
+      if(!dr.machineId.trim()){ errEl.textContent = "Enter Machine ID / Station."; return; }
+      if(!dr.startLocal){ errEl.textContent = "Select Breakdown Start Time."; return; }
+      if(dr.fixedLocal && calcMinutesBetweenLocal(dr.startLocal, dr.fixedLocal) === null){
+        errEl.textContent = "Fixed Time cannot be earlier than Breakdown Start Time."; return;
+      }
+      if(location.protocol === "file:"){ errEl.textContent = "Requires server connection."; return; }
+      const btn = document.getElementById("btnSubmitDt");
+      btn.disabled = true; btn.textContent = "Saving...";
+      fetch("/api/machine-downtime", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          machine_id: dr.machineId.trim(),
+          department: dr.department,
+          start_time_local: dr.startLocal,
+          fixed_time_local: dr.fixedLocal,
+          root_cause: dr.rootCause.trim(),
+          attended_by: dr.attendedBy
+        })
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, status: r.status, j})))
+        .then(({ok, status, j}) => {
+          btn.disabled = false; btn.textContent = "Save Downtime Entry";
+          if(status === 403 && j && j.error === "Module disabled by Admin"){
+            state.activeModules.machine_downtime = false; saveCachedActiveModules(); state.tab = "home"; render(); return;
+          }
+          if(!ok){ errEl.textContent = (j && j.error) || "Could not save downtime."; return; }
+          const rec = j.item || {};
+          state.dtDraft = {machineId:"", department:dr.department, startLocal:nowIstDatetimeLocal(), fixedLocal:"", rootCause:"", attendedBy:""};
+          state.dtSubTab = "log";
+          state.dtLoaded = false;
+          fetchMachineDowntime(true);
+          fetchActiveModules();
+          render();
+          showSubmitPopup("Downtime Logged!", `${rec.machine_id} (${rec.department})`, rec.status === "Fixed" ? `Total: ${fmtDowntimeMins(rec.total_minutes)}` : "Status: Open Breakdown");
+        })
+        .catch(() => { btn.disabled = false; btn.textContent = "Save Downtime Entry"; errEl.textContent = "Server unreachable."; });
+    };
+  }
+
+  el.querySelectorAll("[data-dt-fix]").forEach(btn => {
+    btn.onclick = () => {
+      const did = Number(btn.dataset.dtFix);
+      const d = logs.find(x => x.id === did);
+      if(!d) return;
+      const bg = document.createElement("div");
+      bg.className = "modal-bg no-print";
+      bg.innerHTML = `
+        <div class="modal-box">
+          <div class="card-hd"><h2>Mark Fixed — ${esc(d.machine_id)}</h2><button type="button" class="sm" id="dtfX">✕</button></div>
+          <div class="muted" style="margin-bottom:10px">Started: <b>${esc(d.start_time_ist)}</b></div>
+          <label>Fixed Time (IST) *
+            <input type="datetime-local" id="dtfTime" value="${esc(nowIstDatetimeLocal())}">
+          </label>
+          <label style="margin-top:8px">Attended By Staff
+            <select id="dtfStaff">
+              <option value="">-- Current Staff (${esc(state.user ? state.user.name : "")}) --</option>
+              ${staff.map(s => `<option value="${esc(s.staff_name)}"${d.attended_by===s.staff_name?" selected":""}>${esc(s.staff_name)}</option>`).join("")}
+            </select>
+          </label>
+          <label style="margin-top:8px">Root Cause &amp; Fix Summary *
+            <textarea id="dtfCause" placeholder="What caused the breakdown and how was it fixed?">${esc(d.root_cause || "")}</textarea>
+          </label>
+          <div id="dtfErr" class="muted" style="color:var(--bad);margin-top:6px;font-weight:600"></div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+            <button type="button" id="dtfCancel">Cancel</button>
+            <button type="button" class="teal" id="dtfSave">✓ Save Fixed</button>
+          </div>
+        </div>`;
+      document.body.appendChild(bg);
+      const close = () => bg.remove();
+      bg.querySelector("#dtfX").onclick = close;
+      bg.querySelector("#dtfCancel").onclick = close;
+      bg.onclick = e => { if(e.target === bg) close(); };
+      bg.querySelector("#dtfSave").onclick = () => {
+        const ft = bg.querySelector("#dtfTime").value;
+        const rc = bg.querySelector("#dtfCause").value.trim();
+        const at = bg.querySelector("#dtfStaff").value;
+        if(rc.length < 2){ bg.querySelector("#dtfErr").textContent = "Enter Root Cause / Fix details."; return; }
+        fetch(`/api/machine-downtime/${did}/fix`, {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({fixed_time_local: ft, root_cause: rc, attended_by: at})
+        })
+          .then(r => r.json().then(j => ({ok: r.ok, j})))
+          .then(({ok, j}) => {
+            if(!ok){ bg.querySelector("#dtfErr").textContent = (j && j.error) || "Could not update downtime."; return; }
+            close();
+            state.dtLoaded = false;
+            fetchMachineDowntime(true);
+            fetchActiveModules();
+            render();
+            showSubmitPopup("Machine Fixed!", `${d.machine_id} (${d.department})`, `Total Downtime: ${fmtDowntimeMins(j.item.total_minutes)}`);
+          })
+          .catch(() => { bg.querySelector("#dtfErr").textContent = "Server unreachable."; });
+      };
+    };
+  });
+}
+
 /* ADMIN CONTROL & SETTINGS TAB (Clean Tabbed Control Center) */
 function renderAdminTab(el){
   if(!isAdmin()) return;
@@ -9410,6 +10697,10 @@ function renderAdminTab(el){
           }else{
             state.leavesLoaded = false;
           }
+          if(!state.activeModules.wip_stage_handover){ state.pendingWipCount = 0; state.wipData = null; } else state.wipLoaded = false;
+          if(!state.activeModules.staff_backup_coverage){ state.needsBackupCount = 0; state.backupData = null; } else state.backupLoaded = false;
+          if(!state.activeModules.qc_rework){ state.pendingQcCount = 0; state.qcData = null; } else state.qcLoaded = false;
+          if(!state.activeModules.machine_downtime){ state.openDowntimeCount = 0; state.dtData = null; } else state.dtLoaded = false;
           fetchActiveModules();
           saveCachedActiveModules();
           render();

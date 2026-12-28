@@ -38,6 +38,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("DB_PATH", os.path.join(BASE_DIR, "triveni_ppc.db"))
 BACKUP_DIR = os.path.join(BASE_DIR, "backups")
 UPLOADS_COMPLAINTS_DIR = os.path.join(BASE_DIR, "uploads", "complaints")
+UPLOADS_QC_DIR = os.path.join(BASE_DIR, "uploads", "qc")
 MAX_COMPLAINT_PHOTO_BYTES = 750 * 1024  # 750 KB cap for client-compressed JPEG
 SECRET_FILE = os.path.join(BASE_DIR, ".secret_key")
 ALLOWED_PATHS = {"ppc/state", "ppc_v8/state", "ppc_v7/state", "ppc_v6/state", "allshops/state"}
@@ -57,12 +58,30 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-s5"
-APP_UPDATE_TITLE = "Staff Leave Application & Approval"
+APP_VERSION = "2026.12.29-s7"
+APP_UPDATE_TITLE = "WIP Handover, Backup Coverage, QC Rework & Machine Downtime"
 APP_UPDATE_NOTES = (
-    "• Added Staff Leave Application & Approval (Plant Staff only) with mobile apply form and Manager/Admin approval queue.\n"
-    "• Auto-syncs approved leave dates to Staff Attendance as 'On Leave' (when enabled) and sends in-app + Telegram alerts."
+    "• Added WIP Stage Handover (Fabrication -> Pre-Treatment -> Powder Coating -> Assembly -> Packing) with receipt confirmation & numeric shop strength.\n"
+    "• Added Staff Shop Ownership & Backup Coverage with live 'Needs Backup' alerts when primary staff is Absent/On Leave.\n"
+    "• Added QC & Rework Log (with compressed photo proof & Pending Rework -> Reworked -> Cleared workflow) and Machine Downtime Register (auto-linked to Complaints + standalone mode)."
 )
+
+WIP_STAGES = ("Fabrication", "Pre-Treatment", "Powder Coating", "Assembly", "Packing")
+BACKUP_SHOPS = (
+    "Machine Shop",
+    "Fabrication",
+    "Pre-Treatment",
+    "Powder Coating",
+    "Assembly / Fitting",
+    "Body Conveyor Line",
+    "Door Fitting Line",
+    "Locker Making Line",
+    "Spare Shop",
+    "Packing",
+)
+QC_DEFECT_TYPES = ("Paint Flaw", "Dent", "Welding/Alignment", "Missing Hardware", "Other")
+QC_STATUSES = ("Pending Rework", "Reworked", "Cleared")
+DOWNTIME_LINKED_CATEGORIES = ("Machine Breakdown", "Welding/Press Fault")
 
 LEAVE_TYPES = ("Casual", "Sick", "Emergency", "Half-Day")
 LEAVE_STATUSES = ("Pending", "Approved", "Rejected")
@@ -165,6 +184,7 @@ def get_conn():
 def init_db():
     os.makedirs(BACKUP_DIR, exist_ok=True)
     os.makedirs(UPLOADS_COMPLAINTS_DIR, exist_ok=True)
+    os.makedirs(UPLOADS_QC_DIR, exist_ok=True)
     with get_conn() as conn:
         conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute("PRAGMA synchronous=NORMAL;")
@@ -368,6 +388,98 @@ def init_db():
                 review_remarks TEXT NOT NULL DEFAULT '',
                 created_at_ist TEXT NOT NULL,
                 reviewed_at_ist TEXT NOT NULL DEFAULT ''
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS wip_handovers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                from_stage TEXT NOT NULL,
+                to_stage TEXT NOT NULL,
+                model_or_batch TEXT NOT NULL,
+                sent_qty INTEGER NOT NULL,
+                received_qty INTEGER NOT NULL DEFAULT 0,
+                shop_strength INTEGER,
+                remarks TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'Pending',
+                sent_by TEXT NOT NULL,
+                sent_by_id TEXT NOT NULL DEFAULT '',
+                sent_at_ist TEXT NOT NULL,
+                confirmed_by TEXT NOT NULL DEFAULT '',
+                confirmed_remarks TEXT NOT NULL DEFAULT '',
+                confirmed_at_ist TEXT NOT NULL DEFAULT '',
+                work_date TEXT NOT NULL DEFAULT ''
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS staff_shop_ownership (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                shop_name TEXT NOT NULL,
+                line_name TEXT NOT NULL DEFAULT 'General',
+                shift_name TEXT NOT NULL DEFAULT 'AB',
+                primary_staff_id TEXT NOT NULL,
+                primary_staff_name TEXT NOT NULL,
+                updated_by TEXT NOT NULL DEFAULT '',
+                updated_at_ist TEXT NOT NULL DEFAULT '',
+                UNIQUE(shop_name, line_name, shift_name)
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS staff_backup_assignments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ownership_id INTEGER NOT NULL,
+                work_date TEXT NOT NULL,
+                shop_name TEXT NOT NULL,
+                line_name TEXT NOT NULL DEFAULT 'General',
+                shift_name TEXT NOT NULL DEFAULT 'AB',
+                primary_staff_id TEXT NOT NULL,
+                primary_staff_name TEXT NOT NULL,
+                backup_staff_id TEXT NOT NULL,
+                backup_staff_name TEXT NOT NULL,
+                reason TEXT NOT NULL DEFAULT '',
+                assigned_by TEXT NOT NULL DEFAULT '',
+                assigned_at_ist TEXT NOT NULL DEFAULT '',
+                UNIQUE(ownership_id, work_date)
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS qc_rework_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                defect_type TEXT NOT NULL,
+                department TEXT NOT NULL,
+                model_or_batch TEXT NOT NULL,
+                qty INTEGER NOT NULL DEFAULT 1,
+                remarks TEXT NOT NULL DEFAULT '',
+                photo_url TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'Pending Rework',
+                logged_by TEXT NOT NULL,
+                logged_at_ist TEXT NOT NULL,
+                reworked_by TEXT NOT NULL DEFAULT '',
+                reworked_at_ist TEXT NOT NULL DEFAULT '',
+                rework_remarks TEXT NOT NULL DEFAULT '',
+                cleared_by TEXT NOT NULL DEFAULT '',
+                cleared_at_ist TEXT NOT NULL DEFAULT '',
+                clear_remarks TEXT NOT NULL DEFAULT '',
+                work_date TEXT NOT NULL DEFAULT ''
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS machine_downtime_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                complaint_id INTEGER,
+                machine_id TEXT NOT NULL,
+                department TEXT NOT NULL,
+                start_time_ist TEXT NOT NULL,
+                start_ts INTEGER NOT NULL DEFAULT 0,
+                fixed_time_ist TEXT NOT NULL DEFAULT '',
+                fixed_ts INTEGER NOT NULL DEFAULT 0,
+                total_minutes INTEGER NOT NULL DEFAULT 0,
+                root_cause TEXT NOT NULL DEFAULT '',
+                attended_by TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'Open',
+                source TEXT NOT NULL DEFAULT 'Manual',
+                logged_by TEXT NOT NULL DEFAULT '',
+                work_date TEXT NOT NULL DEFAULT '',
+                updated_at_ist TEXT NOT NULL DEFAULT ''
             )
         """)
         conn.commit()
@@ -2749,6 +2861,10 @@ def api_active_modules():
         "onDutyToday": att_on_duty,
         "totalStaff": att_total,
         "pendingLeaves": pending_leaves,
+        "pendingWipHandovers": _get_pending_wip_count() if flags.get("wip_stage_handover") else 0,
+        "needsBackupCount": _get_needs_backup_count(data) if flags.get("staff_backup_coverage") else 0,
+        "pendingQcCount": _get_pending_qc_count() if flags.get("qc_rework") else 0,
+        "openDowntimeCount": _get_open_downtime_count() if flags.get("machine_downtime") else 0,
     }
     return jsonify({"ok": True, "modules": flags, "configs": configs, "counts": counts})
 
@@ -2917,8 +3033,8 @@ def _row_to_complaint(r):
     }
 
 
-def _save_complaint_photo(data_url):
-    """Validate and save a client-compressed JPEG/PNG/WebP data URL into uploads/complaints/<uuid>.jpg."""
+def _save_module_photo(data_url, target_dir, url_prefix):
+    """Validate and save a client-compressed JPEG/PNG/WebP data URL under target_dir."""
     raw = str(data_url or "").strip()
     if not raw:
         return "", None
@@ -2944,12 +3060,17 @@ def _save_complaint_photo(data_url):
     else:
         return None, "Unsupported image content. Please upload a valid photo."
 
-    os.makedirs(UPLOADS_COMPLAINTS_DIR, exist_ok=True)
+    os.makedirs(target_dir, exist_ok=True)
     fname = f"{uuid.uuid4().hex}.{ext}"
-    fpath = os.path.join(UPLOADS_COMPLAINTS_DIR, fname)
+    fpath = os.path.join(target_dir, fname)
     with open(fpath, "wb") as fh:
         fh.write(img_bytes)
-    return f"/uploads/complaints/{fname}", None
+    return f"{url_prefix}/{fname}", None
+
+
+def _save_complaint_photo(data_url):
+    """Validate and save a client-compressed photo into uploads/complaints/<uuid>.jpg."""
+    return _save_module_photo(data_url, UPLOADS_COMPLAINTS_DIR, "/uploads/complaints")
 
 
 @app.route("/uploads/complaints/<path:filename>", methods=["GET"])
@@ -3178,11 +3299,14 @@ def api_create_complaint():
             alert_flag_key="notifyComplaints",
         )
 
+    dt_linked_id = _sync_downtime_from_complaint_open(complaint, raised_by)
+
     return jsonify({
         "ok": True,
         "complaint": complaint,
         "activeCount": _get_active_complaints_count(),
         "telegramSent": tg_sent,
+        "downtimeId": dt_linked_id,
     }), 201
 
 
@@ -3345,11 +3469,14 @@ def api_close_complaint(cid):
         alert_flag_key="notifyComplaints",
     )
 
+    dt_closed_mins = _sync_downtime_from_complaint_close(complaint, closed_by, remarks)
+
     return jsonify({
         "ok": True,
         "complaint": complaint,
         "activeCount": _get_active_complaints_count(),
         "telegramSent": tg_sent,
+        "downtimeMinutes": dt_closed_mins,
     })
 
 
@@ -4449,6 +4576,1147 @@ def api_review_leave(leave_id):
         "telegramSent": tg_applicant_sent,
         "pendingCount": _get_pending_leaves_count(),
     })
+
+
+# ---------------- SECTION 6A: WIP STAGE HANDOVER (PLANT STAFF ONLY) ----------------
+
+def _get_pending_wip_count():
+    with get_conn() as conn:
+        row = conn.execute("SELECT COUNT(*) FROM wip_handovers WHERE status = 'Pending'").fetchone()
+    return int(row[0]) if row else 0
+
+
+def _row_to_wip_handover(r):
+    return {
+        "id": r[0],
+        "from_stage": r[1],
+        "to_stage": r[2],
+        "model_or_batch": r[3],
+        "sent_qty": int(r[4] or 0),
+        "received_qty": int(r[5] or 0),
+        "shop_strength": int(r[6]) if r[6] is not None else None,
+        "remarks": r[7] or "",
+        "status": r[8],
+        "sent_by": r[9] or "",
+        "sent_by_id": r[10] or "",
+        "sent_at_ist": r[11] or "",
+        "confirmed_by": r[12] or "",
+        "confirmed_remarks": r[13] or "",
+        "confirmed_at_ist": r[14] or "",
+        "work_date": r[15] or "",
+    }
+
+
+@app.route("/api/wip-handovers", methods=["GET"])
+@require_module("wip_stage_handover")
+def api_list_wip_handovers():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    with get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, from_stage, to_stage, model_or_batch, sent_qty, received_qty,
+                   shop_strength, remarks, status, sent_by, sent_by_id, sent_at_ist,
+                   confirmed_by, confirmed_remarks, confirmed_at_ist, work_date
+            FROM wip_handovers
+            ORDER BY CASE status WHEN 'Pending' THEN 0 ELSE 1 END, id DESC
+            LIMIT 250
+            """
+        ).fetchall()
+
+    items = [_row_to_wip_handover(r) for r in rows]
+    pending = [h for h in items if h["status"] == "Pending"]
+    confirmed = [h for h in items if h["status"] != "Pending"]
+
+    bottlenecks = {}
+    for h in pending:
+        k = f"{h['from_stage']} → {h['to_stage']}"
+        b = bottlenecks.setdefault(k, {"route": k, "from_stage": h["from_stage"], "to_stage": h["to_stage"], "transfers": 0, "units": 0})
+        b["transfers"] += 1
+        b["units"] += h["sent_qty"]
+
+    return jsonify({
+        "ok": True,
+        "stages": list(WIP_STAGES),
+        "pendingCount": len(pending),
+        "pendingUnits": sum(h["sent_qty"] for h in pending),
+        "bottlenecks": sorted(bottlenecks.values(), key=lambda x: (-x["units"], -x["transfers"])),
+        "pending": pending,
+        "confirmed": confirmed,
+        "handovers": items,
+    })
+
+
+@app.route("/api/wip-handovers", methods=["POST"])
+@require_module("wip_stage_handover")
+def api_create_wip_handover():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    body = request.get_json(silent=True) or {}
+    from_stage = str(body.get("from_stage", "")).strip()
+    to_stage = str(body.get("to_stage", "")).strip()
+    model_or_batch = str(body.get("model_or_batch", "")).strip().upper()[:100]
+    remarks = str(body.get("remarks", "")).strip()[:400]
+
+    if from_stage not in WIP_STAGES or to_stage not in WIP_STAGES:
+        return jsonify({"error": f"Stages must be selected from: {', '.join(WIP_STAGES)}."}), 400
+    if from_stage == to_stage:
+        return jsonify({"error": "From Stage and To Stage must be different."}), 400
+    if not model_or_batch:
+        return jsonify({"error": "Enter Model or Batch code for the WIP transfer."}), 400
+
+    try:
+        sent_qty = int(body.get("sent_qty", 0))
+    except Exception:
+        sent_qty = 0
+    if sent_qty <= 0 or sent_qty > 50000:
+        return jsonify({"error": "Quantity sent must be a positive whole number."}), 400
+
+    raw_strength = body.get("shop_strength", None)
+    shop_strength = None
+    if raw_strength not in (None, ""):
+        s_str = str(raw_strength).strip()
+        if not re.fullmatch(r"\d+", s_str):
+            return jsonify({"error": "Shop strength must be a number only (no worker names)."}), 400
+        shop_strength = int(s_str)
+        if shop_strength < 0 or shop_strength > 500:
+            return jsonify({"error": "Shop strength must be between 0 and 500."}), 400
+
+    now_dt = now_ist()
+    sent_at_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+    work_date = now_dt.strftime("%Y-%m-%d")
+    sent_by = str(actor.get("name") or actor.get("loginId") or "Supervisor").strip()
+    sent_by_id = str(actor.get("id", "")).strip()
+
+    with get_conn() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO wip_handovers (
+                from_stage, to_stage, model_or_batch, sent_qty, received_qty,
+                shop_strength, remarks, status, sent_by, sent_by_id, sent_at_ist,
+                confirmed_by, confirmed_remarks, confirmed_at_ist, work_date
+            ) VALUES (?, ?, ?, ?, 0, ?, ?, 'Pending', ?, ?, ?, '', '', '', ?)
+            """,
+            (from_stage, to_stage, model_or_batch, sent_qty, shop_strength, remarks, sent_by, sent_by_id, sent_at_ist, work_date),
+        )
+        new_id = cur.lastrowid
+        row = conn.execute(
+            """
+            SELECT id, from_stage, to_stage, model_or_batch, sent_qty, received_qty,
+                   shop_strength, remarks, status, sent_by, sent_by_id, sent_at_ist,
+                   confirmed_by, confirmed_remarks, confirmed_at_ist, work_date
+            FROM wip_handovers WHERE id = ?
+            """,
+            (new_id,),
+        ).fetchone()
+        conn.commit()
+
+    rec = _row_to_wip_handover(row)
+    data.setdefault("audit", []).insert(0, {
+        "id": f"wip_{int(time.time()*1000)}",
+        "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+        "by": f"{sent_by} ({actor.get('role', '')})",
+        "action": "WIP Handover Logged",
+        "shop": f"{from_stage} -> {to_stage}",
+        "ref": f"#{new_id} · {model_or_batch}",
+        "detail": f"Sent {sent_qty} units" + (f" · Strength: {shop_strength}" if shop_strength is not None else ""),
+    })
+    data["audit"] = data["audit"][:350]
+    data.setdefault("notifications", []).insert(0, {
+        "id": f"nf_wip_{int(time.time()*1000)}",
+        "type": "update",
+        "title": f"WIP Handover #{new_id}: {from_stage} → {to_stage}",
+        "detail": f"{model_or_batch} · {sent_qty} units waiting for receipt confirmation.",
+        "roles": None,
+        "by": sent_by,
+        "byId": sent_by_id,
+        "at": now_dt.strftime("%I:%M %p"),
+        "date": work_date,
+        "readBy": [sent_by_id],
+    })
+    data["notifications"] = data["notifications"][:80]
+    save_doc("ppc/state", data)
+
+    return jsonify({"ok": True, "handover": rec, "pendingCount": _get_pending_wip_count()}), 201
+
+
+@app.route("/api/wip-handovers/<int:hid>/confirm", methods=["POST"])
+@require_module("wip_stage_handover")
+def api_confirm_wip_handover(hid):
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    body = request.get_json(silent=True) or {}
+    try:
+        received_qty = int(body.get("received_qty", -1))
+    except Exception:
+        received_qty = -1
+    if received_qty < 0 or received_qty > 50000:
+        return jsonify({"error": "Enter a valid non-negative received quantity."}), 400
+    conf_remarks = str(body.get("confirmed_remarks", "")).strip()[:400]
+
+    now_dt = now_ist()
+    conf_at_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+    conf_by = str(actor.get("name") or actor.get("loginId") or "Supervisor").strip()
+
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT id, from_stage, to_stage, model_or_batch, sent_qty, status FROM wip_handovers WHERE id = ?",
+            (hid,),
+        ).fetchone()
+        if not row:
+            conn.rollback()
+            return jsonify({"error": "WIP handover not found."}), 404
+        if row[5] != "Pending":
+            conn.rollback()
+            return jsonify({"error": f"Handover #{hid} is already {row[5]}."}), 400
+
+        sent_qty = int(row[4] or 0)
+        new_status = "Confirmed" if received_qty == sent_qty else "Discrepancy"
+        if new_status == "Discrepancy" and len(conf_remarks) < 2:
+            conn.rollback()
+            return jsonify({"error": f"Received qty ({received_qty}) differs from sent qty ({sent_qty}). Enter a brief discrepancy remark."}), 400
+
+        conn.execute(
+            """
+            UPDATE wip_handovers
+            SET received_qty = ?, status = ?, confirmed_by = ?, confirmed_remarks = ?, confirmed_at_ist = ?
+            WHERE id = ?
+            """,
+            (received_qty, new_status, conf_by, conf_remarks, conf_at_ist, hid),
+        )
+        updated = conn.execute(
+            """
+            SELECT id, from_stage, to_stage, model_or_batch, sent_qty, received_qty,
+                   shop_strength, remarks, status, sent_by, sent_by_id, sent_at_ist,
+                   confirmed_by, confirmed_remarks, confirmed_at_ist, work_date
+            FROM wip_handovers WHERE id = ?
+            """,
+            (hid,),
+        ).fetchone()
+        conn.commit()
+
+    rec = _row_to_wip_handover(updated)
+    data.setdefault("audit", []).insert(0, {
+        "id": f"wipc_{int(time.time()*1000)}",
+        "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+        "by": f"{conf_by} ({actor.get('role', '')})",
+        "action": f"WIP {new_status}",
+        "shop": f"{rec['from_stage']} -> {rec['to_stage']}",
+        "ref": f"#{hid} · {rec['model_or_batch']}",
+        "detail": f"Sent {sent_qty} / Recv {received_qty}",
+    })
+    data["audit"] = data["audit"][:350]
+    save_doc("ppc/state", data)
+
+    return jsonify({"ok": True, "handover": rec, "pendingCount": _get_pending_wip_count()})
+
+
+# ---------------- SECTION 6B: STAFF SHOP RESPONSIBILITY & BACKUP COVERAGE ----------------
+
+def _can_manage_backup_coverage(data, actor):
+    if not actor:
+        return False
+    return actor.get("role") in ("admin", "manager") or _user_has_perm(data, actor, "approveMembers")
+
+
+def _evaluate_backup_coverage(data, work_date):
+    att_enabled = is_module_enabled("staff_attendance")
+    att_by_uid = {}
+    if att_enabled:
+        try:
+            _, att_recs, _, _, _ = _evaluate_daily_attendance(data, work_date)
+            att_by_uid = {r["user_id"]: r["status"] for r in att_recs}
+        except Exception:
+            att_by_uid = {}
+
+    staff_list = _get_plant_staff_list(data)
+    staff_by_uid = {s["user_id"]: s for s in staff_list}
+
+    with get_conn() as conn:
+        own_rows = conn.execute(
+            """
+            SELECT id, shop_name, line_name, shift_name, primary_staff_id, primary_staff_name,
+                   updated_by, updated_at_ist
+            FROM staff_shop_ownership
+            ORDER BY shop_name ASC, line_name ASC, shift_name ASC
+            """
+        ).fetchall()
+        bk_rows = conn.execute(
+            """
+            SELECT id, ownership_id, work_date, shop_name, line_name, shift_name,
+                   primary_staff_id, primary_staff_name, backup_staff_id, backup_staff_name,
+                   reason, assigned_by, assigned_at_ist
+            FROM staff_backup_assignments
+            WHERE work_date = ?
+            ORDER BY id DESC
+            """,
+            (work_date,),
+        ).fetchall()
+
+    bk_by_oid = {}
+    for b in bk_rows:
+        bk_by_oid[b[1]] = {
+            "id": b[0],
+            "ownership_id": b[1],
+            "work_date": b[2],
+            "shop_name": b[3],
+            "line_name": b[4],
+            "shift_name": b[5],
+            "primary_staff_id": b[6],
+            "primary_staff_name": b[7],
+            "backup_staff_id": b[8],
+            "backup_staff_name": b[9],
+            "reason": b[10] or "",
+            "assigned_by": b[11] or "",
+            "assigned_at_ist": b[12] or "",
+        }
+
+    items = []
+    needs_backup_cnt = 0
+    covered_cnt = 0
+    for r in own_rows:
+        oid = r[0]
+        p_uid = r[4]
+        st_u = staff_by_uid.get(p_uid)
+        p_name = st_u["staff_name"] if st_u else r[5]
+        p_role = st_u["role"] if st_u else ""
+        if att_enabled:
+            p_status = att_by_uid.get(p_uid, "Not Checked In")
+        else:
+            p_status = "Attendance OFF"
+
+        bk = bk_by_oid.get(oid)
+        is_away = att_enabled and p_status in ("Absent", "On Leave")
+        needs_backup = bool(is_away and not bk)
+        if needs_backup:
+            needs_backup_cnt += 1
+        if bk:
+            covered_cnt += 1
+
+        items.append({
+            "id": oid,
+            "shop_name": r[1],
+            "line_name": r[2],
+            "shift_name": r[3],
+            "primary_staff_id": p_uid,
+            "primary_staff_name": p_name,
+            "primary_role": p_role,
+            "primary_status": p_status,
+            "is_away": is_away,
+            "needs_backup": needs_backup,
+            "backup": bk,
+            "updated_by": r[6] or "",
+            "updated_at_ist": r[7] or "",
+        })
+
+    items.sort(key=lambda x: (0 if x["needs_backup"] else (1 if x["backup"] else 2), x["shop_name"], x["line_name"]))
+    return {
+        "workDate": work_date,
+        "attendanceEnabled": att_enabled,
+        "needsBackupCount": needs_backup_cnt,
+        "coveredCount": covered_cnt,
+        "totalMapped": len(items),
+        "ownerships": items,
+        "staff": staff_list,
+    }
+
+
+def _get_needs_backup_count(data):
+    try:
+        res = _evaluate_backup_coverage(data, now_ist().strftime("%Y-%m-%d"))
+        return int(res.get("needsBackupCount", 0))
+    except Exception:
+        return 0
+
+
+@app.route("/api/backup-coverage", methods=["GET"])
+@require_module("staff_backup_coverage")
+def api_get_backup_coverage():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    today_iso = now_ist().strftime("%Y-%m-%d")
+    work_date = str(request.args.get("date", today_iso) or today_iso).strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", work_date):
+        return jsonify({"error": "Invalid date format. Use YYYY-MM-DD."}), 400
+
+    res = _evaluate_backup_coverage(data, work_date)
+    res["ok"] = True
+    res["canManage"] = _can_manage_backup_coverage(data, actor)
+    res["shops"] = list(BACKUP_SHOPS)
+    return jsonify(res)
+
+
+@app.route("/api/backup-coverage/ownership", methods=["POST"])
+@require_module("staff_backup_coverage")
+def api_upsert_shop_ownership():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or not _can_manage_backup_coverage(data, actor):
+        return jsonify({"error": "Only Manager or Admin can configure shop staff ownership."}), 403
+
+    body = request.get_json(silent=True) or {}
+    shop_name = str(body.get("shop_name", "")).strip()[:80]
+    line_name = str(body.get("line_name", "General") or "General").strip()[:60]
+    shift_name = str(body.get("shift_name", "AB") or "AB").strip()[:20]
+    primary_uid = str(body.get("primary_staff_id", "")).strip()
+
+    if not shop_name:
+        return jsonify({"error": "Select or enter a Shop Name."}), 400
+    if not primary_uid:
+        return jsonify({"error": "Select a primary Supervisor / Incharge."}), 400
+
+    staff_list = _get_plant_staff_list(data)
+    st_u = next((s for s in staff_list if s["user_id"] == primary_uid), None)
+    if not st_u:
+        return jsonify({"error": "Active plant staff member not found."}), 404
+
+    now_dt = now_ist()
+    ts_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+    actor_name = str(actor.get("name") or actor.get("loginId") or "Admin").strip()
+
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO staff_shop_ownership (
+                shop_name, line_name, shift_name, primary_staff_id, primary_staff_name, updated_by, updated_at_ist
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(shop_name, line_name, shift_name) DO UPDATE SET
+                primary_staff_id = excluded.primary_staff_id,
+                primary_staff_name = excluded.primary_staff_name,
+                updated_by = excluded.updated_by,
+                updated_at_ist = excluded.updated_at_ist
+            """,
+            (shop_name, line_name, shift_name, st_u["user_id"], st_u["staff_name"], actor_name, ts_ist),
+        )
+        conn.commit()
+
+    data.setdefault("audit", []).insert(0, {
+        "id": f"own_{int(time.time()*1000)}",
+        "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+        "by": f"{actor_name} ({actor.get('role', '')})",
+        "action": "Shop Ownership Mapped",
+        "shop": shop_name,
+        "ref": f"{line_name} · Shift {shift_name}",
+        "detail": f"Primary: {st_u['staff_name']}",
+    })
+    data["audit"] = data["audit"][:350]
+    save_doc("ppc/state", data)
+
+    res = _evaluate_backup_coverage(data, now_dt.strftime("%Y-%m-%d"))
+    res["ok"] = True
+    return jsonify(res), 201
+
+
+@app.route("/api/backup-coverage/ownership/<int:oid>", methods=["DELETE"])
+@require_module("staff_backup_coverage")
+def api_delete_shop_ownership(oid):
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or not _can_manage_backup_coverage(data, actor):
+        return jsonify({"error": "Only Manager or Admin can remove shop ownership mappings."}), 403
+
+    with get_conn() as conn:
+        cur = conn.execute("DELETE FROM staff_shop_ownership WHERE id = ?", (oid,))
+        conn.commit()
+    if cur.rowcount == 0:
+        return jsonify({"error": "Ownership mapping not found."}), 404
+    return jsonify({"ok": True})
+
+
+@app.route("/api/backup-coverage/assign", methods=["POST"])
+@require_module("staff_backup_coverage")
+def api_assign_backup_staff():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or not _can_manage_backup_coverage(data, actor):
+        return jsonify({"error": "Only Manager or Admin can assign backup staff."}), 403
+
+    body = request.get_json(silent=True) or {}
+    try:
+        oid = int(body.get("ownership_id", 0))
+    except Exception:
+        oid = 0
+    backup_uid = str(body.get("backup_staff_id", "")).strip()
+    work_date = str(body.get("work_date", now_ist().strftime("%Y-%m-%d")) or now_ist().strftime("%Y-%m-%d")).strip()
+    reason = str(body.get("reason", "")).strip()[:250]
+
+    if oid <= 0 or not backup_uid:
+        return jsonify({"error": "Select a shop ownership slot and a Backup Staff member."}), 400
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", work_date):
+        return jsonify({"error": "Invalid date format. Use YYYY-MM-DD."}), 400
+
+    staff_list = _get_plant_staff_list(data)
+    bk_u = next((s for s in staff_list if s["user_id"] == backup_uid), None)
+    if not bk_u:
+        return jsonify({"error": "Selected backup staff member not found."}), 404
+
+    with get_conn() as conn:
+        own = conn.execute(
+            "SELECT id, shop_name, line_name, shift_name, primary_staff_id, primary_staff_name FROM staff_shop_ownership WHERE id = ?",
+            (oid,),
+        ).fetchone()
+        if not own:
+            return jsonify({"error": "Shop ownership record not found."}), 404
+        if own[4] == backup_uid:
+            return jsonify({"error": "Backup staff cannot be the same as the primary staff member."}), 400
+
+        now_dt = now_ist()
+        ts_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+        actor_name = str(actor.get("name") or actor.get("loginId") or "Manager").strip()
+
+        conn.execute(
+            """
+            INSERT INTO staff_backup_assignments (
+                ownership_id, work_date, shop_name, line_name, shift_name,
+                primary_staff_id, primary_staff_name, backup_staff_id, backup_staff_name,
+                reason, assigned_by, assigned_at_ist
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(ownership_id, work_date) DO UPDATE SET
+                backup_staff_id = excluded.backup_staff_id,
+                backup_staff_name = excluded.backup_staff_name,
+                reason = excluded.reason,
+                assigned_by = excluded.assigned_by,
+                assigned_at_ist = excluded.assigned_at_ist
+            """,
+            (oid, work_date, own[1], own[2], own[3], own[4], own[5], bk_u["user_id"], bk_u["staff_name"], reason, actor_name, ts_ist),
+        )
+        conn.commit()
+
+    data.setdefault("audit", []).insert(0, {
+        "id": f"bk_{int(time.time()*1000)}",
+        "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+        "by": f"{actor_name} ({actor.get('role', '')})",
+        "action": "Backup Staff Assigned",
+        "shop": own[1],
+        "ref": f"{own[2]} · {work_date}",
+        "detail": f"Backup: {bk_u['staff_name']} (covering {own[5]})",
+    })
+    data["audit"] = data["audit"][:350]
+    data.setdefault("notifications", []).insert(0, {
+        "id": f"nf_bk_{int(time.time()*1000)}",
+        "type": "update",
+        "title": f"Backup Coverage Assigned ({own[1]})",
+        "detail": f"You are assigned backup for {own[1]} ({own[2]}, Shift {own[3]}) on {work_date}, covering {own[5]}.{f' Note: {reason}' if reason else ''}",
+        "roles": None,
+        "targetUserId": bk_u["user_id"],
+        "by": actor_name,
+        "byId": actor.get("id", ""),
+        "at": now_dt.strftime("%I:%M %p"),
+        "date": now_dt.strftime("%Y-%m-%d"),
+        "readBy": [] if bk_u["user_id"] != actor.get("id", "") else [actor.get("id", "")],
+    })
+    data["notifications"] = data["notifications"][:80]
+    save_doc("ppc/state", data)
+
+    res = _evaluate_backup_coverage(data, work_date)
+    res["ok"] = True
+    return jsonify(res)
+
+
+# ---------------- SECTION 7A: QC & REWORK LOG (PLANT STAFF ONLY) ----------------
+
+def _get_pending_qc_count():
+    with get_conn() as conn:
+        row = conn.execute("SELECT COUNT(*) FROM qc_rework_logs WHERE status != 'Cleared'").fetchone()
+    return int(row[0]) if row else 0
+
+
+def _row_to_qc(r):
+    return {
+        "id": r[0],
+        "defect_type": r[1],
+        "department": r[2],
+        "model_or_batch": r[3],
+        "qty": int(r[4] or 0),
+        "remarks": r[5] or "",
+        "photo_url": r[6] or "",
+        "status": r[7],
+        "logged_by": r[8] or "",
+        "logged_at_ist": r[9] or "",
+        "reworked_by": r[10] or "",
+        "reworked_at_ist": r[11] or "",
+        "rework_remarks": r[12] or "",
+        "cleared_by": r[13] or "",
+        "cleared_at_ist": r[14] or "",
+        "clear_remarks": r[15] or "",
+        "work_date": r[16] or "",
+    }
+
+
+@app.route("/uploads/qc/<path:filename>", methods=["GET"])
+@require_module("qc_rework")
+def serve_qc_upload(filename):
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+    fname = str(filename or "").strip()
+    if not re.fullmatch(r"[a-f0-9]{32}\.(jpg|jpeg|png|webp)", fname):
+        return jsonify({"error": "Invalid filename."}), 400
+    full_path = os.path.join(UPLOADS_QC_DIR, fname)
+    if not os.path.isfile(full_path):
+        return jsonify({"error": "Photo not found."}), 404
+    resp = send_from_directory(UPLOADS_QC_DIR, fname)
+    if resp is not None and hasattr(resp, "headers"):
+        resp.headers["Cache-Control"] = "private, max-age=3600"
+    return resp
+
+
+@app.route("/api/qc-rework", methods=["GET"])
+@require_module("qc_rework")
+def api_list_qc_rework():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    with get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, defect_type, department, model_or_batch, qty, remarks, photo_url, status,
+                   logged_by, logged_at_ist, reworked_by, reworked_at_ist, rework_remarks,
+                   cleared_by, cleared_at_ist, clear_remarks, work_date
+            FROM qc_rework_logs
+            ORDER BY CASE status WHEN 'Pending Rework' THEN 0 WHEN 'Reworked' THEN 1 ELSE 2 END, id DESC
+            LIMIT 250
+            """
+        ).fetchall()
+
+    items = [_row_to_qc(r) for r in rows]
+    pending_rework = [x for x in items if x["status"] == "Pending Rework"]
+    reworked = [x for x in items if x["status"] == "Reworked"]
+    cleared = [x for x in items if x["status"] == "Cleared"]
+
+    return jsonify({
+        "ok": True,
+        "defectTypes": list(QC_DEFECT_TYPES),
+        "counts": {
+            "pendingRework": len(pending_rework),
+            "reworked": len(reworked),
+            "cleared": len(cleared),
+            "active": len(pending_rework) + len(reworked),
+        },
+        "activeLogs": pending_rework + reworked,
+        "clearedLogs": cleared,
+        "logs": items,
+    })
+
+
+@app.route("/api/qc-rework", methods=["POST"])
+@require_module("qc_rework")
+def api_create_qc_rework():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    body = request.get_json(silent=True) or {}
+    defect_type = str(body.get("defect_type", "")).strip()
+    department = str(body.get("department", "")).strip()[:80]
+    model_or_batch = str(body.get("model_or_batch", "")).strip().upper()[:100]
+    remarks = str(body.get("remarks", "")).strip()[:500]
+    photo_in = str(body.get("photo", "")).strip()
+
+    if defect_type not in QC_DEFECT_TYPES:
+        return jsonify({"error": f"Defect type must be one of: {', '.join(QC_DEFECT_TYPES)}."}), 400
+    if not department:
+        return jsonify({"error": "Select the Department."}), 400
+    if not model_or_batch:
+        return jsonify({"error": "Enter Model or Batch."}), 400
+    try:
+        qty = int(body.get("qty", 1))
+    except Exception:
+        qty = 0
+    if qty <= 0 or qty > 50000:
+        return jsonify({"error": "Quantity must be at least 1."}), 400
+
+    photo_url, photo_err = _save_module_photo(photo_in, UPLOADS_QC_DIR, "/uploads/qc")
+    if photo_err:
+        return jsonify({"error": photo_err}), 400
+
+    now_dt = now_ist()
+    logged_at_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+    work_date = now_dt.strftime("%Y-%m-%d")
+    logged_by = str(actor.get("name") or actor.get("loginId") or "Staff").strip()
+
+    with get_conn() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO qc_rework_logs (
+                defect_type, department, model_or_batch, qty, remarks, photo_url, status,
+                logged_by, logged_at_ist, work_date
+            ) VALUES (?, ?, ?, ?, ?, ?, 'Pending Rework', ?, ?, ?)
+            """,
+            (defect_type, department, model_or_batch, qty, remarks, photo_url, logged_by, logged_at_ist, work_date),
+        )
+        new_id = cur.lastrowid
+        row = conn.execute(
+            """
+            SELECT id, defect_type, department, model_or_batch, qty, remarks, photo_url, status,
+                   logged_by, logged_at_ist, reworked_by, reworked_at_ist, rework_remarks,
+                   cleared_by, cleared_at_ist, clear_remarks, work_date
+            FROM qc_rework_logs WHERE id = ?
+            """,
+            (new_id,),
+        ).fetchone()
+        conn.commit()
+
+    rec = _row_to_qc(row)
+    data.setdefault("audit", []).insert(0, {
+        "id": f"qc_{int(time.time()*1000)}",
+        "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+        "by": f"{logged_by} ({actor.get('role', '')})",
+        "action": "QC Defect Logged",
+        "shop": department,
+        "ref": f"#{new_id} · {model_or_batch}",
+        "detail": f"{defect_type} · Qty {qty}",
+    })
+    data["audit"] = data["audit"][:350]
+    save_doc("ppc/state", data)
+
+    return jsonify({"ok": True, "item": rec, "pendingQcCount": _get_pending_qc_count()}), 201
+
+
+@app.route("/api/qc-rework/<int:qid>/advance", methods=["POST"])
+@require_module("qc_rework")
+def api_advance_qc_rework(qid):
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    body = request.get_json(silent=True) or {}
+    target_status = str(body.get("status", "")).strip()
+    step_remarks = str(body.get("remarks", "")).strip()[:400]
+    actor_name = str(actor.get("name") or actor.get("loginId") or "Staff").strip()
+    now_dt = now_ist()
+    ts_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT id, status, department, model_or_batch, defect_type FROM qc_rework_logs WHERE id = ?", (qid,)).fetchone()
+        if not row:
+            conn.rollback()
+            return jsonify({"error": "QC rework record not found."}), 404
+        cur_status = row[1]
+
+        if cur_status == "Pending Rework":
+            next_status = "Reworked"
+            if target_status and target_status != "Reworked":
+                conn.rollback()
+                return jsonify({"error": "Pending Rework must first be marked as Reworked."}), 400
+            conn.execute(
+                "UPDATE qc_rework_logs SET status = 'Reworked', reworked_by = ?, reworked_at_ist = ?, rework_remarks = ? WHERE id = ?",
+                (actor_name, ts_ist, step_remarks, qid),
+            )
+        elif cur_status == "Reworked":
+            next_status = "Cleared"
+            if target_status and target_status != "Cleared":
+                conn.rollback()
+                return jsonify({"error": "Reworked item can only advance to Cleared."}), 400
+            conn.execute(
+                "UPDATE qc_rework_logs SET status = 'Cleared', cleared_by = ?, cleared_at_ist = ?, clear_remarks = ? WHERE id = ?",
+                (actor_name, ts_ist, step_remarks, qid),
+            )
+        else:
+            conn.rollback()
+            return jsonify({"error": f"QC record #{qid} is already Cleared."}), 400
+
+        updated = conn.execute(
+            """
+            SELECT id, defect_type, department, model_or_batch, qty, remarks, photo_url, status,
+                   logged_by, logged_at_ist, reworked_by, reworked_at_ist, rework_remarks,
+                   cleared_by, cleared_at_ist, clear_remarks, work_date
+            FROM qc_rework_logs WHERE id = ?
+            """,
+            (qid,),
+        ).fetchone()
+        conn.commit()
+
+    rec = _row_to_qc(updated)
+    data.setdefault("audit", []).insert(0, {
+        "id": f"qca_{int(time.time()*1000)}",
+        "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+        "by": f"{actor_name} ({actor.get('role', '')})",
+        "action": f"QC {next_status}",
+        "shop": rec["department"],
+        "ref": f"#{qid} · {rec['model_or_batch']}",
+        "detail": f"{rec['defect_type']} -> {next_status}",
+    })
+    data["audit"] = data["audit"][:350]
+    save_doc("ppc/state", data)
+
+    return jsonify({"ok": True, "item": rec, "pendingQcCount": _get_pending_qc_count()})
+
+
+# ---------------- SECTION 7B: MACHINE DOWNTIME REGISTER (AUTO-LINKED + STANDALONE) ----------------
+
+def _get_open_downtime_count():
+    with get_conn() as conn:
+        row = conn.execute("SELECT COUNT(*) FROM machine_downtime_logs WHERE status = 'Open'").fetchone()
+    return int(row[0]) if row else 0
+
+
+def _parse_ist_local_dt(val):
+    """Parse 'YYYY-MM-DDTHH:MM' (or 'YYYY-MM-DD HH:MM') as IST datetime."""
+    s = str(val or "").strip()
+    if not s:
+        return None
+    for fmt in ("%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S"):
+        try:
+            return datetime.strptime(s, fmt).replace(tzinfo=IST)
+        except Exception:
+            continue
+    return None
+
+
+def _row_to_downtime(r):
+    now_ts = int(now_ist().timestamp())
+    start_ts = int(r[5] or 0)
+    fixed_ts = int(r[7] or 0)
+    stored_mins = int(r[8] or 0)
+    status = r[11]
+    live_mins = stored_mins if status == "Fixed" else (max(1, int(round((now_ts - start_ts) / 60.0))) if start_ts > 0 else 0)
+    return {
+        "id": r[0],
+        "complaint_id": r[1],
+        "machine_id": r[2],
+        "department": r[3],
+        "start_time_ist": r[4],
+        "start_ts": start_ts,
+        "fixed_time_ist": r[6] or "",
+        "fixed_ts": fixed_ts,
+        "total_minutes": stored_mins if status == "Fixed" else live_mins,
+        "is_live_timer": status == "Open",
+        "root_cause": r[9] or "",
+        "attended_by": r[10] or "",
+        "status": status,
+        "source": r[12] or "Manual",
+        "logged_by": r[13] or "",
+        "work_date": r[14] or "",
+        "updated_at_ist": r[15] or "",
+    }
+
+
+def _sync_downtime_from_complaint_open(complaint, raised_by):
+    """Auto-create an Open downtime log when a Machine Breakdown or Welding/Press Fault complaint opens (only if machine_downtime is ON)."""
+    if not is_module_enabled("machine_downtime"):
+        return None
+    if not isinstance(complaint, dict) or complaint.get("category") not in DOWNTIME_LINKED_CATEGORIES:
+        return None
+    try:
+        cid = int(complaint["id"])
+        now_dt = now_ist()
+        start_ist = complaint.get("created_at_ist") or now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+        start_ts = int(complaint.get("created_ts") or now_dt.timestamp())
+        work_date = complaint.get("created_date") or now_dt.strftime("%Y-%m-%d")
+        with get_conn() as conn:
+            ex = conn.execute("SELECT id FROM machine_downtime_logs WHERE complaint_id = ?", (cid,)).fetchone()
+            if ex:
+                return int(ex[0])
+            cur = conn.execute(
+                """
+                INSERT INTO machine_downtime_logs (
+                    complaint_id, machine_id, department, start_time_ist, start_ts,
+                    fixed_time_ist, fixed_ts, total_minutes, root_cause, attended_by,
+                    status, source, logged_by, work_date, updated_at_ist
+                ) VALUES (?, ?, ?, ?, ?, '', 0, 0, ?, ?, 'Open', 'Complaint', ?, ?, ?)
+                """,
+                (
+                    cid,
+                    str(complaint.get("machine_or_station", ""))[:100],
+                    str(complaint.get("department", ""))[:80],
+                    start_ist,
+                    start_ts,
+                    str(complaint.get("description", ""))[:400],
+                    str(complaint.get("assigned_to", ""))[:80],
+                    raised_by,
+                    work_date,
+                    start_ist,
+                ),
+            )
+            dt_id = cur.lastrowid
+            conn.commit()
+        _send_module_telegram_alert(
+            "Machine Downtime Started",
+            f"Downtime #{dt_id} (from Complaint #{cid})\nMachine: {complaint.get('machine_or_station','')}\nDept: {complaint.get('department','')}\nIssue: {complaint.get('description','')}",
+            actor_name=raised_by,
+            category="update",
+            alert_flag_key="notifyDowntime",
+        )
+        return int(dt_id)
+    except Exception:
+        return None
+
+
+def _sync_downtime_from_complaint_close(complaint, closed_by, remarks):
+    """Auto-close & compute Total Downtime Minutes when linked complaint closes (only if machine_downtime is ON)."""
+    if not is_module_enabled("machine_downtime"):
+        return None
+    if not isinstance(complaint, dict):
+        return None
+    try:
+        cid = int(complaint["id"])
+        now_dt = now_ist()
+        fixed_ist = complaint.get("closed_at_ist") or now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+        fixed_ts = int(now_dt.timestamp())
+        with get_conn() as conn:
+            row = conn.execute(
+                "SELECT id, start_ts, attended_by, status FROM machine_downtime_logs WHERE complaint_id = ?",
+                (cid,),
+            ).fetchone()
+            if not row or row[3] == "Fixed":
+                return None
+            start_ts = int(row[1] or fixed_ts)
+            total_mins = max(1, int(round(max(0, fixed_ts - start_ts) / 60.0)))
+            attended = row[2] or closed_by
+            conn.execute(
+                """
+                UPDATE machine_downtime_logs
+                SET fixed_time_ist = ?, fixed_ts = ?, total_minutes = ?,
+                    root_cause = ?, attended_by = ?, status = 'Fixed', updated_at_ist = ?
+                WHERE id = ?
+                """,
+                (fixed_ist, fixed_ts, total_mins, str(remarks or "")[:400], attended, fixed_ist, row[0]),
+            )
+            conn.commit()
+        return total_mins
+    except Exception:
+        return None
+
+
+@app.route("/api/machine-downtime", methods=["GET"])
+@require_module("machine_downtime")
+def api_list_machine_downtime():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    today_iso = now_ist().strftime("%Y-%m-%d")
+    with get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, complaint_id, machine_id, department, start_time_ist, start_ts,
+                   fixed_time_ist, fixed_ts, total_minutes, root_cause, attended_by,
+                   status, source, logged_by, work_date, updated_at_ist
+            FROM machine_downtime_logs
+            ORDER BY CASE status WHEN 'Open' THEN 0 ELSE 1 END, id DESC
+            LIMIT 250
+            """
+        ).fetchall()
+
+    items = [_row_to_downtime(r) for r in rows]
+    open_items = [x for x in items if x["status"] == "Open"]
+    fixed_items = [x for x in items if x["status"] == "Fixed"]
+    mins_today = sum(x["total_minutes"] for x in items if x["work_date"] == today_iso)
+    mins_total = sum(x["total_minutes"] for x in items)
+
+    return jsonify({
+        "ok": True,
+        "complaintsEnabled": is_module_enabled("plant_complaints"),
+        "summary": {
+            "openCount": len(open_items),
+            "fixedCount": len(fixed_items),
+            "totalMinutesToday": mins_today,
+            "totalMinutesAll": mins_total,
+        },
+        "logs": items,
+        "staff": _get_plant_staff_list(data),
+    })
+
+
+@app.route("/api/machine-downtime", methods=["POST"])
+@require_module("machine_downtime")
+def api_create_machine_downtime():
+    """Standalone manual downtime entry — works completely even when plant_complaints is OFF."""
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    body = request.get_json(silent=True) or {}
+    machine_id = str(body.get("machine_id", "")).strip()[:100]
+    department = str(body.get("department", "")).strip()[:80]
+    start_raw = str(body.get("start_time_local", "")).strip()
+    fixed_raw = str(body.get("fixed_time_local", "")).strip()
+    root_cause = str(body.get("root_cause", "")).strip()[:500]
+    attended_by = str(body.get("attended_by", "")).strip()[:80]
+
+    if not machine_id:
+        return jsonify({"error": "Enter Machine ID / Station."}), 400
+    if not department:
+        return jsonify({"error": "Select Department."}), 400
+
+    now_dt = now_ist()
+    start_dt = _parse_ist_local_dt(start_raw) if start_raw else now_dt
+    if not start_dt:
+        return jsonify({"error": "Invalid Breakdown Start Time format."}), 400
+
+    fixed_dt = None
+    if fixed_raw:
+        fixed_dt = _parse_ist_local_dt(fixed_raw)
+        if not fixed_dt:
+            return jsonify({"error": "Invalid Fixed Time format."}), 400
+        if fixed_dt < start_dt:
+            return jsonify({"error": "Fixed Time cannot be earlier than Breakdown Start Time."}), 400
+
+    start_ist = start_dt.strftime("%d/%m/%Y, %I:%M %p IST")
+    start_ts = int(start_dt.timestamp())
+    work_date = start_dt.strftime("%Y-%m-%d")
+    logged_by = str(actor.get("name") or actor.get("loginId") or "Staff").strip()
+    upd_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+
+    if fixed_dt:
+        fixed_ist = fixed_dt.strftime("%d/%m/%Y, %I:%M %p IST")
+        fixed_ts = int(fixed_dt.timestamp())
+        total_mins = int(round((fixed_ts - start_ts) / 60.0))
+        status = "Fixed"
+    else:
+        fixed_ist = ""
+        fixed_ts = 0
+        total_mins = 0
+        status = "Open"
+
+    with get_conn() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO machine_downtime_logs (
+                complaint_id, machine_id, department, start_time_ist, start_ts,
+                fixed_time_ist, fixed_ts, total_minutes, root_cause, attended_by,
+                status, source, logged_by, work_date, updated_at_ist
+            ) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Manual', ?, ?, ?)
+            """,
+            (machine_id, department, start_ist, start_ts, fixed_ist, fixed_ts, total_mins,
+             root_cause, attended_by or logged_by, status, logged_by, work_date, upd_ist),
+        )
+        new_id = cur.lastrowid
+        row = conn.execute(
+            """
+            SELECT id, complaint_id, machine_id, department, start_time_ist, start_ts,
+                   fixed_time_ist, fixed_ts, total_minutes, root_cause, attended_by,
+                   status, source, logged_by, work_date, updated_at_ist
+            FROM machine_downtime_logs WHERE id = ?
+            """,
+            (new_id,),
+        ).fetchone()
+        conn.commit()
+
+    rec = _row_to_downtime(row)
+    data.setdefault("audit", []).insert(0, {
+        "id": f"dt_{int(time.time()*1000)}",
+        "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+        "by": f"{logged_by} ({actor.get('role', '')})",
+        "action": "Downtime Logged",
+        "shop": department,
+        "ref": f"#{new_id} · {machine_id}",
+        "detail": f"{status} · {rec['total_minutes']} min",
+    })
+    data["audit"] = data["audit"][:350]
+    save_doc("ppc/state", data)
+
+    _send_module_telegram_alert(
+        f"Machine Downtime ({status})",
+        f"Downtime #{new_id} | {machine_id} ({department})\nStart: {start_ist}\n" + (f"Fixed: {fixed_ist} ({total_mins} min)\n" if status == "Fixed" else "") + f"Root Cause: {root_cause or '—'}\nAttended By: {attended_by or logged_by}",
+        actor_name=logged_by,
+        category="update",
+        alert_flag_key="notifyDowntime",
+    )
+
+    return jsonify({"ok": True, "item": rec, "openDowntimeCount": _get_open_downtime_count()}), 201
+
+
+@app.route("/api/machine-downtime/<int:did>/fix", methods=["POST"])
+@require_module("machine_downtime")
+def api_fix_machine_downtime(did):
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    body = request.get_json(silent=True) or {}
+    fixed_raw = str(body.get("fixed_time_local", "")).strip()
+    root_cause = str(body.get("root_cause", "")).strip()[:500]
+    attended_by = str(body.get("attended_by", "")).strip()[:80]
+    actor_name = str(actor.get("name") or actor.get("loginId") or "Staff").strip()
+
+    if len(root_cause) < 2:
+        return jsonify({"error": "Enter Root Cause / Fix details."}), 400
+
+    now_dt = now_ist()
+    fixed_dt = _parse_ist_local_dt(fixed_raw) if fixed_raw else now_dt
+    if not fixed_dt:
+        return jsonify({"error": "Invalid Fixed Time format."}), 400
+    fixed_ts = int(fixed_dt.timestamp())
+    fixed_ist = fixed_dt.strftime("%d/%m/%Y, %I:%M %p IST")
+    upd_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT id, start_ts, status, machine_id, department, attended_by FROM machine_downtime_logs WHERE id = ?",
+            (did,),
+        ).fetchone()
+        if not row:
+            conn.rollback()
+            return jsonify({"error": "Downtime record not found."}), 404
+        if row[2] == "Fixed":
+            conn.rollback()
+            return jsonify({"error": f"Downtime #{did} is already Fixed."}), 400
+        start_ts = int(row[1] or fixed_ts)
+        if fixed_ts < start_ts:
+            conn.rollback()
+            return jsonify({"error": "Fixed Time cannot be earlier than Breakdown Start Time."}), 400
+
+        total_mins = int(round((fixed_ts - start_ts) / 60.0))
+        final_attended = attended_by or row[5] or actor_name
+        conn.execute(
+            """
+            UPDATE machine_downtime_logs
+            SET fixed_time_ist = ?, fixed_ts = ?, total_minutes = ?,
+                root_cause = ?, attended_by = ?, status = 'Fixed', updated_at_ist = ?
+            WHERE id = ?
+            """,
+            (fixed_ist, fixed_ts, total_mins, root_cause, final_attended, upd_ist, did),
+        )
+        updated = conn.execute(
+            """
+            SELECT id, complaint_id, machine_id, department, start_time_ist, start_ts,
+                   fixed_time_ist, fixed_ts, total_minutes, root_cause, attended_by,
+                   status, source, logged_by, work_date, updated_at_ist
+            FROM machine_downtime_logs WHERE id = ?
+            """,
+            (did,),
+        ).fetchone()
+        conn.commit()
+
+    rec = _row_to_downtime(updated)
+    data.setdefault("audit", []).insert(0, {
+        "id": f"dtf_{int(time.time()*1000)}",
+        "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+        "by": f"{actor_name} ({actor.get('role', '')})",
+        "action": "Downtime Fixed",
+        "shop": rec["department"],
+        "ref": f"#{did} · {rec['machine_id']}",
+        "detail": f"Total: {total_mins} min · {root_cause[:100]}",
+    })
+    data["audit"] = data["audit"][:350]
+    save_doc("ppc/state", data)
+
+    return jsonify({"ok": True, "item": rec, "openDowntimeCount": _get_open_downtime_count()})
 
 
 @app.route("/api/backup", methods=["GET"])
