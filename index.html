@@ -6783,7 +6783,9 @@ function renderAdminTab(el){
 /* === GURU — HYBRID LOCAL-FIRST + GOOGLE AI STUDIO (GEMINI FREE) VOICE ASSISTANT === */
 let _aiVoices = [];
 let _aiSpeakGen = 0;
+let _aiSpeakTimer = null;
 let _activeUtterance = null;
+const AI_SPEECH_PAUSE_MS = 500;
 let _aiRecog = null;
 let _aiRecorder = null;
 let _aiRecStream = null;
@@ -6917,12 +6919,68 @@ function cleanSpeechText(text){
     .replace(/[<>]/g, " ")
     .replace(/[🦉🤖📲📄⬇🖨⚙🛡🧩📋💾🔔🏠🏭📦📊✓→←•*🎙🔇🔊▶✕⚠👍👎]/g, " ")
     .replace(/☰/g, "Menu ")
-    .replace(/\s+/g, " ")
+    .replace(/[ \t]+/g, " ")
     .trim();
+}
+
+function splitSpeechSegments(text){
+  const raw = String(text || "").replace(/\r\n?/g, "\n");
+  const paragraphs = raw.split(/\n+/);
+  const segments = [];
+  const hasSpokenChar = s => s.replace(/[\s.,।'"()\[\]\-–—:;!?]/g, "").length > 0;
+
+  for(const rawPara of paragraphs){
+    const para = cleanSpeechText(rawPara);
+    if(!para) continue;
+    let buf = "";
+    for(let i = 0; i < para.length; i++){
+      const ch = para[i];
+      const prev = i > 0 ? para[i - 1] : "";
+      const next = i + 1 < para.length ? para[i + 1] : "";
+      buf += ch;
+
+      let shouldPause = false;
+      if(ch === ","){
+        // Keep numeric separators like 1,000 together; pause 0.5s after normal commas
+        if(!(/\d/.test(prev) && /\d/.test(next))){
+          shouldPause = true;
+        }
+      }else if(ch === "."){
+        // Consume ellipsis ("...") as a single pause
+        while(i + 1 < para.length && para[i + 1] === "."){
+          i++;
+          buf += para[i];
+        }
+        const afterDot = i + 1 < para.length ? para[i + 1] : "";
+        const isDecimalOrDate = /\d/.test(prev) && /\d/.test(afterDot);
+        const isListIndex = (/^\s*['"(\[]?\d{1,2}\.$/.test(buf) || /['"(\[]\d{1,2}\.$/.test(buf)) && afterDot === " ";
+        if(!isDecimalOrDate && !isListIndex){
+          shouldPause = true;
+        }
+      }else if(ch === "।"){
+        // Hindi full stop (purna viram)
+        shouldPause = true;
+      }
+
+      if(shouldPause){
+        while(i + 1 < para.length && /['")\]”]/.test(para[i + 1])){
+          i++;
+          buf += para[i];
+        }
+        const seg = buf.trim();
+        if(seg && hasSpokenChar(seg)) segments.push(seg);
+        buf = "";
+      }
+    }
+    const tail = buf.trim();
+    if(tail && hasSpokenChar(tail)) segments.push(tail);
+  }
+  return segments;
 }
 
 function aiStopSpeak(){
   _aiSpeakGen++;
+  if(_aiSpeakTimer){ clearTimeout(_aiSpeakTimer); _aiSpeakTimer = null; }
   _activeUtterance = null;
   try{ if("speechSynthesis" in window) window.speechSynthesis.cancel(); }catch(e){}
 }
@@ -6930,15 +6988,22 @@ function aiStopSpeak(){
 function aiSpeakQueue(items){
   try{
     if(!state.aiVoice || !("speechSynthesis" in window)) return;
-    const queue = (Array.isArray(items) ? items : [])
-      .map(it => ({text: cleanSpeechText(it.text), lang: it.lang || "en-IN", rate: it.rate || 0.92}))
-      .filter(it => it.text);
+    const queue = [];
+    (Array.isArray(items) ? items : []).forEach(it => {
+      if(!it || !it.text) return;
+      const lang = it.lang || "en-IN";
+      const rate = it.rate || 0.92;
+      splitSpeechSegments(it.text).forEach(seg => {
+        queue.push({text: seg, lang, rate});
+      });
+    });
     if(!queue.length) return;
     aiStopSpeak();
     const myGen = _aiSpeakGen;
     let idx = 0;
 
     const speakNext = () => {
+      _aiSpeakTimer = null;
       if(myGen !== _aiSpeakGen || !state.aiVoice || idx >= queue.length){
         _activeUtterance = null;
         return;
@@ -6954,17 +7019,27 @@ function aiSpeakQueue(items){
       u.volume = 1.0;
       u.onend = () => {
         if(myGen !== _aiSpeakGen) return;
-        setTimeout(speakNext, 180);
+        if(idx >= queue.length){
+          _activeUtterance = null;
+          return;
+        }
+        // 0.5 sec rest after ",", ".", Hindi "।", and paragraph/language change
+        _aiSpeakTimer = setTimeout(speakNext, AI_SPEECH_PAUSE_MS);
       };
       u.onerror = (ev) => {
         if(myGen !== _aiSpeakGen) return;
         const err = ev && ev.error ? String(ev.error) : "";
         if(err === "interrupted" || err === "canceled") return; // Normal on Android Chrome cancel()
-        setTimeout(speakNext, 120);
+        if(idx >= queue.length){
+          _activeUtterance = null;
+          return;
+        }
+        _aiSpeakTimer = setTimeout(speakNext, AI_SPEECH_PAUSE_MS);
       };
       window.speechSynthesis.speak(u);
     };
-    speakNext();
+    // 0.5 sec rest before starting speech
+    _aiSpeakTimer = setTimeout(speakNext, AI_SPEECH_PAUSE_MS);
   }catch(e){}
 }
 

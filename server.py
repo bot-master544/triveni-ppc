@@ -49,11 +49,11 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.28-v6"
-APP_UPDATE_TITLE = "App Code Updated & Reloaded"
+APP_VERSION = "2026.12.28-v7"
+APP_UPDATE_TITLE = "AI Voice Assistant Pacing Update"
 APP_UPDATE_NOTES = (
-    "• Stopped automatic Telegram Group messages when changing permissions, roles, features, form fields, or reports inside the app.\n"
-    "• Automatic Telegram Group updates now trigger ONLY when code changes or when the web app is reloaded on PythonAnywhere."
+    "• Updated Vani AI voice assistant to pause 0.5 seconds before starting speech.\n"
+    "• Added a clean 0.5-second rest after commas (,), full stops (. / ।), and paragraph or language changes."
 )
 
 
