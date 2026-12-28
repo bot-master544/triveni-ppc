@@ -943,6 +943,11 @@ body.dark .ai-lang-seg{background:#0c1524;border-color:#2c3e5a}
 body.dark .ai-lang-btn{color:#cbd5e1}
 body.dark .ai-mic-btn{background:#0c1524;border-color:#2c3e5a;color:#f1f5f9}
 .tour-txt-hi{font-size:12.5px;color:#e2e8f0;line-height:1.45;margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.18)}
+.ai-msg-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;padding-top:5px;border-top:1px dashed var(--line);font-size:10.5px;color:var(--muted)}
+.ai-msg-actions{display:flex;align-items:center;gap:4px}
+.ai-mini-btn{height:24px;padding:0 7px;border-radius:7px;font-size:11px;font-weight:700;background:var(--input);border:1px solid var(--line);color:var(--muted);cursor:pointer}
+.ai-mini-btn.voted{background:var(--teal-soft)!important;border-color:var(--teal)!important;color:var(--teal-dark)!important}
+body.dark .ai-mini-btn{background:#0c1524;border-color:#2c3e5a;color:#cbd5e1}
 @media print{.ai-fab,.tour-bar{display:none!important}}
 
 </style>
@@ -1102,13 +1107,65 @@ const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
 const whole = v => Math.max(0, Math.round(num(v)));
 const uid = () => "id_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2,6);
 const normModel = m => String(m || "").trim().toUpperCase();
+const IST_TZ = "Asia/Kolkata";
+const istParts = (d = new Date()) => {
+  try{
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: IST_TZ,
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+      hour12: false
+    }).formatToParts(d);
+    const map = {};
+    parts.forEach(p => { if(p.type !== "literal") map[p.type] = p.value; });
+    return map;
+  }catch(e){
+    const ist = new Date(d.getTime() + (330 + d.getTimezoneOffset()) * 60000);
+    return {
+      year: String(ist.getFullYear()),
+      month: String(ist.getMonth()+1).padStart(2,"0"),
+      day: String(ist.getDate()).padStart(2,"0"),
+      hour: String(ist.getHours()).padStart(2,"0"),
+      minute: String(ist.getMinutes()).padStart(2,"0"),
+      second: String(ist.getSeconds()).padStart(2,"0")
+    };
+  }
+};
 const todayISO = () => {
-  const d = new Date();
-  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  const p = istParts();
+  return `${p.year}-${p.month}-${p.day}`;
 };
 const currentMMYY = () => {
-  const d = new Date();
-  return String(d.getMonth()+1).padStart(2,"0") + String(d.getFullYear()).slice(-2);
+  const p = istParts();
+  return `${p.month}${String(p.year).slice(-2)}`;
+};
+const nowISTString = () => {
+  try{
+    return new Date().toLocaleString("en-IN", {
+      timeZone: IST_TZ,
+      day: "2-digit", month: "2-digit", year: "numeric",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+      hour12: true
+    });
+  }catch(e){ return new Date().toLocaleString("en-IN"); }
+};
+const nowISTTime = () => {
+  try{
+    return new Date().toLocaleTimeString("en-IN", {
+      timeZone: IST_TZ, hour: "2-digit", minute: "2-digit", hour12: true
+    });
+  }catch(e){ return new Date().toLocaleTimeString("en-IN", {hour:"2-digit", minute:"2-digit"}); }
+};
+const nowISTDateNice = () => {
+  try{
+    return new Date().toLocaleDateString("en-IN", {
+      timeZone: IST_TZ, weekday: "short", day: "numeric", month: "short", year: "numeric"
+    });
+  }catch(e){ return new Date().toLocaleDateString("en-IN", {weekday:"short", day:"numeric", month:"short", year:"numeric"}); }
+};
+const nowISTHour = () => {
+  const h = parseInt(istParts().hour, 10);
+  return isFinite(h) ? (h % 24) : new Date().getHours();
 };
 
 const LOGO_DATA_URI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAABeCAIAAAAFcKmBAABKkElEQVR42u29d5hl510m+P6+dMJNlUNXdXV1TpJa0crOlrMNGBsvA2u8BANedgaG+CzDTmTwDDNMYOcZhgwzYOPBBlu2wWDLsiVbOXe3pO6u7upUXbnqphO+tH+ceyt0EJawwZ7t8/RzVaq6957wvd8vvL9E3ntcPa4elzvY1Udw9bgKjqvHVXBcPa6C4+pxFRxXj7/PQ3xjvuYlPB668jvp6/uLf8lTEECA3/x65YvxcIC70tVdbvOwv+0t//8HHP6iJ+C/jg9sXLArvN/ThhUDWPH9a7Bw3R/8ZrgQwAG2GRxr76RL1omcg/bdU1F35emKt8o8hCdGoItv+aJXvwGp5EF0Waz4bysg0cvlOYqV2rR4l6Jm41LR+pJdUQbQ5X72l5Mc/jLnstRZC6INJ1r/ngIKFt4D3gpm4boK1WMDPugyV8jAhAVYV354ePLFqa58R+Qvwj0AoosfWHFZ/H8xtcIui/dLF5gAgoVbWynWeUxs/SG57uv6znMgt+FLPIg8vOvicm2Xug0Sn7pigOCKVzgHuA1yi0AAcYbAX3KZ6wvqL1VD8DDu4sUm6+za+Yl1bp558EuwX2w/om8/ZfOywUEv7x2Or0MAHgyAh8PaFmcbYOFZZzn9pSvmCmQ4wMH5dUQxAca7nyfAF/IBnjF2ObHGnOvudr+2eNggCjbvfIJFDrLFn4nId3BoiTEHRx1x0/lE8a7NAtV/O8Lib2GQ+pdCysV2pVkXOESueHS2ixdGnS29Lo0sg++KfO8KWULg4hJx3flSI+HWhYBj0gOOnCEYeA9YWN9RKpZ7KjMIv+niHV3xFhggO3rRb1CZvkAqAQ7k4T2sX3+gcvNW+fbFxsu3OS5a/IuUKMMmu5IDsG7dSGGwcBbMd3f/mj9AHe3L4Bn8FZBHXSW0tlqew7BNXvkGI7RQ9m7DJQsAWdb5w0YjhRGsvYz8K9DlTUcqFd9EHmAIFdYNkUKkEeClFx1wr4HiCgbpt77N8Y0Bh7ucX0LdJSuWxwIW8HAODB3LABwQxQNyhZwQhq3LGrqCsmIdIK5bHQTAgZwnb8l4OA/Gi/N1/rlipTOwDNCbv9dvOsFGS8QLQMAzEFu3tggggtFgHIzAWdeYYgDz2nlintYPMPo2BYd45cjYcJMXORYbYbGGDL9pgzMADK7jTPoN23LDO3ixS9dNjMJe6Nol8PAaTsM75Aa5Rp4hN8gNjMPSKrRFmiPJ0EryNDN57mzabs17ZMY755xx1jjnnHPwJLgvPGpalzoWSkZ9ngdcCBZIriSTgqTygpVqNQjOpeCBUmEklBJKGilkT5/lvAAHY4wxBo9vU9UivlFf5OHXyQDvvPfOg4EXj0UAnnWwYjsPnwiMwRWfBXliAAx3nvuuwWE8nIMtdBOhnWGljnoD7RSNOpZX0VhJ5065Zr1eryfNlkmzPM1sktks5w7MeWc8GQfvmQd5WE4Nyg3rrL0n6qgeTtY5RwAjEDHGPCMiyliQhb1aBCS4UFIqxQIJIT1nKo5Jch4oEQVhVJJhIJXKAym2jflSFMZxpVIpl8txHMtA/R0s5DfDJ3qZasVvZhGoWOmNAsUzgLmuxvWbCaKLZaqD83AWHh2o2BxZAp0hd0gT1FuYW/Kzs9ni6uyJk66Z6JWmbjRdO9NJmrcSnzb7QzCbWu+ISAhBnHPOPbF2mnoqQLAu5DPO87hkpVJKBVEYhmEQhiJQTPDewQEuhQgDhCHiGHEEpRDEGBiDkOACnEMKCA7OwBhCBcbBGQRfVyucAdYrQZxvtDmcc4X39M1TK1dax78NXMQ3EmgAB8F5OA/XdTll1/XQhd/gUfAczQakgJAdZWEMFhawMItjR3HuzOLpcwsXZtr1hmmnrpX6TJe5YsaRttI66UkyHjDhBasnmRaCOMvJN4GMvOUuF+jZvtVHStRKYU9PqbcW1SqqFLGgXJrYBxZASgQKYQClICUEhxTrDJpfU3IER4U4QWE9FP+IddDcYdm866yNEzwgzy5atr+XjKq/vSx5RZJjgzW6ZnAYowVjgvgmroqcSVeEYJABLGAA42A9jIMBlpYwNdU+OT1z/tz8hdnFxUVamutduFBK2s45JriUUkrJGLOetNZMcMYYEXkC51yp0AchKn2yVqsN9MUDfejvQX8P+npRjVGOEQrECqUQSnadIgUXAWqdkruYC9v8v9jApK0bTMUtMt/1oNaEIwNcagQIjBWXWlyt9/6bLTmuJEj+/sHRsSKtI+fhCWBwHsYCKcoOMHBA7rGS4MwMTpz2FxYuPHcsXVhqzsyl9Sa3VkmpOAvgRXNFkPWcEtiWdxmHDmQeiDRgqq+nMjpYGR2uDA/UBvvjgQFUetG7HbIMpcBZx8XlAoKBsc5lsQ54vbPWQUTly7J2VrvCziiEQvEpckCedkQg2+zPWL9O2nd4uIKxoY478zfFVv6Xc2WvDA5e/NW4TuCiQ3cnYG0szeipMwvHT9VPnG2dOpednfXL9Vh7qQ23XsATkfUmz/O21aJc4mEkK7Esl1V/rTY20rN9AqND2LsLJYVKGbGE4J14GyRsuSMJsDm4YwHaoDbXAnJms5zYEHlbuzkLOAfnwJxTnAEGnl1MvvkratZLon1/F+D4hoiKbzw4OreqtQARiTWWG/UmlhaW/vRjOHt2bvps/fwF30hC50vEFJHkLHN5y2nNna8o1VOJequm2jNy62vk4Eg0OorBAVSqUApSdHatEGAcvGAUioCLZ5wsPANoUwBn3QF2rktceYBA8jIr5zy0Nh1agrMNxAQsnIPjGxaRgdYVjNtspRBgLcj93fMcWusOH7vx1H9LcKTeU7H1fDeAyeDBbPfSOywRFdqXwTL4jrj2BAfHYeEdjINxyB3qTZw+P/PMs8898dTq0ee3L9er7Za3jgkuReA4pUYnVvtABH3V3vGhoclxuWMCE6MYGUL/AMqDkGFnCRgDUYckYQogMAZG8NS5AOGSjm+MIshS0FTegtaCOh7Cd1iygp13BN4N82xCSTeG7LtOmSU42hT/30jsXkTMMqyfZV2AbabXLgo4+u7F8zVSBxd/yq8v8RrRzy6OUXikSbIOCs6IM09EoIJMWpd8tMY5OVqDpl/D/GZvZRUIAFXIW+9AHgwa0GAG4BplUdyEtr7FWYRWBA5IgMNwJ0jDZ0gTZDmOn8QTz6w+/vT5p482zp0bBDtQKvO2BtBgtEo+CQOM9EVbx+Rw/56bbgy3jWN8DILBWAgB72AMJMFrpBbeIAIYh2XQDLYNFYAx1FcQx2AWqFNv1aCcIhJr4WIP7uEZciBHx0dWhMADOUDwEQwgCDBA24LxTvBPdHi3jXF/1l0e8hcnbRQJKH7TFnIdMucSTKy90iYr3uVgbcADARAWW3Qt7ERwHp7BECxBMRBckjQDFVrrpQpaaTsOIwJxsN//nd958EtfTpJkaWklKMV7Du7//h/84OSunZxIwDVXV3oqA/Dw2htGViGH5fACnhfmtiv4X+ZpMys9730AVDosZgbmwEUOnoExIABIwxstAgOWAQK63EF7loB7cIO5Czh9cvm+L8899ezCc4ejdjZaqZWVSpL2atJucSl6+8KxkfLkZHnXjvL+Pdi7G4MDnR1KAu2k8eDXlk6fLXnK87RNnhszaEgFbLlEmbdBzkKv0tWkVO5puJwThqSaay8sDfGRu26rHLi1jTIDBCA8ePHgGQoaPkVmoJWlkpfcKwCZhPaICNwB+QbuVbBi/3bSL9asFtYFx8ZV70rNi8Hh2MY9etHr5lhPkVKADAxAAARw5Ng6l+wACcvgCbl2QmhJjuAABZDtCo8jRw//x1/9D6uLS+9481u3jIzu3r33vge+PLM4/9gzT9322tf+0A//QEVIn6cBL8PDaU8RdWWtkbAhHFwRJeDgzG5Wc+St796A7lprwkOuJVCQgCNYGI+kbpuWqR4qh84gsTg7h8MvtL7wlamvPmTnFqqRCuOw5bLZ1mrd62CgFowND7/qpvK28dG9+7F9O+ISmAAYtAVTaLYxu9z40gMPfPyT+fnZYRXnaVv29SDLoiR33M6ptG3yEsJeUYlc4DUST+VymUw2tTpTun336z70Qdz2WsgQJNZVgwcYrMu1zYxPhOCBCAkMnqWtNCjXUmsdI0GsiOzAejgDIS1Bd8OHAhAOAPJuCId3H5zvpg24rgrhXaFVUGEb4k0bf76YAGSAKFDsulksxECFRQVP8B7WQggQNHxidcsYF0QDS3OLfcMjHjg3O/MTP/ETQ/1DP/OT/3jXrt3wyJttVYmb7fa9n/+L3/vv/+Nd737bj3zgA6KjILm2ECF1BCoMhxWFqQAOCEvwm+1pAQMwA2ENjIUnkCou1QIGmkCyk0VBVg9w5WA4FnBhRX/1mbN/8eWVRw6H880BJqyVeYZFbpNKLLeP79wzufW6g/HeSezbjXIMIbvPnGAdwOEYZIjZhSe/cH/j5OnJUnWIeNMgW14NOOvzgIV0LOUq9EJZE3nZSnLnOWe5zrOQh5Pju3DgeuiuAuBdx9UDDtw5Xrgr2iNrAwQuQiWgdcRZEzqD8EWsjBvFOcFZQKPzgNgGE9LCFcu8MQsR6+lkG/INCB7OroecnN9knLhuUlI3qGSB3HVOKQDubNfaE/DMGKYNDOA1vOa54Uoh0X39Q7CoN1b+7E8/EcXxz/zczz35+OM/9mM/FodhpVTtHxj42V/4+fd+13c1Wsmn7/3kO974uomxreAMnJz38OCAsVYJRhsijrYrGPgmhtQlYA7wFs6DUSExbUcNk0DukaVZTVgGhazFk8Xk858/+rkvm+MXqktZz0oaOC6DYIFM3lvlu8e23HBw/JabcXAfeqpQAoq3wC2s9Y6DFImQM3iLhRWE0dTRZ585cXRytK/a219fWGRhnDMbhkGZZEnyvpisotT4LPdzi80kVIZkKwqMVegZ9jvGIRkEgQPCQbCs0N8Esga5RZZjZhaHD88eO+4JI9ccxKHrEVfQUw4UW0XuIAngsAKMb7T8sG6u8iL0s3nzF9kFfGP64xp2mLvUKXEbAroc4IUnvJYVQoCAFyzprJAL4CjP4QipxovHcPxE88zpMgf27sG1N2Bs1LUa0uOz937mJ/7xT05Obv+FX/iFHXt2/dw//hmn3U//9E9/5CMf+eVf+dfvetvbP/WJjz/y0MMT7xkzBUYFOYJPfcioqzQZAANmNmRc8HVwcN0hfMAIJMFgBTxM24kKcwSX2V4lkRsst/DI1+pf+fzpRx5pvHhmICgPlft1JVzNbTO0o7feOnTrDfyu27FtK6QEFzAOhmdccM54N0+PA8Y4nuXU2wNt5OjQbe//rpuvuwbO4dQpDA8gUDh+HEdPodnkzID7UilET9+W664HDyFjsAC5QyXC/m2oVMEYGDxnGZB1qQ0BC23x4KMzn/urmaefay0sM8FXx58Id3912wc/gPJOqYokIFl4RBxMbJATDOAFJDwE35QmxtZdZbYOC6yHnMhDkEM3EO26oghwBVnG10ig4oPCFdefABlgAVkIGCLkFg9+7YV7/2L52aP67PnY+GDPzsr73zPxljewvr7TLx7Js+zAgQMa9sCha5N6c/uunRfOXbjpVbdMTU2FKiiV4ztedesTjz3+9re/lVRMjBd2p+jkbzoQAR6MNgREL4qtyI4vpsDgBRwvbtJFLPHw3pWlQzvH1Gl85gvTf/H59lOP7ahWDw5MLuXZ1OJc1l+dfOOde15zB157FyplqADgQACIYtMFOVC4Bs6DEwIADEEMODjdc/M1W++4Dv298Dny60EemdXHDp96+qnKckMYPZ82aPvYwB03DdxzN8IILAICGALnCAmCGYYcZAADFPaULSwJ79LjJ08+8GhwYWlPuYdnWHn6xNQL09vueA12bkfEyRMYJFhkuQArnk0gYTsZ0V2LwkB0TIENrqvfnKmwZni6bvYSOU6b3tvVPmv0YMc28qKTYFJcf2GIKO9ggHMz0199eOqBr21p212sEmbp0rnVv/7Yn71lz64twyPPPfV0f0/v2OiYBXvsySeeePSxmZmZ+Zm5OIx+/ud/PkmSiiwHUk0vLEgpM3i+5ga5i6Knfo2I8ZvvSaTgDEyCkadCZhRakUs4m0UeSDM8+vTU73+0/pXHhtJ8d21M6+zU3FI9ViOvvn38XffgzpsxOoRAWBZqKA8hDMni/tOuFJYAp47YMshtrkpKc1HZvh0w2iSCSYpCJC0YO33mzJnTp2+I+nuDWtJMEhVWJ7ch5iAL4aEkDANxcJbY3DFhNrgMbC2j3JuFvJVyKsWhUNIluRCiVqvNXbgwlGVwZe4ZGJOAtKIAQefGRUfrF2mAHTePNigGf5k85PVz2w0YcgCByPFLCdxuzkveTT1ay3sKAFgBrxEIG/g2dJt8zokIqbXGGMkF0uyG6w79wSf+5Oz5s6NbJsbGxoYGB19316v/++/+4d2vefXNN9zIJG+3siKnRHBRaAdXaA5rQRwOHR+MIAR1Q0WbXFlRByshkEC+mqlAgJCT54KWV+cGKjFaWfapzx7+g4/zF05vt4KBLcTxydyJsbEb3nWPeOvrsG0UoYQUBtJCMgiOInANcKB0SSiLAAFFyjkIFVog0VrJqgUZ5KHkOHVs+rljOwfGghWNZrun1Dddb++56RZIhTDyiD1EbkwYSU/Ijdc6jWWsAGc7yV8W0JxkNRx/810njjw3f/zMhQuLoRK8XCof2DH0jntQLcP7kggtSACUWUjRWW8Lz+AZcm+hc6VKsLArTd5bBiG33jNSHN5uirQYD8th0ZWMFiB4DTCQRJ4bJjhj0M4yEowY4/AFqcpgvVEkyIIMpOhKlNxBMAyUe2/ZX5mZOvb4c/NJe8vWykxmt113YHByEkEQBIFzbnFxkYchY6y/v/973/+9O7Zu/6mf/MlDB655/RvfEJeCw4cPv+mNr1lcWq71jVhAMTAP6xwHb7zwfCUKsHULPGC8ClkjyUtRuEmtBMXt5FBxUEhEY7132UA5xuzcwv/885Of/nzl7Hw/EUvbjVBNx2rwnrfsetNrcdNB9JbBfcLgETBIBibXpBaHFxuTjNlmXhG+SxcqXu7QmppgGU7NyHbmtbcgBHGTuXjnNgwPQgVL2sQM3DnGmCdoIFBBACfheMvCCwREhER4D5bZVvmaXbf/wHvzqbMLx08q4j1bx+ND16EngHDGaKt9GMXco0he7jAIvBsqIs7jAM7BMd5bBkdmXOJsKGUOaGPLktvMAeABA0fuoBkk4ACduCBgQdC5U6WKNUfACHAO3oOt5RlFxAhd9izrmqiSgQER77354Kuq4tw1e9oXFrdWR64dHg/e9FZUKyCMH9h/3XXXfeQjH/nD//7RMAy3bZ1YXl665eabP/xjP/6RX/231xy67tFHH3/y6Wd++mf+UX/fgAfy3CrFO1/OUdky+vCn/nxiaHD0da+B4Eh1byDM5vo+Sr3XGhHAecflBqBMHbNzq5/+7NHf/7g8NbOr2q9brVWd0+6dte94V//dd+LgbigGxTMwC2a9jYnzrvltGLLunUoYBluYxQRiYAyMAcxvThAsGIY8bf/2f3nmD/9wsI0odVEUH7Gt3h9454F/9CNZpTdHULEStqgw0i1hAApAlGa8CcTVwuJdkhmICWRV5Mg0WikaCZREpQwpwEMw0YnGFPj1G4pegFxnRJ4zb01uU6N8IMplcLThPDHXSUnvspldFiwn6HXarOtZW6+zFlktyfEoABFAzmgPxpR0EN4bZIlQZRjZuQwHnUBWAJaBWkACr6Ed6hmcQNiDukZcQRBAUg7z5ne9Y9/Baz70oQ/1VWpbt4yRR6PenJubm5ub+7f//tfe977vfu/3vIcB5Fm7lcWlAECujeIMWfaV3/ztmWcOv+//+EHs3Y1QQJFXijZUgPJ/8Uv/FAZCwjK0cgQc0mdYXjr2O39w+t6/Kk1f2Fvt986fS1qla/ZOfsc74ve/D5NboWRmbcKYLxwRKritjhWvAd2xvR3rRid8h5guIvrECtpRd1W7BgRQb89+8uN+ejq25K1HqKZstuv97yhfs2/Rm4gFcjFHRnAOPlNcK8qZ0axYr8IbE+DCe1gFK2CxVIcIEYQIA4QMLoPgaCaF5oAB2hmUbGeJD2TLZZKgOAnvmHUCJIVkKizYLEbw8K1kmdm8JDhyC2NgNRYX0G7ykCloQT7xnIgEIOE5rCQvGDECjEaew1rynpEjZ5kzzFlm84L4cIaRIi+gC3Y/bSBrghycBSSCCGEJnqHcAymgRNpqskDtPbD/k5/45BOPPjY8OOhywz372oNf/eKX7vuVf/OR17/pTT/wQx8kzghgmZOQxQZIvVUCSNvbKtWnPvP51omprUPDGOiBTSiUG8uDBRwUh2VwgBQQzmBuMfnS/av3PeSPHh8UsXPuyOpCdHDf1h/63/Hqu1CKQQyeBSok53PvuSAqksu7gSsLAE7BUcdvYWtsC20kDBnTNpdSAQD3YITGUv3UVG+mQ820cSy3lSge3joJ4v2iLDTHchsnjsO3IVL0Srg2qjUMjqLNsJrWT09XDx1UoxXls5Uz02y1pZba4BFybXWb37Qf/VWkSfLs4YiqSDy4guK4YW9cFi3ozLWqPEJmMbvoT0yRznwY6WrvbLs9umtCDPTqdr2PmAgUkgSLqwAHcRgLq3G2hVLIy+US906FlKeMEeqrZvqU8B7NBpREq4UowugIOMfiEvIUlRLKJfT2I0CONGcVIgQxYB3AMD2LvI1GA7lBVPJBiXbtg8yzNA3KlbC3Wm82br3l1t/7nd/96B/90e/91u806/XZmbk9e/dObJ/8l7/yr9/81rd4IIcRxnPDO44cgxY+gw1IY8fE/pHhw1/52rZydUtfBbtH4XTXqV9LExQw3oMQk0Wama8+dPiPP1k9N68sSY4LeRM7t17zfe/F296MAlk+BxcAU5yR8c6Ai02enSxoHHjesT4YyG0gktbq3J2lTBaON7cgrmem64uzvaZNhgdeOm0mJicwMgoundUwLP2Lvz7x2S+2V89neiXoYbPJyvWvf+Pg2ERrtnnuwuLxhYXv/NEfROUgdPtL/+X3cObC8GIeWapbvVDmN//I9068+tb6w4/e9/sf612x1NAUlN3WoTv+rw/wg9sQBIF0sBkaaevzX3jmr7/UXlpqEM5Isefu27cOvhvVOBQCAJIEU6dxZnb+ocfPHjmq2+3UpCIOb7z7tvDd71KT2wCDNIVg9vDRT//2b9LcQs17lee63SpH8dDoiONiZmm+leWyEu+97sDILbfg9jvDWl9K1oAHAIzFsZNP/bffTY6fCJxvMT5vHBsdf/0Hvq96683BQK/WRgClcmVuYa631vNT//An/88f+pAgNjMzG1fKvcP9BlhsNKNKmUMw0XXxCyZG8Rw2KCksNA/t2jX/4GNHvvTAwMSwmvwuKNpY+CMgsiJrIYKAzvHc0fN/9YB58vkB6xUPVpgRk5M3vvc72Tvfhkq85E3IARiXpyURkZeSs7Vq5o4p57s+uwGIwFmRgUEMnNbC1tbBcYCYA8tgPZgHsROnjia+aYV2xgZcOG0mt0ygUgXAOEPaOvnC80tTxyq+FaarA5mspI35P/tcu394ebbR9sxJjkSjlWNmtnT8vD92Ll7MlPa13kqwfXCi2g9SVcjS9Ex5JuUta6NSqjNhNQQ4UoYMucWJqfpDTwSHp3qcXyQ3K/3NW8bQ148kAzmcOXP+Sw+ee+K59Ngpf2G5kpstlUpu85VW/cT0Gf70c/t+8RewfRIAEo1Tp/WzL9Ra7R5iYZYH1ipRl+cXNWODztSc0xwnn31+5ZkX97EIr7m7HMsGnAKQJlhquCdf4Ede7CvVapUqEWOxqVYHEYTGGabUarsppRwaGOJgeTuRjJPH2OQ2ONdotCiQlUq58N2CNbJFF6qCXEF3NFf5tsnxcuX87IUnv3jfjYcm5d23buSCRWZyJVQERtZgudF89NHVw88MOVPzwkg5H7j+a/bJd74dvZWFpC1L1QyZAldKEhishffwDES8a+evE8OumyXALi2+Jq8tJO/UnnNH1qKe65NnSp4EZ4zBM153VN0yBBbAS0EM9TpmpnvT1f6a0LkpZ8KnAs4LnorEjY2MDA3UMD4B6zB7gV+Y6TXprnIpb2WLnLG4jJ5+kIKq1HLfL3ypxC1z51qraOawQnAmwJC0ceTI3BOP+vMz/X2jGWc33nRz//W3wDisLsClq1/4wsMf+0Rf5sPlfFSVw5Alyw14vaUUycxPP300ffiZcMtWwGHuQv3w0cFGc7wUBq1mbH0lKGVWzC3VU+6r1XjAo7VaRyk4f/T51hNPlw7dLEQcMNfJW3708XBpabRarXG52kqzKJZ9/dixHQycq5VmvVKuWmc8vLVWRREckOetldVSXy1iEQTTgPEGBOtJUDczgYMBeUHT99QwMmCcGYjL548em/rLL+7dfwD95bWCTuZFKbOODEcbODt/8r77Tf2CULkhPVVf5TfdMvHjP46ePiuC3iiITbsKHkDKIqGDF/+oS8CvMRkMAUPEEbICFpYjI2fJdSvWmaAYmZCqnEHU4WFyLCTu/qf7G04knhk0OaYqAd72FogSUEIOTJ+WLzy1HatGzzZFvpCyVA4mQe85Q8tB/OTM7Oi11yMMQXbxya9CLzoz37IXsjg9j0bp2l3YtRNBGaIWlKpNUV9yZ7WfDaSDC+BqOikjrWBm9bnf+23ePD++pbLYXEKlest73odKHyAgxHP/6d898amPjerWkM53RLXG7Op8Yu3AUL1cWSZi1gdL7anPfBELLTCGcnDhqWeG0kS6JUcrjvILreyR+WZrx6H0pluPqdDARy5jSAPoEw88hpMLSFRsFZoZ4KafezJWLg9aZxvTsC0o13/HQVQAQQTWU+7hYIopDs55p5AUoSr110AQgnFAARViJVhFBtJBAjHAIMBKCGEAGaCnYntKjGGcwvQvH8XDLyLr6n7nhAEUE8gZco8Xp9z8Is9b8FnuSQ0N9tx4PQaHbbmcAbH3nPH12sAr1VJ3lBYD74qyIu28U3HvfcEiexTZWgbWg8AZjp2qLbVlYkMuPaFF4JNb0FdBEMACmcexqVraCPMVHksWRIkNtuw+sOPuQylcbtnM0kr14B5EEsnS/JnT0qWScsF4m3Efx30T4+AKLACPc08SOuQ65rrtdZGaEQnCiscXvxzVm87nmW83Odt+3TXYvx+9vVies3/65/r5qdL5xT4ns3p+AXrb7bdUb7kBY4O+Pnf8vvuXHj88WO27sFhHI8VghFPTvN4uOct1bsi1YcPx0Vff9Ea1dz/Gq27qSONjfySyVQ3r8pxaKTLbyfQJIswupqvLkU0dy3jMnLeiHETjgwjYpn145VWgTsiwa95RVyB5cAKBIBRYhlCk3JWZD7UOli2eOIq77wCiIuNQEKwkAjl4O/fUs+lyvccyTqztdO/EaN/tt6JULshdaxwX8mW3onmJ93dCFk4W/33uWZ0l0jmuRAa0rB3bswvVEgpfqJ2defawck57kCWp1DJHz63X4wfeG8KEslSdX0AlRlliaqU9vywNBZYHJLLc1sJSz/a9yDwcEIWasyj3ZcsCD5e0kDY7icfHT5z43BdEW2sSdevk2NjAG+7GQBnQOHL4iT//bP98I6xTLQpWStHYPffgA+/H3i1gmjhN9vFz02fSZr6cteE0jDvz2FN5q1klgTxzSi5x6t89qd7/bgwMoj9i2wfb//N/BJyIK2eM8RaCiowGOIdjJxuLy7FxzJEKw0SzcLA/mtj2cpNA3VqU1a23OyAGW8hzMpDknCHy8MZ5mnnuqdE0tbbEOSciFnSbSsDZMydOItUloSSTGae+7RPYtweCihRcq91lGil9ffigDZGpi76AOxfCw/qp5486o5kDEaXk2wwje3ah4G2txkpr9siLIO6ICcM4pIkD3HQQZYEehZrErlEMliAJx041z81HTkjPySDTvtrXj23bipwlhKGVUjle0pylua7X0V6F1Ujc3MMPLz5/IrDIHNU5n7zzdtxyCEIjWUmeetrMLPR6GUHmSm259SZ877uxfxy9YbOmEEsTqiw3rSyVQz2IBLSfeeZ5SrUkyTUjJ5NSXLn+IHaPozeEAky6rLMcYCQIMqxWUJKQDnAwfvaZo2a1xT2Y9mC8xRFvGcaW0bU8kK/7YA7MgaHIMevmIHZyhJ2FzmE0d0bASuUvzJ9HntluwwEmCgNSZ8jz5spqYBF76Z1DpYS9O6HIWlMkhzEmvpEtrLoFsco57h2WlxfOnhHwinHvKXFAtRJOTkAJkIPTOHNWz8wRkeWSLDfai+F+7BqHogWnXcgRMkQceVo/dlKtpmUvhee5Q8pQ2T6GcthJ4FQSKohZVPJCGMttCpdAt/D4Y9P3P9BrvbSsDfjhgZ57Xof+MoTG6Rennni8VwaZtbPMnByM6H1vxHXbEDoHX0aAo2df/OuHkoV6dWBg7LoD6KtgpZFPzyhHEiLKJdnA9PfjpoMoM1Q5lEtOHNWCOa609iDRNz6GnhKUgyK02ksvHpfaCAdmyVhqR6q6cyuUekXPn6EAR7eqvVvXzgDC8irXmrKUOUPMWJZ3wx/FJ62Gs9YaGC3AuGNknDaOamXs3QnBUkYAJCBU2IlKvSydQoWJsdZWizrxStYRe2QstMHJ08nKkoBXxK1Bi6g6sQ2jI5AEsjAGzx0N27lzzgkFzzOL/n070V9DFMnqQAqRg4EIWVY/dmbQhZHhDKzNoHsq/dfuRQhIAgMkg1SSCXJcClESHLqNlYWl++6rP3e4Twa587bWO3rTLbj+OigOlp958bkLL75Qg2DakgyqY2M4dCO8hA7ZnMUXnj3yW59ceuZEWK6uSr7tthuhOF6cUiutCAzGBy5wRtLgELaPI2aIOMieOnWKiKxHkliS4ZZdO1EOPPdgFrNzybnZGIyME+CZhR+oqQN7wdnmhKSvV7OsQ4o6IYIOwaU9jp+UrYRnOSeb2jSslSDFWlMkAWchOA8UOFVqVW+d9t4SN4HC1nFw7mWwqRUTXqHNQRsz6orihoKWsRaZaRw9hiQhqzljqbNpFG7dswcDfeAEb6DzpaeerhmXGqNCyazMPd95zV7ECo4HXDlYWAt4TF+Ye/L5rXXDI98CawYyH+1jN1+DyEMQDBAETCoPAQcoLrjH3AyefHrlkcd66y1RipYZxTt27HjH21AuQzhkjfMvHuGNZujLZR/CmsCEuP8Z+ACI8PyZU195cOHki3HgSxPj+a5RHNoDDvfU06V2HgA6y6syNo4Gd+9DpWa553BoNpszs6zegiGQEuUa27MLIdcwygFTp+yFhdhznzsmREYkR4dwYC8471ZfvCy5Qb7YmLwT8jFrTXWWm+3HDweLzbL2QUkum0apvwdhULg/3nvR2clKIJBxT0+dsdx7I0QbHj0Vl7ZtUAHgDUgA1oKxlw0O2myreMAX/IeH99AW7aR15pzUuTeaEXKwNAyjiXHUyhCsUI31E1Nl61e11lHEmMoZC7dvQyCtZpKDgZPjsA7NTC6sDAalVq5bQiSBtIO92DmWQIeCkfMIhBBCeyQejJG1GudnsJzR9NkhoVpO12MVbZ/E9TdCSjCPlXo2O9cjAtY0UsV6tdmcOnfiv/x2JHuyldzNNeM4HB4enXOrwbV7tv70j6K/ikTPn5iKspxzl1uDIDBE4weuRRRnoBjA/BJbbrh6OxSxDWNe7cX4WMduTBJz9jyWVwLvrTEsiHMBGuzHUD+sh3q5NVBFZgHr5O9yGAEAAQyaCeZX6ken1GoaxmEQxC3fqPRWEMgO+eS9AAlYaxl4uTy+Z/eTX3lAU5B5x8olLCyw4SECWgmqAUCw1nApX4HkYBvzYzb2/nEOnKGZnHj4sTIjJSjPtYtCV61Ud+5AEMA4OIdnnrHLSxGciSIv1UrD1Hbswo2HoHOuSt1SCQvr5r/8YJw5wDKrg95gyej91x9CHDFZTuEiMKR5JS7Vs7y/Eq/YZa743COP5k1fbmSDg8NPr1xgO3bu/+AHwBh4gCzFcjNYSQLnCZQm7Uq5en5mNquUW9I2M9cuu5E942K8d/+tbx/4zrdAOEjg9Nzs1PF+nXlnK9VqZojK1Xj7njyzKpYwOU5MN56f2iXLwlAmqTQ2hvFRSK5gwfmLjzxaJoo8GS68Ui3Kb7z7TkjRiUa8THODisAWBwRyKmp3rHAaqcH9D68+d7yco2+k9/m5c3zX0Pa77wTn3cAXE/AELkEczIb79vTs3Db74jOlauAYA5eQIaHTJ4G84YqD3Mtuik2bCsA6haYM3luCg7E4dT5qJqHTnDliLCWIoSEMDnTSftupOXGCp21yhkuZeZYFamjHDgQSim+6lsXl9NyFmAFGR0KtGE+1qDw2XOQCkwM8QYo4CppBkDLKwKyxQbMtV21g2cLKsh7o2fvG12DLKOKyzSxnEjym5VbgBTFmvK/7fMeN1y4EPGF8Yttkk6i2fev4q2/BUBURQxjBU3b2LNotYTPBKfVeexeMjqJ/VIUVAGhl2alzpXoa5R5gWRANbdsKITrluWdmzNJilGvnc65ky5pgdFAMD0NwOPUKNDsH0tymxoWxdIXtaFMkGZ49fP7Bh9hqc2xgNPeUhPHQwWuxe+/GEvDCAeEWjHOHg3snbr7+/unncgZqt7G8CtdhQa0Bc4YJ/koMjm6/QLtBcnjAe09wMA6HjwStdmAtJ+84tUC17ZMY2QJIeIvV1vlnnkXeAnnBolXjsigYOnQtBHdSWg/GwLQh7nHq5ML01ERASBPwwJks6h8tb98JywMukHtYgrVBIOuBSL3JvfQuZ63ctbUIes6YND5wXeUtb0RcAlNJmpeVQlApM8WN19ZZyVo9pfEfek//thHAYWQUKgKAWhmCsiwNBEfuZg8/j2ad+Zxx0XJmhYfb9+9F3xCYhM6w3Fg5/GIpSWOwhIt2FPZeew0EwTtk1hx+sT07WzXaWR1EwYxu9Wwbw7YJMNGp8HyZj99qHyruFc+947ABHPIcC0srn/3L2aeeGZYCpeDYypweG5y8/W6M79gYlWVg0mjvC6+2t1a645bKnslFmHaSYX4ZrZSMBwMpsICDzCs2SC+tT3eFX6X16pEX4yRX3oKsJp8Jqm7fhr5+eA4LLCwvHz9OsJ55AIl2plrFwf0gRiSK73Nk4LU/OdU4f06URJsykE+tK20ZxsQEnIApqnwdvGWCNGeJB4QSPOQegvMsYHawd/L1d2FiK0h6SKECEEGpsV17cnDGFLyQjENybBnA1i1QDPBYXJp55Am90kJYtdqjrZePvMiTliTLuMuYWSrzyjX7ISQcgwaWV+tTJ0vWCU6ZQFaJsW8XBAMxpK75wgm7sioFwVqSou5d7/ZJDAyCGF6JswJjTCfRrt0KjEaa4OwMPv+Fk/ffXyFfGe491V45y/zwbbfiljsho40QFACS3MhCPgvCjQeveevrHrr33uaZpXxmQZGMOOVFSigZOPty1UonbbXTzIKt/dat/dRorJ45G2kn4Ly1qfNUKdW2bYUUcB4WOHsBy8tMOuuZt1YbCkaHMT5aVAxQwQczwNr6qVNoNXRPLRGGXGoD3r9zErUyPIMlMA7rgJwFzDHSBopLCXKWtBSLzIYHd8avvRsqcJlnHGEkkBlEonbL9ac+8zDLRdWBLWXz/+n3Bq/bhR07MH0OvDR9YX5hqG+0bxt6R8Ekzs3aqXNlbzg3jHjGkY/2Yv9OMNZpbjY7ly4uVBk02RVn2Wg/RochGJxHPctPnBU6k0FICRkiG4fVyUkwYY1nEq7b/uPrP+JQwsPlpsQl8hyrTXz2r5772MfD+YW+Wm3RtKZY3v/qV237jndh286infcGcBDAhAMMQQhCKeh9w6uvWVr46h986sRzR/cv11EugxdVX25T5vTXh4zLQGljL3TvMDOTLC5VrCVyGlZ7qg4NVcfGwQU0kFi8cFxlmnNvvLOpEyru37UTlTKI4LzoNLj0WF6qnzoVk825TkPHM616ewYP7ILsJgAWdx1AlQImuDOOwOCYMbYteLs33nfHTRgbdh5MxEVejHM56ylh/+5koDZ/ZnWYeF9UfvSBR5dOTcVKQajZlXajt/eWH/khDG+BE9AMR0+xuZW4SEvwuZEy2jmObSNFqAPG+1OnbavpoRPQCqP+vbtRiSE8UovpGX12VgGcEzhSo+ORPuzYBiLbLbJ7JTNQDCQXyDXmV/QnPnn2U/eKk2cHAt5urZ4wiTxw8Ib3vRuvugkyuIgBZ7lGFPNOgCwMIBlGB7a+6bW33377/Jnzy0deQF6U6KzVzn4j2lv5rm5xrnnmrG60hTHMWSJynPrHxzA60nHNVxrzh1+U2hiY3GnnXFQuj+/bDck6yeamyEnUmD5dPzldIdZyeRogEy4eHRAHdoIMOANzXgLSgzsWcQbyuROGk2W5o7bgW265vvzaOyG55kEnmgNQKYYSmByZfMdrmxN9Z7k2MR8ol4dEkK8s5zbJBsPdb7+r/Na7EUtooKHNM8eD5ZaCsy6zVruA1XZtxWBPx2FLspPHj+ssNbAm4qYcbLv+GggGIuQGx6azmXkBb71hjKU67xsfw+Q4PIgJT91Ky5enVopCNocL8wt/+udPf+Je98LUziAsGZv7vHff5KH3vJW/+nZEgbbwm7vgiDQ1sRKw6Dg87Rwqwq4DEz/yI0f/429OXZg51G6zqKwgAPKZofCVkHR8Y+o5dfMTHZDZ84vLFxiJIGCSpwrLnpfGRtBT7RStt5vH5me9VIzFnMgjYIO9NLkVgnWGVzgPWGjbnF+ebiW95UomLXi1KcToyBaMTeTaqrBoWQrhcsZZItV8KBCKdhSSD6w3zXJ48K7bMbkN2sqwE4ZItFZlDjDeNzDyPe9ZnV068Vf3N5OGj0JN3Pb2z/m85+C+8e/+Tgz1wWqEAaydnptZJVJByXoLGSzH1eEtWyBZp8NF0l46e8aZ3HMgEqoclSbHOpnWOvdLc+d024XCBjxgat5kE2PD6O0BLBNkgJx1OkW81DyTDfw3nBPeI8lxbOr4n907/9f3184vDlCUp3pFcTM+svvtb6t8x7tQq2bWOgi5WS2IakXAo1sdwFDqg9eIHa4dvOWnPnxqZeXs3PktlR1KCThFQfByBVunHIQ2AIUDzsE6ZBYyfmFhhb/qxrncpK2mKalzyG5799tAgNYwrLEyf26gv3/LiNFJbrQnOXbwoO4ryUB0CHhuYB08jswt5jfetJwZz3yapllYGr75ZriykgwAKc+gPXIw6UfGGwf26PFWEqo0Tas9tZEd2/G2d0BICMmsBufgYLnlIBiFHBgd3/vhHx+89tqv3PtZCb8E3zc8eOMN11ffcg8Ge5E7lJQ3mnh2PDTV229srDQjoRrES9u39O+7CYIDGbzBC8/m84ulMEzaq8xyJiNUA0Cj3kA5eiiZWTk0wZ1uW91qtYZ2TkZ33gyXIS5b6AwgpgzAPZwBcxBiw1PWukOROQ3y4BwE2ATNBXzhvpOf+mL7yWNjC2nVMOLRcqna3jWy47vfKt71JvT1gSklFHEgL7purGVkuSuqiebqar1er9VqpWr16wrBX8Hm8JfkGcA7pCmERKOFVCOMcPw4du5G0qjrRnXbOLRFZiACGI/ZeQQh2m1IAclRKyOU4PB5SmEICyytoNYDByytIjdgAkTwFnGIcgTmikoNU1gdzRSekGTdZ2rAGbIcvTWEEYjgDJRw3nkizjiMBQi5hnUghvMXsLKK/gFEIThHHEIwcA7JMgdKW6pRx+wSRC+iKlab6K9grJZzo6CRZPj4p7/26/9teHVZtepRTSyNj+7+z/8vJndieRnVKtptNFpQCmGIXIMzlGIoCS6aeWalDFgkAe463WOKIrZcp1bn5VIM5+EdtAYRvMdqHefPzH/64+fuuz85dn5HPDTMqwvLzZVAmp3j+z78Ady4D9u2GK4yeOWVtJ1S3bXt/1J9SMu1WqlSoS5f7qwF8LKojiKl1G9KOe9020GokKSoRggVQDi4F85BRtVSDYyBA7GEBXSOLSNotdHX0+mqVHRZYaAwLBw8I7hgDN6DPGoVBOF6AWOWIJQg8qCWTkpCiFB1GiMHAZxHkqJUWm+MUTSjZsyDebD5dj2Mq4ATQnFvFQg7t8COwPuC3vV5YplyihswzRkrlXyQBwNb0Rad5jmhs9ylMApAmiYLK3a11eMDZQRb1XGvQ65gQ9RGkecoDQEtMIG4hNKGYTQWZR1sqhrkSC0Spj0jCgQPqIVcukQlOViAzOLsfPv+B6Ye+NrSYw+PSjXUO7HSbB1fOhuMjFzz9jeH73wjrtuLkrScJXDWe05rRdNfR5NanedSqQ4yuu1OC5795dqe5Ds1/N2RSQDACW3YEg9AmUtzFigwwBhnWKOVlWQgVNgJN5BHtYx2G3EE63yaURRCcO9AxMAgSmVwBms6DYOyHNaCEeIQPIJgRfWyEKqdpRVHpEI4Ac7AGTgHY9nSSuZMXCob8rIUAczAe/g4rjagM5v28oonWlic7a9UAhlA56tLS7XhIQoDDubAPcjBt0yzIiIFQ9LBWIz2Q1K+PjFABFyQAQNJz12q/VIbTx5GZQBcYXUVcYih4c7GtWsl4d2F0t0whAQAKWDAc2iD3EOXQIIBxHDiJL700KmvPDJ/5ISdX9o7MGCMWWikjTDou/m6/W99I153B4b7EXJDvuU1SIUUssu1QvybOxh754io6FMnXm6Dug01x0WLTruhVb4W9M//zS8/9+zTeSuJo+g3/+tvlGpVBl4NIgJ0nifN1p998pMf/+jHqtXqhz/84VtuuUWWS4TAGE3OOe+9Mf/sl/6f0ydPDQwMvP51r3vnd3znX37607/9m7+llPrQj/3obXfeYZ0LVSnJ0maW/OVf/9UnPv4/hXG/+PM/d92hQ2AE6yHF6vz8r/7ar02fPt1M0rAUT+7c8aa3vu2WW19FxDhYDwLiQdE64auPPvPHf/gHCxfm4jD4pV/8J7X+LSAiMAWmANZunz57+j0/+6FKEH7ond9DTfvHH/14ONj/rh/+/jfe8wYQQQg2PBaUq43lFXgWyChI7ZP//tejT/1FSszEsa1Wb/2pn0KlhmYTA9WOhF+r3pZrP2tvLWMsgo9gRDGnZLWOF08tPfTk0kPP6OdPxvON3blXstxq+XNpQhNDN33HPeG734AdYwgoZ/BMGpCC4BAFGnMPzjZlgl8RHFJKeF/MFGCMsW4Yl/Dy8bHZWPGAB0ttqlQs4uhP772XM7Z/755zKwsDRFFUDoXyYEKxSl+8ddeuh547PDwyaMKoxVAjkeuUMckZY2DG5pPbd//Gf/st43zfyMg7vuu9H/3Un3/8s5+d3L7twz29FMcS3MKpoNwbxKTZvZ/6zL59exCEXhRNjD2BEEZDY+P/8t/86mte//p9W7f+4R9/9Mjx4//1mt/oKffUm42+ckV4rK40a7Xyvj0Hv/rgIyenp7aNb11tJQD3zVaW6bCvD0AUxSURtVPz0ENf/uH3fHBkW98Djz+278Ybrr32UCRKMCkgMLqld+vWVj3JTbs3DJ31tdVVd+xYkuVNqRaEuPV/+x7EISIBbeAInLwAFYvmu300vCFjKCdmHdoJ5uaxsHj+vq9ceO7I3FPPi5X6WBBVgpIUrul9MtB76LZ7gnvuwg170B/myqVCeggBIcCD7oAb5+Eu6a0qrrjWRNZa5x3jDFSMNHtFY4cumeVZ/CLkIeAGBwddW1eH+oeGRrgMqpUeDmG0TrPUkQvj0p5rrx2ZmLjxputvveNOABrQHlExtwnwFq961W2ZNs1G6/NfvO+2u17z5YcfZqXSxN4919/yKgtkOm836pVSNQ7Unbfecf2117/qjtt3HjhgwTKdCSGSpF2p9d7ztrf3/ct/9Z73vu+7v/u7jx07cWpqOmkmfeWevnKFDMDAmQChmeWreXbgxpvn5+dZTwWSUa2ibLe1k8PA8Mj+625sa3vdbbf1qvLE7r279l8zumWiU2DLHMa27rzz7gs5Zg8fZkp6nQqT86RRk8Jwu337VvgUlKAUQVkI5uEcDO8IXA2Tg3NYh8RhsYnj5/HE0ebXnlx+8WS2uLy1VNpTHW6N9J5rLj7LGn2TW3p27dn21vfg0HXoL4FnS8JyWbZgAkw4GziCoSK/myniBHtx26eXWNZiDkE3uv8Ku+PSxSM8u08SrXbrsYcem5icuOuuuz73mc/OnD63Y3SCPJJWWu2pWMB4X631ZjpvpllqteCCgUIVAtC58dYFoVJCTmydBGfT02fu/dxnZy7M7dm3N9GmnrZqYSmUKuodEATyKKsQBs16S7LAAUmue2RUjqWDP3funLX+n/0///TLX7r/ycefeOc73zkxMtpqJ9UoAsE0bbkSwuPBr301te67/8E/+Pf/4dcePXxkz3XXSSECwT3QWKn31KqVWsXn7vijz33w+3/YttInnn32je94p3FecBghhc7QV8Ub7y6nraOthVVrfJsqmnKTJYK7wdrd73039u2AM5AOglkYDsdMGzrrjpYzWF3BqfONJ48sPHZUHz4tz62UG7pPU6ncu1RvnF5dbvaFYu/kzpsPjN99Cw7dgNIQZABFKQUAMnjACW8DhB2zZkNfzUw7KdnXBY6NM/ReYTtc2tRmdS27mANpOynL6Av3/uWZE6cf0Q+251ef+MrDd918J6yNpIKDs9Z6FyrJQJEKQi4XV5aHenqd84oRF2J1dTkIFHN+ZXHpH3z/9/3JJ/70P/3bXz1404179+87depULSwVz9NkuVQKAHcQ1geic/eKq27nQeqr9eVJ+qq77toyNJw0mgd37+UOVRUVUtzpHC5qNZMvf/kry/MLf/wnf7J44fwXH/zK933gAwBygAFxT9nAtduJavkt1dF33H2PTtLp56ea9ZZzyIEMPox4HADXTJQnv/d177zz5JHD81NTcW4n+vp7d+7gu3ZifAyVkhc8BwMYsylPc3IcucDsLF44lk9NnXrskda5mfTCSqzRz6LYcxaINGQXTCMbKoX7Duy4+6bwta/CvkmEcGCOBwZSdx9+2Glr2a1KxKaOd0oy4OUYpH/LJGJHF/dsLa6kGpV+97d+a/rEiR/+/h949Z13/dIv/eLTDz2eLa4Gvb0y5ACk4JL4mZkLzPk8SZMs/eV//i/uvvOu73nPd7WbSRxHtb5e18pKYSSJTYxvndgyNj019Y63vPXk6en+nt6FxYWR/gFy4N3ibZ3lDASLtJWVSkEkwk5bAI80SQb6+9//3ve9/e1vf+C+++fOzyDXaSsNyxUQVCVKlhqZ1V974IE33POmm26/rXeg74H7vzx9bnr72NZWUu+NygC0yytxMFzt3TU28Q9/9MdL5fIX7vsiJ18JRLPodgE45uLIs7CEvj3br9+13RgkOSwDK2wAidxSagLrQRz1Os6crR85OvP0U8vHjucLi2GrFaXtHsaDIPBStJJ03lrWUw0GB3a86ma1fzduvBZbR6CYI6OZshQayLUWEwIQRfMId0nz5cuVwwj/SmTBy+bBsD4CsJNDujS3+LlPfZaDvf3Nb7/79jt+/df+4yMPPnzf57/4lvd8J8hDdeazHjv6fN5Kpl84/vu/8Vt/+tE/2bl1GzxCqby2JLgx5otf/OL8/PyZU9P79+578sknB3v67v/rLy4uLi7PzI31DxCBK1lcwZEjR+bn508eP1FfXinHw3mSWiHCUAB46KtfO3tm+jOf/vM3v+H1kvDxP/qjH/vBD+48cC08kGtIGUXBr/+7/3zm5NT3fM97f/Znf+6Xf+VffeUvPvcnv/f7/+T//rkoKvGCAWZ0+uTxhx958PjxE08ceaIcx88cfcrF7vSZqf6xITDp4SxMCqfIddgiIjhAGziP3KPdxswipmcwt3TikcebF+aaM+d42u4N5RZONmknzXpPqdLMkgvpShJJvnVo6NDBHXfeFlxzEP396KlBBCAOCOYosByMfLePKvnNzoFYZ002Djj4u5McLwGZhx96KAiCu267yxhz7MTxHbt2nz41/ciTj7/lfe+BADyc1e1WevLE8f6e3jxp/8kff3R8dGSwf8BoLZgAJwCqVnrh+LFDN1w3PT391re9OU3TpNno7+l1Oj/8zLPbxscqcYUkA0PWap2YPhlE4crS8vTUyS1bhkulsOiZP31y+rHHHnn13a/Osmx6evqGGw7BmtOnpnYeOJguL4W1KrhFLB595tHd+/esNlYaq4tnT5288YZDU0cPL5w9PzY+krebKorg3ezZU0HIJvdv/eqj9zttrj2wfdtwz8xzT+0ZfQNcDk5wBNedONNOkLZw7iQWFupnZuun59Iz8+nMsrmw7FZaA3FlBPBOJ2m7udhqMxOWQtFXOe19ecf2g9ddW73pOhzYjZEBlAJIBRnmoHo74RC1qJcVscPEkyJ+0VjGbgdmu5m/pku69JN7mUOE6OWLDX/Z7HOHlaVVxli1UgFH2kwbjUalWvIcUSn0FiBHJOBMs9Ei8vV6s7e3FpYqIFf0dNCZSbJ2HJet1SdPnNp3YC88y9rNJMkYQ7W3H3A2N9ppo125WrLWp+3EZKZW67HWcCXyXFvvoihot9utViuOglKpvDR3IeRSSSFkgFDazrRKWqovpWleKZV7StVGcyUUYnVxYWTLqG83KQwAh8YKhFiyRkZhRYVwQJpjYRlphqFhWIdmCzPzODeL83PZzHz7wmKrtTTfOJO1V81ykzfzaoYeCmuQAWS73WZhaBRvCd8MifdValtHaGJk8LV3YWwEgyOIYgDgDCoEcXgCk530dN+Jx5IB5xva+tM6OOymqYzr6mUjDfbNBQcu13dvPd/HgTiyzDLJOduY7OEIPm0nURhumm0OgJBlaZbnlWq1gJ2xWnJJzi0sLAwNDcEja7aCUiltNsNyyTrLhbCdxlJWgXPP4GFzwwMBQqPVLJfKrtMz0DljuOCdoWOcgzlLsHCtpFWNasVMmfrMfHVwEM5hdhYDfXAa8PAW3Ygdmk1kGYzDch3TZxunzpiV1dmpad9q60aKVhakViWGWlmum6bmHHfCk3Dg1kN7WK89KCq5OAiGhwb37SkduhZ7d2FoALUSestQstsIlQFA7nSey7i2piaKaVhCgPvNVidwac3i2gZ2l4LDvBxwsG9QyZvf0DVvrVlnUU9hfKqIGEiCkXesAIcxEALeF6n2mTOJySMVe0C7nDMWQCwvLQ709cNDJ4kMo04GEKNii2TQxjsJUUJQ0PnaWE+OC+kB43LBRDOpl1QoOa+vrlbjCEIgTRDIzlyBdgoZwxbTGDxyg5kZxBEYcPQ5tOr50mJzYQkrjWRxKWk2XJolSwssyytcNFdXFRdEHlxwENeO51ZkzlqbCJcH3IZCx9L3loItg6WtY3xoYMuBA2J8AuOTECEch7ZQ5c7qWZg884AsB8XTy7RTihmPNM2dc0opJRnb0GXbdQY9MwYnwci5TYjo1rM4QG7sk+i8d+tjfP+G11cgOS7t5Fr8opVmKgz8ZuQWfcGNTQSTATFrrBLc5ZZJrtNchirLcs+8VJGFa+VprEIF1OurtUqt8yTSFCrolPK36qiUkSSdJQRgHFoaSiK33QC3Ayw4h7NF01C02xACTOD0KQiBdoZGG8ZCu9nDL8ZC1WcXfDubO3t2+5axZx59uLGy3FstRUqenj65fXikPTM/1NPTarWc1aVAeaM5Y8RYarWRzAphvHMWoZDVsByUyqWR4WhkUG3biq2D2DKAkR4M9yMKILiD0BAOiqPT75A0hAYF3ZkbBo6Dy0KDWaX4xgFUznpPzjHeHUjUIRGK3vbrFkcXHN3G+BvAUUwupA3zpF/i9Rvr5V4Uqt2AH8c6beRZZwJQ184o7tqDeVjriTvLisFh1nVGyjvbmUXKGbIMeQ5r4AFvkGVop2g2oXNoiyxFliPLoTW0bczNW21MmuXtVtJqp612nmY8y2lhVRnnnPPFfGJji3GPoVSA9855b733gONEmiHjMIxZBhBBclIBlLRKlocGZa1WGRgoDw5UevtkXy/6BtBTxZYtEEWbRdeJbfCi53bhYaw1c+kO+sDmxaDLJ/3QJd7ipsbtfkPkizbRUZvmrfy9TLX8BmDLe+89c5g58oLPsjxN241GUm8mrUbWbnmdt1dWbZaadup0TtZYo/M0R7vZB0idOu2MznRmXJ5Be7KmHJSYd9wxBsccY3DwTDqnjJHOecYZAzHhmSfiYN55AgeXSimholiFUsnQKh4O9btQySiMajXq60NfL2o9KMWIS4gChHFnKplgndlCQr7sIsK/q+PbHBweXWnhYC2MhTWwDs665SWX5zbNC3A4k+eZsTrN6nXvcm/hjbbaeathAGdsajg8B5cEToLDcxKGO1cWToAJyTkxobhknEtwlIaGwQEuITmCEEpABuAcUnVmcxMDFxACgoMxMNEZSMsKKg6u25WVcBUc32hwdMSsp27TCdcZU9cZVue7P/vO7DprYS0Ctaae4Lpqy1t4Dm9hCd7CEZyBZ2AWkYfszlanzVW/tCGZcy28YKnjR6yVYhB5Qq4thPSMW5CBc/CAkGBRZ+7oVXB8EyCyHvTxxcBPC2/hHLjozJAh3zWaij65RQVlFxZwcATvQGL9N2uvzIEc2KY+BpunEl9kSLE0z4m4J2KMc8YJvGtdsYusK99thkxXwfFNit3k1oERI9owNGltjHRRAeG6a+JAzJO0G8T4GjVnrCHfGb3JCrelm8DdKdhBt0CmW1xRjJr2ABF5Ig5yYBu/nKE7a7KbR7NuVHa/idi37uP9tgeHvcjl8d45A+eFENQZKu+877bhJ2YNLzYx0cZyibXi8s0r5y4JSVxJeHQ9Omc6c+83Tvxaz4jzl/hmAt+qJse3Dzg2aZANaMhs0Qf14idsO4PtaKMrR2Dcv6Tn1/XoipEX5DePcN2c+LgJIvwKy7/W+Z9tcCs3zqhV37p65dtecrgrlPZgM4+y5uJzd8lvL5UEf+Nq0WUIm4u0xktGHBwuTn76VjwEvp2PS3vruc3QuWQC/RWCPVdWE7gCJXjpSTuZCbRJn7hu0bgrFNz6tXkABBKdpsJXwfFNEX2X0H+bRnxfIiaY2xQmpsuTtr5rlPDL4YdwmZNeCty1XgKuO+verQs8B4BvrGm/Co6/e8QUg106U6U7MWt3JUDgcjoHl4sxXVHbbDg1kecbhI2DIzDfaaTwra1R/hcGx0uYE9hsYrrN5uNFoAHWZ1R/PeAQcGKT9ihied1+KLSeDdfNWCf6lt5j384G6RXNVHpJM5XWF9pvXnrXDewVv3Ebfr7olS73ew7HvYPf4M90DBB2ZauWXfVWvnlIcJc8c3bFGPJlp36+dPT5SoboZaUNg2dF5XVn4bt5DuzyXi7hFXYMv6pWvs7jIlG/cQmuCJGNyMAVKIqLiIorfcnFUGVug6ViAVqDCF2CuW910+3bX628vOf8Tb7dy/Z0o5cG6FVwXD2+7Q529RFcPa6C4+pxFRxXj6vguHpcBcfV4+/z+P8A8979kgmfOUAAAAAASUVORK5CYII=";
@@ -1221,7 +1278,8 @@ let state = {
   audit: [],
   notifications: [],
   loginLogs: [],
-  telegram: {botToken:"", defaultChatId:""}
+  telegram: {botToken:"", defaultChatId:""},
+  ai: {configured:false, source:"", geminiApiKey:""}
 };
 
 let toastTimer = null;
@@ -1418,7 +1476,7 @@ const canViewReports      = () => hasPerm("viewReports");
 function logAudit(action, shop, ref, detail){
   state.audit.unshift({
     id: uid(),
-    at: new Date().toLocaleString("en-IN"),
+    at: nowISTString(),
     by: state.user ? `${state.user.name} (${state.user.role})` : "System",
     action, shop, ref, detail
   });
@@ -1629,7 +1687,7 @@ function pushNotification(type, title, detail, roles, byOverride){
     roles: Array.isArray(roles) && roles.length ? roles : null,
     by: byOverride || (state.user ? state.user.name : "System"),
     byId: state.user ? state.user.id : "",
-    at: new Date().toLocaleTimeString("en-IN", {hour:"2-digit", minute:"2-digit"}),
+    at: nowISTTime(),
     date: todayISO()
   };
   item.readBy = state.user ? [state.user.id] : [];
@@ -1750,6 +1808,7 @@ function applyPayload(p){
   if(Array.isArray(p.notifications)) state.notifications = p.notifications;
   if(Array.isArray(p.loginLogs)) state.loginLogs = p.loginLogs;
   if(p.telegram && typeof p.telegram === "object") state.telegram = Object.assign({botToken:"", defaultChatId:""}, p.telegram);
+  if(p.ai && typeof p.ai === "object") state.ai = Object.assign({configured:false, source:"", geminiApiKey:""}, p.ai);
   if(!state.users.some(u => u.role === "admin")){
     state.users.unshift(JSON.parse(JSON.stringify(DEFAULT_USERS[0])));
   }
@@ -1831,7 +1890,7 @@ function flushOfflineQueue(){
 function submitShopReportAtomic(subObj, auditAction, auditShop, auditRef, auditDetail, notifTitle, notifDetail){
   const auditObj = {
     id: uid(),
-    at: new Date().toLocaleString("en-IN"),
+    at: nowISTString(),
     by: state.user ? `${state.user.name} (${state.user.role})` : "System",
     action: auditAction, shop: auditShop, ref: auditRef, detail: auditDetail
   };
@@ -1843,7 +1902,7 @@ function submitShopReportAtomic(subObj, auditAction, auditShop, auditRef, auditD
     roles: null,
     by: state.user ? state.user.name : "System",
     byId: state.user ? state.user.id : "",
-    at: new Date().toLocaleTimeString("en-IN", {hour:"2-digit", minute:"2-digit"}),
+    at: nowISTTime(),
     date: todayISO(),
     readBy: state.user ? [state.user.id] : []
   };
@@ -3526,9 +3585,9 @@ function renderHomeTab(el){
     }
   ];
 
-  const hr = new Date().getHours();
+  const hr = nowISTHour();
   const greet = hr < 12 ? "Good Morning" : (hr < 17 ? "Good Afternoon" : "Good Evening");
-  const dateNice = new Date().toLocaleDateString("en-IN", {weekday:"short", day:"numeric", month:"short", year:"numeric"});
+  const dateNice = nowISTDateNice() + " · IST";
 
   el.innerHTML = `
     ${renderInstallBannerHtml()}
@@ -3780,7 +3839,7 @@ function renderMachineShopTab(el){
         bodyColor:"Raw Metal", doorColor:"Raw Metal",
         note: noteEl ? noteEl.value.trim() : "",
         custom: readCustomFieldValues(document.getElementById("mcCard")),
-        submittedBy: state.user.name, submittedAt: new Date().toLocaleString("en-IN"),
+        submittedBy: state.user.name, submittedAt: nowISTString(),
         verified: false, verifiedBy:"", verifiedAt:"", reverted:false
       }, "Submitted", "Machine Shop", selLot.lotRangeLabel, `Shift ${shift} · B:${bodyQty}/D:${doorQty}`, "Machine Shop Report", `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
       render();
@@ -3789,6 +3848,29 @@ function renderMachineShopTab(el){
   }
   wireExtraCard("mc", "Machine Shop");
   wireSubmissionActions(el);
+}
+
+/* Helper: Get today's (IST) submitted reports from previous shop, grouped by shift */
+function getTodayPrevShopShifts(prevShopKey, filterFn){
+  const today = todayISO();
+  const mustVer = !!state.features.requireVerifiedForDownstream;
+  const byShift = {A: {body:0, door:0, count:0}, B: {body:0, door:0, count:0}};
+  state.submissions.forEach(s => {
+    if(s.reverted || s.shop !== prevShopKey || s.date !== today) return;
+    if(mustVer && !s.verified) return;
+    if(filterFn && !filterFn(s)) return;
+    const sh = s.shift === "B" ? "B" : "A";
+    byShift[sh].body += whole(s.bodyQty);
+    byShift[sh].door += whole(s.doorQty);
+    byShift[sh].count += 1;
+  });
+  const list = [];
+  ["A", "B"].forEach(sh => {
+    if(byShift[sh].body > 0 || byShift[sh].door > 0){
+      list.push({shift: sh, body: byShift[sh].body, door: byShift[sh].door, count: byShift[sh].count});
+    }
+  });
+  return list;
 }
 
 /* TAB 2: FABRICATION SHOP (Step-by-Step Progressive Form + Clean UI) */
@@ -3826,6 +3908,27 @@ function renderFabricationTab(el){
             </label>
 
             ${(selLot && !hasPrevStock) ? `<div class="span2 muted" style="color:var(--bad);font-weight:600">Waiting for Machine Shop stock on this lot.</div>` : ""}
+
+            ${(() => {
+              if(!selLot || !hasPrevStock) return "";
+              const prevShifts = getTodayPrevShopShifts("mc", s => s.lotId === selLot.id);
+              if(!prevShifts.length) return "";
+              return `
+                <div class="span2 step-box" style="background:var(--teal-soft);border:1.5px solid var(--teal);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:7px">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+                    <span style="font-size:12.5px;font-weight:800;color:var(--teal-dark)">⚡ Same as Today's Machine Shop (${esc(fmtDMYDash(todayISO()))})</span>
+                    <span class="pill teal">${esc(selLot.model)}</span>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    ${prevShifts.map(ps => {
+                      const bCap = Math.min(ps.body, fb.remBody);
+                      const dCap = Math.min(ps.door, fb.remDoor);
+                      if(bCap <= 0 && dCap <= 0) return "";
+                      return `<button type="button" class="teal sm" style="flex:1;min-width:170px;height:36px" data-fab-same-shift="${ps.shift}" data-fab-same-b="${bCap}" data-fab-same-d="${dCap}">⚡ Submit Shift ${ps.shift} (B ${bCap} · D ${dCap})</button>`;
+                    }).join("")}
+                  </div>
+                </div>`;
+            })()}
 
             <div class="span2 form-grid step-box ${hasPrevStock ? "" : "step-hidden"}" id="fabStep2">
               <label>Date *<input type="date" id="fabDate" value="${esc(state.workDate)}"></label>
@@ -3920,13 +4023,45 @@ function renderFabricationTab(el){
         bodyColor:"Raw Metal", doorColor:"Raw Metal",
         note: noteEl ? noteEl.value.trim() : "",
         custom: readCustomFieldValues(document.getElementById("fabCard")),
-        submittedBy: state.user.name, submittedAt: new Date().toLocaleString("en-IN"),
+        submittedBy: state.user.name, submittedAt: nowISTString(),
         verified: false, verifiedBy:"", verifiedAt:"", reverted:false
       }, "Submitted", "Fabrication", selLot.lotRangeLabel, `Shift ${shift} · B:${bodyQty}/D:${doorQty}`, "Fabrication Report", `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
       render();
       showSubmitPopup("Report Submitted!", `Fabrication · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`, "ok", "nc", "3. Powder Coating →");
     };
   }
+  el.querySelectorAll("[data-fab-same-shift]").forEach(qBtn => {
+    qBtn.onclick = () => {
+      if(!selLot || !hasPrevStock) return;
+      const shift = qBtn.dataset.fabSameShift;
+      const bodyQty = whole(qBtn.dataset.fabSameB);
+      const doorQty = whole(qBtn.dataset.fabSameD);
+      const date = todayISO();
+      if(bodyQty <= 0 && doorQty <= 0){
+        notify("err", "No remaining stock available to submit."); render(); return;
+      }
+      if(!confirm(`Submit Fabrication report same as today's Machine Shop?
+
+Lot: ${selLot.lotRangeLabel}
+Model: ${selLot.model}
+Date: ${fmtDMYDash(date)} · Shift ${shift}
+Body: ${bodyQty} · Door: ${doorQty}`)) return;
+      state.workDate = date;
+      state.selectedFabLotId = "";
+      submitShopReportAtomic({
+        id: uid(), shop:"fab", shopName:"Fabrication", date, shift,
+        lotId: selLot.id, lotNo: selLot.lotRangeLabel, group: selLot.group,
+        model: normModel(selLot.model), bodyQty, doorQty,
+        bodyColor:"Raw Metal", doorColor:"Raw Metal",
+        note: "Same as Today's Machine Shop",
+        custom: {},
+        submittedBy: state.user.name, submittedAt: nowISTString(),
+        verified: false, verifiedBy:"", verifiedAt:"", reverted:false
+      }, "Submitted", "Fabrication", selLot.lotRangeLabel, `Shift ${shift} · B:${bodyQty}/D:${doorQty} (Same as MC)`, "Fabrication Report", `${normModel(selLot.model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
+      render();
+      showSubmitPopup("Report Submitted!", `Fabrication · ${normModel(selLot.model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`, "ok", "nc", "3. Powder Coating →");
+    };
+  });
   wireExtraCard("fab", "Fabrication");
   wireSubmissionActions(el);
 }
@@ -3964,6 +4099,8 @@ function renderDownstreamShopTab(el, shopKey){
                 }).join("")}
               </select>
             </label>
+
+            ${shopKey === "nc" ? `<div class="span2 step-box step-hidden" id="ncSamePrevBox"></div>` : ""}
 
             <div class="span2 form-grid step-box step-hidden" id="dsStep2">
               <label>Date *<input type="date" id="dsDate" value="${esc(state.workDate)}"></label>
@@ -4022,9 +4159,74 @@ function renderDownstreamShopTab(el, shopKey){
     const dEl  = document.getElementById("dsDoor");
     const btn  = document.getElementById("btnSaveDs");
 
+    const ncSameBox = document.getElementById("ncSamePrevBox");
+    const renderNcSameBox = () => {
+      if(shopKey !== "nc" || !ncSameBox) return;
+      const mod = mEl.value.trim();
+      if(!mod){ ncSameBox.classList.add("step-hidden"); ncSameBox.innerHTML = ""; return; }
+      const av = downstreamAvailable("nc", mod, null);
+      const prevShifts = getTodayPrevShopShifts("fab", s => normModel(s.model) === normModel(mod));
+      if(!prevShifts.length || (av.remBody <= 0 && av.remDoor <= 0)){
+        ncSameBox.classList.add("step-hidden");
+        ncSameBox.innerHTML = "";
+        return;
+      }
+      ncSameBox.classList.remove("step-hidden");
+      ncSameBox.innerHTML = `
+        <div style="background:var(--teal-soft);border:1.5px solid var(--teal);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:7px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+            <span style="font-size:12.5px;font-weight:800;color:var(--teal-dark)">⚡ Same as Today's Fabrication (${esc(fmtDMYDash(todayISO()))})</span>
+            <span class="pill teal">${esc(mod)}</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            ${prevShifts.map(ps => {
+              const bCap = Math.min(ps.body, av.remBody);
+              const dCap = Math.min(ps.door, av.remDoor);
+              if(bCap <= 0 && dCap <= 0) return "";
+              return `<button type="button" class="teal sm" style="flex:1;min-width:170px;height:36px" data-nc-same-shift="${ps.shift}" data-nc-same-b="${bCap}" data-nc-same-d="${dCap}">⚡ Submit Shift ${ps.shift} (B ${bCap} · D ${dCap})</button>`;
+            }).join("")}
+          </div>
+        </div>`;
+      ncSameBox.querySelectorAll("[data-nc-same-shift]").forEach(qBtn => {
+        qBtn.onclick = () => {
+          const shift = qBtn.dataset.ncSameShift;
+          const bodyQty = whole(qBtn.dataset.ncSameB);
+          const doorQty = whole(qBtn.dataset.ncSameD);
+          const date = todayISO();
+          const bcEl = document.getElementById("dsBodyColor");
+          const dcEl = document.getElementById("dsDoorColor");
+          const bodyColor = bcEl ? bcEl.value : BODY_COLORS[0];
+          const doorColor = dcEl ? dcEl.value : DOOR_COLORS[0];
+          if(bodyQty <= 0 && doorQty <= 0){
+            notify("err", "No remaining stock available to submit."); render(); return;
+          }
+          if(!confirm(`Submit Powder Coating report same as today's Fabrication?
+
+Model: ${mod}
+Date: ${fmtDMYDash(date)} · Shift ${shift}
+Body: ${bodyQty} · Door: ${doorQty}
+Shades: B ${bodyColor} / D ${doorColor}`)) return;
+          state.workDate = date;
+          submitShopReportAtomic({
+            id: uid(), shop:"nc", shopName:meta.name, date, shift,
+            lotId:"", lotNo:"—", group:"—",
+            model: normModel(mod), bodyQty, doorQty,
+            bodyColor, doorColor,
+            note: "Same as Today's Fabrication",
+            custom: {},
+            submittedBy: state.user.name, submittedAt: nowISTString(),
+            verified:false, verifiedBy:"", verifiedAt:"", reverted:false
+          }, "Submitted", meta.name, normModel(mod), `Shift ${shift} · B:${bodyQty}/D:${doorQty} (Same as Fab)`, `${meta.name} Report`, `${normModel(mod)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
+          render();
+          showSubmitPopup("Report Submitted!", `${meta.name} · ${normModel(mod)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`, "ok", nextTabKey, nextTabLbl);
+        };
+      });
+    };
+
     const syncSteps = () => {
       const hasModel = !!mEl.value.trim();
       s2El.classList.toggle("step-hidden", !hasModel);
+      renderNcSameBox();
       const hasShift = hasModel && (shEl.value === "A" || shEl.value === "B");
       s3El.classList.toggle("step-hidden", !hasShift);
       const qtyOk = hasShift && (whole(bEl.value) > 0 || whole(dEl.value) > 0);
@@ -4068,7 +4270,7 @@ function renderDownstreamShopTab(el, shopKey){
         doorColor: dcEl ? dcEl.value : "Raw Metal",
         note: noteEl ? noteEl.value.trim() : "",
         custom: readCustomFieldValues(document.getElementById("dsCard_" + shopKey)),
-        submittedBy: state.user.name, submittedAt: new Date().toLocaleString("en-IN"),
+        submittedBy: state.user.name, submittedAt: nowISTString(),
         verified:false, verifiedBy:"", verifiedAt:"", reverted:false
       }, "Submitted", meta.name, normModel(model), `Shift ${shift} · B:${bodyQty}/D:${doorQty}`, `${meta.name} Report`, `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
       render();
@@ -4123,7 +4325,7 @@ function wireExtraCard(shopKey, shopName){
       lotId: matchLot ? matchLot.id : "",
       lotNo: matchLot ? matchLot.lotRangeLabel : "",
       model: normModel(model), bodyQty, doorQty, reason,
-      by: state.user.name, at: new Date().toLocaleString("en-IN")
+      by: state.user.name, at: nowISTString()
     });
     state.showExtraForm = false;
     logAudit("Extra Production", shopName, normModel(model), `Shift ${shift} · B:${bodyQty}/D:${doorQty}`);
@@ -4230,7 +4432,7 @@ function wireSubmissionActions(root){
     if(!confirm(`Verify ${s.shopName} (${s.model} · B:${s.bodyQty}/D:${s.doorQty})?`)) return;
     s.verified = true;
     s.verifiedBy = state.user.name;
-    s.verifiedAt = new Date().toLocaleString("en-IN");
+    s.verifiedAt = nowISTString();
     if(location.protocol !== "file:"){
       fetch(`/api/submissions/${encodeURIComponent(s.id)}/verify`, {method: "POST"})
         .then(r => r.ok ? r.json() : null)
@@ -4462,7 +4664,7 @@ function renderLotRegisterTab(el){
                 <option value="">-- Select Target --</option>
                 ${openTargets.map(t => {
                   const tr = targetRemainingStats(t, null);
-                  return `<option value="${esc(t.id)}"${selTarget && t.id===selTarget.id?" selected":""}>${esc(t.model)} (Rem ${tr.remQty} pcs · ${esc(t.member)})</option>`;
+                  return `<option value="${esc(t.id)}"${selTarget && t.id===selTarget.id?" selected":""}>${esc(t.model)} (Rem ${tr.remQty} pcs · ${esc(t.designation || t.member || "")})</option>`;
                 }).join("")}
               </select>
             </label>
@@ -4645,7 +4847,7 @@ function renderLotRegisterTab(el){
           bodyQty: bQty,
           doorQty: dQty,
           createdBy: state.user.name,
-          createdAt: new Date().toLocaleString("en-IN"),
+          createdAt: nowISTString(),
           archived: false
         };
         state.lots.unshift(lotObj);
@@ -4694,7 +4896,7 @@ function renderLotRegisterTab(el){
           <label class="span2">Target / Model
             <select id="mlTarget">
               ${state.targets.length
-                ? state.targets.map(t => `<option value="${esc(t.id)}"${t.id===lot.targetId || normModel(t.model)===normModel(lot.model)?" selected":""}>${esc(t.model)} (${esc(t.member)})</option>`).join("")
+                ? state.targets.map(t => `<option value="${esc(t.id)}"${t.id===lot.targetId || normModel(t.model)===normModel(lot.model)?" selected":""}>${esc(t.model)} (${esc(t.designation || t.member || "")})</option>`).join("")
                 : `<option value="">${esc(lot.model)}</option>`}
             </select>
           </label>
@@ -4882,6 +5084,7 @@ function isTargetCompleted(target){
 function renderTargetsTab(el){
   const activeTargets = state.targets.filter(t => !isTargetCompleted(t));
   const completedTargets = state.targets.filter(t => isTargetCompleted(t));
+  const creatorDesig = (state.user && (state.user.designation || roleLabel(state.user.role))) || "Manager";
   el.innerHTML = `
     ${canAssignTargets() ? `
       <div class="card">
@@ -4890,8 +5093,8 @@ function renderTargetsTab(el){
           <label>Model Name *
             <input id="tgModel" list="modelList" placeholder="Select or type Model Name">
           </label>
-          <label>Responsible Member
-            <select id="tgMember">${state.users.filter(u => isAdmin() || u.role !== "admin").map(u=>`<option value="${esc(u.name)}">${esc(u.name)} (${esc(u.role)})</option>`).join("")}</select>
+          <label>Created By (Designation)
+            <input id="tgDesignation" value="${esc(creatorDesig)}" readonly>
           </label>
           <label>Body Target Qty *<input type="number" inputmode="numeric" id="tgBody" min="1" value="300"></label>
           <label>Door Target Qty *<input type="number" inputmode="numeric" id="tgDoor" min="1" value="300"></label>
@@ -4915,12 +5118,13 @@ function renderTargetsTab(el){
           ${activeTargets.map(t => {
             const tr = targetRemainingStats(t, null);
             const fullAlloc = tr.remQty === 0;
+            const byDesig = t.designation || t.member || t.by || "—";
             return `
               <div class="item-row">
                 <div class="item-main">
                   <div class="item-title">
                     <span>${esc(t.model)}</span>
-                    <span class="pill teal">${esc(t.member)}</span>
+                    <span class="pill teal">${esc(byDesig)}</span>
                     <span class="pill ${fullAlloc?"ok":"warn"}">${fullAlloc ? "Lots Assigned · In Shops" : `Unassigned: ${tr.remQty}`}</span>
                   </div>
                   <div class="item-meta">${esc(t.responsibility || "—")} · Due ${esc(t.dueDate)} · Lot Allocated B ${tr.allocBody}/D ${tr.allocDoor}</div>
@@ -4944,13 +5148,14 @@ function renderTargetsTab(el){
         <div class="item-list">
           ${completedTargets.map(t => {
             const tr = targetRemainingStats(t, null);
+            const byDesig = t.designation || t.member || t.by || "—";
             return `
               <div class="item-row">
                 <div class="item-main">
                   <div class="item-title">
                     <span>${esc(t.model)}</span>
                     <span class="pill ok">Completed</span>
-                    <span class="pill">${esc(t.member)}</span>
+                    <span class="pill">${esc(byDesig)}</span>
                   </div>
                   <div class="item-meta">${esc(t.responsibility || "—")} · Due ${esc(t.dueDate)} · Achieved B ${tr.allocBody}/D ${tr.allocDoor}</div>
                 </div>
@@ -4969,19 +5174,21 @@ function renderTargetsTab(el){
       const model = normModel(document.getElementById("tgModel").value);
       const bodyQty = whole(document.getElementById("tgBody").value);
       const doorQty = whole(document.getElementById("tgDoor").value);
+      const designation = (document.getElementById("tgDesignation") && document.getElementById("tgDesignation").value.trim()) || creatorDesig;
       if(!model || (bodyQty <= 0 && doorQty <= 0)){ notify("err", "Enter Model Name and Target Qty > 0."); render(); return; }
       state.targets.unshift({
         id: uid(), model, bodyQty, doorQty,
-        member: document.getElementById("tgMember").value,
+        designation,
+        member: designation,
         shop: document.getElementById("tgShop").value,
         dueDate: document.getElementById("tgDue").value || state.workDate,
         responsibility: document.getElementById("tgResp").value.trim(),
         by: state.user.name
       });
-      logAudit("Target Assigned", "Targets", model, `B:${bodyQty}/D:${doorQty}`);
-      pushNotification("target", "New Target Assigned", `${model} · B:${bodyQty}/D:${doorQty} (${document.getElementById("tgMember").value})`);
+      logAudit("Target Assigned", "Targets", model, `B:${bodyQty}/D:${doorQty} · ${designation}`);
+      pushNotification("target", "New Target Assigned", `${model} · B:${bodyQty}/D:${doorQty} (${designation})`);
       saveState(); render();
-      showSubmitPopup("Target Assigned!", `${model} · ${document.getElementById("tgMember").value}`, `Body: ${bodyQty} · Door: ${doorQty}`);
+      showSubmitPopup("Target Assigned!", `${model} · ${designation}`, `Body: ${bodyQty} · Door: ${doorQty}`);
     };
   }
 
@@ -5301,9 +5508,15 @@ function renderMembersTab(el){
 
 /* REPORTS TAB: LOT-WISE DAILY PRODUCTION MATRIX FORMAT */
 function shiftDateISO(iso, days){
-  const d = new Date(iso + "T00:00:00");
-  d.setDate(d.getDate() + days);
-  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  const [y, m, d] = String(iso || todayISO()).slice(0,10).split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.getUTCFullYear() + "-" + String(dt.getUTCMonth()+1).padStart(2,"0") + "-" + String(dt.getUTCDate()).padStart(2,"0");
+}
+
+function isSundayISO(iso){
+  if(!iso || iso.length < 10) return false;
+  const [y, m, d] = iso.slice(0,10).split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 0;
 }
 
 function fmtDMYDash(iso){
@@ -5324,18 +5537,28 @@ function fmtNum(n){
 
 function getReportWindow(mode){
   if(mode === "weekly"){
-    const endISO = state.reportWeekEnd || todayISO();
-    const startISO = shiftDateISO(endISO, -5); // 6-day production week (Mon-Sat style)
+    const pickedEnd = state.reportWeekEnd || todayISO();
+    // Collect 6 working days (Mon-Sat), hiding Sunday columns
     const dates = [];
-    for(let i = 0; i < 6; i++) dates.push(shiftDateISO(startISO, i));
+    let cur = pickedEnd;
+    let guard = 0;
+    while(dates.length < 6 && guard < 14){
+      if(!isSundayISO(cur)) dates.push(cur);
+      cur = shiftDateISO(cur, -1);
+      guard++;
+    }
+    dates.reverse();
+    const startISO = dates[0] || pickedEnd;
+    const endISO = dates[dates.length - 1] || pickedEnd;
     return {startISO, endISO, dates, label:`${fmtDMYDash(startISO)} to ${fmtDMYDash(endISO)}`, title:`WEEKLY PRODUCTION REPORT (${fmtDMYDash(startISO)} to ${fmtDMYDash(endISO)})`};
   }
   const ym = state.reportMonth || todayISO().slice(0,7);
   const [y, m] = ym.split("-").map(Number);
-  const lastDay = new Date(y, m, 0).getDate();
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const dates = [];
   for(let day = 1; day <= lastDay; day++){
-    dates.push(`${ym}-${String(day).padStart(2,"0")}`);
+    const iso = `${ym}-${String(day).padStart(2,"0")}`;
+    if(!isSundayISO(iso)) dates.push(iso);
   }
   return {startISO: `${ym}-01`, endISO: `${ym}-${String(lastDay).padStart(2, "0")}`, dates, label: ym, title:`MONTHLY PRODUCTION REPORT (${ym})`};
 }
@@ -5645,6 +5868,7 @@ function renderAdminTab(el){
     ["roles",    "🛡 Roles"],
     ["fields",   "🧩 Fields"],
     ["telegram", "📲 Telegram"],
+    ["ai",       "🤖 AI"],
     ["logs",     "📋 Logs"],
     ["data",     "💾 Data"]
   ];
@@ -5756,6 +5980,38 @@ function renderAdminTab(el){
           <button style="flex:1" id="btnTestTg">Send Test</button>
           <button class="primary" style="flex:1 1 100%" id="btnSetWebhook">🔗 Enable Instant DM Webhook</button>
         </div>
+      </div>`;
+  } else if(subTab === "ai"){
+    const aiCfg = state.ai || {};
+    const isConn = !!aiCfg.configured;
+    const srcLbl = aiCfg.source === "env" ? "Connected (Server Env)" : (isConn ? "Connected (Saved)" : "Local-Only Mode");
+    contentHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <h2>Google AI Studio (Gemini Free)</h2>
+          <span class="pill ${isConn ? "ok" : "warn"}" id="admAiBadge">${esc(srcLbl)}</span>
+        </div>
+        <div class="muted" style="margin-bottom:10px">
+          Guru answers live stock, lots &amp; briefings locally (0 API calls), and uses Google AI Studio for natural Hindi/Hinglish follow-ups &amp; voice transcription on Android &amp; iOS.
+        </div>
+        <div class="form-grid">
+          <label class="span2">Google AI Studio API Key (GEMINI_API_KEY)
+            <input id="aiGemKey" type="password" value="" placeholder="${isConn ? "Saved securely on server (leave blank to keep)" : "AIzaSy..."}">
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="teal" style="flex:1" id="btnSaveAiKey">Save Key</button>
+          <button style="flex:1" id="btnTestAiKey">Test AI</button>
+          ${isConn && aiCfg.source !== "env" ? `<button class="bad sm" id="btnClearAiKey">Clear</button>` : ""}
+        </div>
+      </div>
+
+      <div class="card" id="admAiFbCard">
+        <div class="card-hd">
+          <h2>Guru Feedback (👍 / 👎)</h2>
+          <button class="sm" id="btnRefreshAiFb">↻ Refresh</button>
+        </div>
+        <div id="admAiFbBody" class="muted">Tap Refresh to load recent shop-floor feedback.</div>
       </div>`;
   } else if(subTab === "logs"){
     contentHtml = `
@@ -5968,6 +6224,101 @@ function renderAdminTab(el){
         .catch(() => showSubmitPopup("Telegram Test Failed", "Server unreachable.", "Error", "warn"));
     };
   }
+  if(document.getElementById("btnSaveAiKey")){
+    document.getElementById("btnSaveAiKey").onclick = () => {
+      const k = document.getElementById("aiGemKey").value.trim();
+      if(!k){ notify("err", "Paste a Google AI Studio API key (AIza...)."); render(); return; }
+      fetch("/api/ai/config", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({geminiApiKey: k})
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          if(ok){
+            state.ai = {configured: true, source: j.source || "admin", geminiApiKey: ""};
+            render();
+            showSubmitPopup("Gemini AI Saved!", "Google AI Studio key stored securely on server.", "Admin Control");
+          }else{
+            showSubmitPopup("Save Failed", j.error || "Could not save key.", "Error", "warn");
+          }
+        })
+        .catch(() => showSubmitPopup("Save Failed", "Server unreachable.", "Error", "warn"));
+    };
+  }
+  if(document.getElementById("btnClearAiKey")){
+    document.getElementById("btnClearAiKey").onclick = () => {
+      if(!confirm("Clear saved Google AI Studio API key?")) return;
+      fetch("/api/ai/config", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({clear: true})
+      })
+        .then(r => r.json())
+        .then(j => {
+          state.ai = {configured: !!j.configured, source: j.source || "", geminiApiKey: ""};
+          render();
+          showSubmitPopup("API Key Cleared", state.ai.configured ? "Using server environment key." : "Guru switched to Local-Only mode.", "Admin Control", "warn");
+        })
+        .catch(() => {});
+    };
+  }
+  if(document.getElementById("btnTestAiKey")){
+    document.getElementById("btnTestAiKey").onclick = () => {
+      const k = document.getElementById("aiGemKey").value.trim();
+      const btn = document.getElementById("btnTestAiKey");
+      btn.disabled = true; btn.textContent = "Testing...";
+      fetch("/api/ai/test", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({geminiApiKey: k})
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          btn.disabled = false; btn.textContent = "Test AI";
+          if(ok) showSubmitPopup("Google AI Studio Connected!", `Model: ${j.model}`, "Ready for Android & iOS");
+          else showSubmitPopup("AI Test Failed", j.error || "Check your API key.", "Error", "warn");
+        })
+        .catch(() => {
+          btn.disabled = false; btn.textContent = "Test AI";
+          showSubmitPopup("AI Test Failed", "Server unreachable.", "Error", "warn");
+        });
+    };
+  }
+  if(document.getElementById("btnRefreshAiFb")){
+    const loadFb = () => {
+      if(location.protocol === "file:") return;
+      const bodyEl = document.getElementById("admAiFbBody");
+      if(bodyEl) bodyEl.textContent = "Loading...";
+      fetch("/api/ai/status", {cache: "no-store"})
+        .then(r => r.ok ? r.json() : null)
+        .then(j => {
+          if(!j || !bodyEl) return;
+          state.ai = Object.assign({}, state.ai, {configured: !!j.configured, source: j.source || ""});
+          const fb = j.feedback || {up: 0, down: 0, recentDown: []};
+          bodyEl.innerHTML = `
+            <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+              <span class="pill ok">👍 Helpful: ${fb.up}</span>
+              <span class="pill ${fb.down ? "warn" : ""}">👎 Needs Work: ${fb.down}</span>
+            </div>
+            ${fb.recentDown && fb.recentDown.length ? `
+              <div class="item-list">
+                ${fb.recentDown.map(x => `
+                  <div class="item-row">
+                    <div class="item-main">
+                      <div class="item-title"><span>${esc(x.query)}</span></div>
+                      <div class="item-meta">${esc(x.source)} · ${esc(x.lang)} · ${esc(x.role)} · ${esc(x.at)}</div>
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+            ` : `<div class="muted">No negative feedback logged yet.</div>`}`;
+        })
+        .catch(() => { if(bodyEl) bodyEl.textContent = "Could not load feedback."; });
+    };
+    document.getElementById("btnRefreshAiFb").onclick = loadFb;
+    loadFb();
+  }
   if(document.getElementById("btnClearLogs")){
     document.getElementById("btnClearLogs").onclick = () => {
       if(!confirm("Clear all login history logs?")) return;
@@ -5988,14 +6339,18 @@ function renderAdminTab(el){
 }
 
 
-/* === GURU — BILINGUAL (ENGLISH & HINDI) AI VOICE ASSISTANT & LIVE DEMO === */
+/* === GURU — HYBRID LOCAL-FIRST + GOOGLE AI STUDIO (GEMINI FREE) VOICE ASSISTANT === */
 let _aiVoices = [];
 let _aiSpeakGen = 0;
 let _activeUtterance = null;
 let _aiRecog = null;
+let _aiRecorder = null;
+let _aiRecStream = null;
+let _aiRecTimer = null;
 let _aiListening = false;
 let _aiMicLang = "en-IN";
 let _aiChatHistory = [];
+let _aiServerReady = null;
 
 function normalizeAiLang(v){
   const s = String(v || "").toLowerCase();
@@ -6103,13 +6458,15 @@ function pickSpeechVoice(langCode){
 
 function hasHindiVoice(){
   const voices = refreshAiVoices();
-  if(!voices.length) return true; // Voices may still be loading on first open
+  if(!voices.length) return true;
   return !!pickSpeechVoice("hi-IN");
 }
 
 function cleanSpeechText(text){
+  // Strip emojis, arrows, and < > (prevents iOS 26 / macOS 26 Safari speechSynthesis freeze bug)
   return String(text || "")
-    .replace(/[🤖📲📄⬇🖨⚙🛡🧩📋💾🔔🏠🏭📦📊✓→←•*🎙🔇🔊▶✕⚠]/g, " ")
+    .replace(/[<>]/g, " ")
+    .replace(/[🤖📲📄⬇🖨⚙🛡🧩📋💾🔔🏠🏭📦📊✓→←•*🎙🔇🔊▶✕⚠👍👎]/g, " ")
     .replace(/☰/g, "Menu ")
     .replace(/\s+/g, " ")
     .trim();
@@ -6139,7 +6496,7 @@ function aiSpeakQueue(items){
       }
       const cur = queue[idx++];
       const u = new SpeechSynthesisUtterance(cur.text);
-      _activeUtterance = u; // Prevent GC cutting off onend in iOS Safari
+      _activeUtterance = u; // Keep ref alive for iOS Safari onend
       u.lang = cur.lang;
       const matched = pickSpeechVoice(cur.lang);
       if(matched) u.voice = matched;
@@ -6150,8 +6507,10 @@ function aiSpeakQueue(items){
         if(myGen !== _aiSpeakGen) return;
         setTimeout(speakNext, 180);
       };
-      u.onerror = () => {
+      u.onerror = (ev) => {
         if(myGen !== _aiSpeakGen) return;
+        const err = ev && ev.error ? String(ev.error) : "";
+        if(err === "interrupted" || err === "canceled") return; // Normal on Android Chrome cancel()
         setTimeout(speakNext, 120);
       };
       window.speechSynthesis.speak(u);
@@ -6179,6 +6538,8 @@ function aiSpeak(text){
 
 function aiStopListen(){
   _aiListening = false;
+  clearTimeout(_aiRecTimer);
+  _aiRecTimer = null;
   try{
     if(_aiRecog){
       _aiRecog.onresult = null;
@@ -6188,10 +6549,43 @@ function aiStopListen(){
     }
   }catch(e){}
   _aiRecog = null;
+  try{
+    if(_aiRecorder && _aiRecorder.state !== "inactive"){
+      _aiRecorder.onstop = null;
+      _aiRecorder.stop();
+    }
+  }catch(e){}
+  _aiRecorder = null;
+  try{
+    if(_aiRecStream){
+      _aiRecStream.getTracks().forEach(t => t.stop());
+    }
+  }catch(e){}
+  _aiRecStream = null;
 }
 
 function isSpeechRecogSupported(){
   return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+}
+
+function isMediaRecorderSupported(){
+  return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined");
+}
+
+function pickRecorderMime(){
+  if(typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function"){
+    return {mime:"", ext:".webm"};
+  }
+  const candidates = [
+    {mime:"audio/webm;codecs=opus", ext:".webm"},
+    {mime:"audio/webm", ext:".webm"},
+    {mime:"audio/mp4", ext:".m4a"},
+    {mime:"audio/ogg;codecs=opus", ext:".ogg"}
+  ];
+  for(const c of candidates){
+    try{ if(MediaRecorder.isTypeSupported(c.mime)) return c; }catch(e){}
+  }
+  return {mime:"", ext:".webm"};
 }
 
 function aiLangSegHtml(extraClass=""){
@@ -6202,6 +6596,188 @@ function aiLangSegHtml(extraClass=""){
       <button type="button" class="ai-lang-btn ${mode==="hi"?"active":""}" data-ailang="hi">हिन्दी</button>
       <button type="button" class="ai-lang-btn ${mode==="both"?"active":""}" data-ailang="both">Both</button>
     </div>`;
+}
+
+/* === LOCAL LIVE PLANT DATA HELPERS (0 API CALLS) === */
+const AI_MODEL_ALIASES = {
+  "urvasi": "URVASHI", "urwashi": "URVASHI", "urbashi": "URVASHI",
+  "gomati": "GOMTI", "gomti": "GOMTI",
+  "bhagya laxmi": "BHAGYALAXMI", "bhagyalakshmi": "BHAGYALAXMI",
+  "kadambri": "KADAMBARI", "kadambari": "KADAMBARI",
+  "annapoorna": "ANNAPURNA", "anapurna": "ANNAPURNA",
+  "grih laxmi": "GRIH LAXMI", "grihlaxmi": "GRIH LAXMI",
+  "tijori": "TIJORI", "swati": "SWATI", "mohini": "MOHINI",
+  "ganga": "GANGA", "malti": "MALTI", "sajni": "SAJNI", "dulhan": "DULHAN",
+  "shakuntala": "SHAKUNTALA", "sundari": "SUNDARI", "bahurani": "BAHURANI"
+};
+
+function aiNormalizeDigits(s){
+  const dev = "०१२३४५६७८९";
+  return String(s || "").replace(/[०-९]/g, ch => String(dev.indexOf(ch)));
+}
+
+function aiFindModelInQuery(qRaw){
+  let q = aiNormalizeDigits(qRaw).toLowerCase();
+  Object.entries(AI_MODEL_ALIASES).forEach(([k, v]) => {
+    if(q.includes(k)) q = q.replace(k, v.toLowerCase());
+  });
+  const models = allKnownModels();
+  const sorted = models.slice().sort((a, b) => b.length - a.length);
+  for(const m of sorted){
+    const ml = m.toLowerCase();
+    const base = ml.replace(/\s*model$/i, "").trim();
+    if(q.includes(ml) || (base.length >= 3 && q.includes(base))) return m;
+  }
+  return null;
+}
+
+function aiFindLotInQuery(qRaw){
+  const compact = aiNormalizeDigits(qRaw).toUpperCase().replace(/[^0-9A-Z]/g, "");
+  const m = compact.match(/[0-9][A-Z][0-9]{8}/);
+  if(!m) return null;
+  const code = m[0];
+  return state.lots.find(l => !l.archived && (
+    String(l.lotStart || "").toUpperCase() === code ||
+    String(l.lotEnd || "").toUpperCase() === code ||
+    String(l.lotRangeLabel || "").toUpperCase().includes(code)
+  )) || {notFoundCode: code};
+}
+
+function aiDetectShopInQuery(q){
+  if(/\b(machine|mc|press)\b|मशीन/.test(q)) return SHOPS[0];
+  if(/\b(fab|fabrication|weld)\b|फैब्रिकेशन|वेल्डिंग/.test(q)) return SHOPS[1];
+  if(/\b(powder|coat|coating|paint|nc|pc)\b|पाउडर|कोटिंग|पेंट/.test(q)) return SHOPS[2];
+  if(/\b(fit|fitting)\b|फिटिंग/.test(q)) return SHOPS[3];
+  return null;
+}
+
+function aiBuildBriefing(){
+  const prodLots = plantProductionLots();
+  const fabAv = downstreamAvailable("fab", null, null);
+  const ncAv  = downstreamAvailable("nc", null, null);
+  const fitAv = downstreamAvailable("fit", null, null);
+  const bnecks = [];
+  if(fabAv.remBody >= 100 || fabAv.remDoor >= 100) bnecks.push(`Fabrication (B:${fabAv.remBody}/D:${fabAv.remDoor})`);
+  if(ncAv.remBody >= 100 || ncAv.remDoor >= 100) bnecks.push(`Powder Coating (B:${ncAv.remBody}/D:${ncAv.remDoor})`);
+  if(fitAv.remBody >= 100 || fitAv.remDoor >= 100) bnecks.push(`Fitting (B:${fitAv.remBody}/D:${fitAv.remDoor})`);
+
+  const pendingVer = (canViewReports() || canVerifyReports()) ? state.submissions.filter(s => !s.reverted && !s.verified).length : null;
+  const pendingMem = canManageMembers() ? state.users.filter(u => u.pending).length : null;
+  const todaySubs = state.submissions.filter(s => !s.reverted && s.date === todayISO());
+  const todayB = todaySubs.reduce((a, s) => a + whole(s.bodyQty), 0);
+  const todayD = todaySubs.reduce((a, s) => a + whole(s.doorQty), 0);
+
+  let en = `Plant briefing: ${prodLots.length} active lots, fitted ready B ${fitAv.madeBody} / D ${fitAv.madeDoor}, today's entries B ${todayB} / D ${todayD}.`;
+  let hi = `प्लांट ब्रीफिंग: ${prodLots.length} एक्टिव लॉट, फिटिंग तैयार बॉडी ${fitAv.madeBody} / डोर ${fitAv.madeDoor}, आज का उत्पादन बॉडी ${todayB} / डोर ${todayD}।`;
+  if(pendingVer !== null){
+    en += ` ${pendingVer} report(s) pending verification.`;
+    hi += ` ${pendingVer} रिपोर्ट वेरिफिकेशन के लिए पेंडिंग हैं।`;
+  }
+  if(pendingMem){
+    en += ` ${pendingMem} new member(s) awaiting approval.`;
+    hi += ` ${pendingMem} नए मेंबर अप्रूवल के लिए पेंडिंग हैं।`;
+  }
+  if(bnecks.length){
+    en += ` Bottleneck alert: ${bnecks.join(", ")}.`;
+    hi += ` बॉटलनेक अलर्ट: ${bnecks.join(", ")}।`;
+  }
+  return {
+    confident: true, source: "local",
+    textEn: en, textHi: hi,
+    goTab: pendingVer ? (canViewReports() ? "reports" : "home") : "home",
+    labelEn: pendingVer ? "Open Reports →" : "Open Home →",
+    labelHi: pendingVer ? "रिपोर्ट्स खोलें →" : "होम खोलें →"
+  };
+}
+
+function aiTryVoiceFormPrefill(rawQuery){
+  if(!canSubmitShopReport()) return null;
+  const norm = aiNormalizeDigits(rawQuery);
+  const q = norm.toLowerCase();
+  const shop = aiDetectShopInQuery(q);
+  if(!shop) return null;
+  const bMatch = q.match(/(?:body|बॉडी|b)\s*[:=-]?\s*(\d+)/);
+  const dMatch = q.match(/(?:door|डोर|d)\s*[:=-]?\s*(\d+)/);
+  if(!bMatch && !dMatch) return null;
+  const bodyQty = bMatch ? whole(bMatch[1]) : 0;
+  const doorQty = dMatch ? whole(dMatch[1]) : 0;
+  if(bodyQty <= 0 && doorQty <= 0) return null;
+
+  const shMatch = q.match(/(?:shift|शिफ्ट)\s*([abएबी])/i);
+  let shift = "A";
+  if(shMatch){
+    const c = shMatch[1].toLowerCase();
+    shift = (c === "b" || c === "बी") ? "B" : "A";
+  }
+
+  let lotId = "";
+  let modelName = "";
+  if(shop.key === "mc" || shop.key === "fab"){
+    const lotRes = aiFindLotInQuery(norm);
+    const openLots = shop.key === "mc" ? machineShopOpenLots() : fabricationOpenLots();
+    if(lotRes && lotRes.id && openLots.some(l => l.id === lotRes.id)){
+      lotId = lotRes.id;
+      modelName = lotRes.model;
+    }else{
+      const mod = aiFindModelInQuery(norm);
+      const byMod = mod ? openLots.find(l => normModel(l.model) === mod) : null;
+      if(byMod){ lotId = byMod.id; modelName = byMod.model; }
+      else if(openLots.length === 1){ lotId = openLots[0].id; modelName = openLots[0].model; }
+    }
+  }else{
+    const mod = aiFindModelInQuery(norm);
+    const ready = modelsWithUpstreamStock(shop.key);
+    if(mod && ready.includes(mod)) modelName = mod;
+    else if(ready.length === 1) modelName = ready[0];
+  }
+
+  return {
+    confident: true, source: "local",
+    textEn: `Ready to pre-fill ${shop.name} (Shift ${shift}${modelName ? ", " + modelName : ""}): Body ${bodyQty}, Door ${doorQty}. Tap Fill Form to verify and submit.`,
+    textHi: `${shop.name} (शिफ्ट ${shift}${modelName ? ", " + modelName : ""}) के लिए बॉडी ${bodyQty}, डोर ${doorQty} भरने के लिए तैयार है। जांच कर सबमिट करने के लिए बटन दबाएं।`,
+    goTab: shop.key,
+    labelEn: `Fill ${shop.name} Form →`,
+    labelHi: `${shop.name} फॉर्म भरें →`,
+    prefill: {shopKey: shop.key, shift, lotId, model: modelName, bodyQty, doorQty}
+  };
+}
+
+function applyAiFormPrefill(pf){
+  if(!pf || !pf.shopKey) return;
+  if(pf.shopKey === "mc" && pf.lotId) state.selectedMcLotId = pf.lotId;
+  if(pf.shopKey === "fab" && pf.lotId) state.selectedFabLotId = pf.lotId;
+  state.tab = pf.shopKey;
+  state.menuOpen = false;
+  render();
+  setTimeout(() => {
+    try{
+      if(pf.shopKey === "mc"){
+        const sh = document.getElementById("mcShift");
+        const b = document.getElementById("mcBody");
+        const d = document.getElementById("mcDoor");
+        if(sh){ sh.value = pf.shift; sh.dispatchEvent(new Event("change")); }
+        if(b){ b.value = pf.bodyQty; b.dispatchEvent(new Event("input")); }
+        if(d){ d.value = pf.doorQty; d.dispatchEvent(new Event("input")); }
+      }else if(pf.shopKey === "fab"){
+        const sh = document.getElementById("fabShift");
+        const b = document.getElementById("fabBody");
+        const d = document.getElementById("fabDoor");
+        if(sh){ sh.value = pf.shift; sh.dispatchEvent(new Event("change")); }
+        if(b){ b.value = pf.bodyQty; b.dispatchEvent(new Event("input")); }
+        if(d){ d.value = pf.doorQty; d.dispatchEvent(new Event("input")); }
+      }else{
+        const m = document.getElementById("dsModel");
+        const sh = document.getElementById("dsShift");
+        const b = document.getElementById("dsBody");
+        const d = document.getElementById("dsDoor");
+        if(m && pf.model){ m.value = pf.model; m.dispatchEvent(new Event("change")); }
+        if(sh){ sh.value = pf.shift; sh.dispatchEvent(new Event("change")); }
+        if(b){ b.value = pf.bodyQty; b.dispatchEvent(new Event("input")); }
+        if(d){ d.value = pf.doorQty; d.dispatchEvent(new Event("input")); }
+      }
+      notify("ok", "Form pre-filled by Guru — verify numbers and tap Submit.");
+    }catch(e){}
+  }, 60);
 }
 
 const AI_TOUR_STEPS = [
@@ -6347,13 +6923,14 @@ function formatAiReplyText(ans){
 
 function getAiAnswer(query){
   const raw = String(query || "").trim();
-  const q = raw.toLowerCase();
+  const q = aiNormalizeDigits(raw).toLowerCase();
   const hasAny = (words) => words.some(w => q.includes(w));
 
-  // Voice/Text command to switch language live
+  // 0. Live language switching
   if(hasAny(["speak in hindi", "hindi me", "hindi mein", "only hindi", "switch to hindi", "हिंदी में", "हिन्दी में", "sirf hindi"])){
     saveUserAiPref("hi", state.aiVoice);
     return {
+      confident: true, source: "local",
       textEn: "Switched Guru to Hindi voice.",
       textHi: "अब मैं केवल हिन्दी में बोलकर और लिखकर मदद करूँगा।",
       goTab: null, labelEn: "", labelHi: "", langChanged: true
@@ -6362,6 +6939,7 @@ function getAiAnswer(query){
   if(hasAny(["speak in english", "english me", "english mein", "only english", "switch to english", "इंग्लिश में", "अंग्रेजी में", "sirf english"])){
     saveUserAiPref("en", state.aiVoice);
     return {
+      confident: true, source: "local",
       textEn: "Switched Guru to English voice.",
       textHi: "अब मैं केवल अंग्रेजी में बोलकर और लिखकर मदद करूँगा।",
       goTab: null, labelEn: "", labelHi: "", langChanged: true
@@ -6370,104 +6948,251 @@ function getAiAnswer(query){
   if(hasAny(["both language", "hindi and english", "english and hindi", "dono", "both mode", "दोनों भाषा", "दोनों में"])){
     saveUserAiPref("both", state.aiVoice);
     return {
+      confident: true, source: "local",
       textEn: "Guru is now set to Both English and Hindi.",
       textHi: "अब गुरु अंग्रेजी और हिन्दी दोनों में बोलकर बताएगा।",
       goTab: null, labelEn: "", labelHi: "", langChanged: true
     };
   }
 
-  // 1. Download PDF / CSV / Excel / Print (checked before generic "report")
-  if(hasAny(["download", "pdf", "csv", "excel", "print", "export", "डाउनलोड", "पीडीएफ", "एक्सेल", "सीएसवी", "प्रिंट", "nikale", "nikalna", "save report"])){
+  // 1. Voice-to-Form Pre-fill (e.g. "Machine Shop Shift A 7K00011226 body 40 door 40")
+  const prefillAns = aiTryVoiceFormPrefill(raw);
+  if(prefillAns) return prefillAns;
+
+  // 2. Shift Briefing / Bottlenecks / Plant Status
+  if(hasAny(["briefing", "summary", "bottleneck", "aaj ka haal", "plant status", "ब्रीफिंग", "आज का हाल", "बॉटलनेक", "स्टेटस"])){
+    return aiBuildBriefing();
+  }
+
+  // 3. Specific 10-char Lot lookup (e.g. "7K00011226 status")
+  const lotHit = aiFindLotInQuery(raw);
+  if(lotHit){
+    if(lotHit.notFoundCode){
+      return {
+        confident: true, source: "local",
+        textEn: `Lot ${lotHit.notFoundCode} was not found in active Lot Register.`,
+        textHi: `लॉट ${lotHit.notFoundCode} एक्टिव लॉट रजिस्टर में नहीं मिला।`,
+        goTab: "lots", labelEn: "Open Lot Register →", labelHi: "लॉट रजिस्टर खोलें →"
+      };
+    }
+    const mc = mcLotStats(lotHit, null);
+    const fb = fabLotStats(lotHit, null);
+    const done = isLotFullyAchieved(lotHit);
     return {
-      textEn: "Open the Reports tab, choose Shop, Body or Door, and Weekly or Monthly period, then tap Print / Save Report PDF or Excel / CSV. Quick Export is also inside ☰ Menu.",
-      textHi: "रिपोर्ट डाउनलोड करने के लिए Reports टैब खोलें, शॉप, बॉडी या डोर, और साप्ताहिक या मासिक अवधि चुनें, फिर Print / Save Report PDF या Excel / CSV दबाएं। लॉट रजिस्टर PDF भी वहाँ उपलब्ध है।",
+      confident: true, source: "local",
+      textEn: `Lot ${lotHit.lotRangeLabel} (${lotHit.model}): MC done B ${mc.madeBody}/D ${mc.madeDoor} (rem B ${mc.remBody}/D ${mc.remDoor}), Fab done B ${fb.madeBody}/D ${fb.madeDoor} (avail B ${fb.remBody}/D ${fb.remDoor}).${done ? " Status: Achieved." : ""}`,
+      textHi: `लॉट ${lotHit.lotRangeLabel} (${lotHit.model}): मशीन शॉप पूरा बॉडी ${mc.madeBody}/डोर ${mc.madeDoor} (बाकी ${mc.remBody}/${mc.remDoor}), फैब्रिकेशन पूरा ${fb.madeBody}/${fb.madeDoor} (उपलब्ध ${fb.remBody}/${fb.remDoor})।`,
+      goTab: "lots", labelEn: "Open Lot Register →", labelHi: "लॉट रजिस्टर खोलें →"
+    };
+  }
+
+  // 4. Today's output (live)
+  if(hasAny(["today", "aaj", "आज", "output", "उत्पादन"]) && !hasAny(["briefing", "ब्रीफिंग"])){
+    const shop = aiDetectShopInQuery(q);
+    const todaySubs = state.submissions.filter(s => !s.reverted && s.date === todayISO() && (!shop || s.shop === shop.key));
+    const aB = todaySubs.filter(s => s.shift !== "B").reduce((a, s) => a + whole(s.bodyQty), 0);
+    const aD = todaySubs.filter(s => s.shift !== "B").reduce((a, s) => a + whole(s.doorQty), 0);
+    const bB = todaySubs.filter(s => s.shift === "B").reduce((a, s) => a + whole(s.bodyQty), 0);
+    const bD = todaySubs.filter(s => s.shift === "B").reduce((a, s) => a + whole(s.doorQty), 0);
+    const scopeEn = shop ? shop.name : "All Shops";
+    const scopeHi = shop ? shop.name : "सभी शॉप्स";
+    return {
+      confident: true, source: "local",
+      textEn: `Today's output (${scopeEn}): Shift A Body ${aB}/Door ${aD}, Shift B Body ${bB}/Door ${bD}.`,
+      textHi: `आज का उत्पादन (${scopeHi}): शिफ्ट A बॉडी ${aB}/डोर ${aD}, शिफ्ट B बॉडी ${bB}/डोर ${bD}।`,
+      goTab: shop ? shop.key : "home",
+      labelEn: shop ? `Open ${shop.name} →` : "Open Home →",
+      labelHi: shop ? `${shop.name} खोलें →` : "होम खोलें →"
+    };
+  }
+
+  // 5. Live Shop or Model Stock query
+  const detectedModel = aiFindModelInQuery(raw);
+  const detectedShop = aiDetectShopInQuery(q);
+  if((detectedModel || detectedShop) && hasAny(["stock", "balance", "remaining", "kitna", "bacha", "avail", "स्टॉक", "बचा", "कितना", "उपलब्ध"])){
+    if(detectedModel){
+      const mc = shopModelTotals("mc", detectedModel, false, null);
+      const fb = downstreamAvailable("fab", detectedModel, null);
+      const nc = downstreamAvailable("nc", detectedModel, null);
+      const ft = downstreamAvailable("fit", detectedModel, null);
+      return {
+        confident: true, source: "local",
+        textEn: `${detectedModel} stock: MC done B ${mc.body}/D ${mc.door}, Fab avail B ${fb.remBody}/D ${fb.remDoor}, Powder Coating avail B ${nc.remBody}/D ${nc.remDoor}, Fitting avail B ${ft.remBody}/D ${ft.remDoor}.`,
+        textHi: `${detectedModel} स्टॉक: मशीन शॉप पूरा ${mc.body}/${mc.door}, फैब्रिकेशन उपलब्ध ${fb.remBody}/${fb.remDoor}, पाउडर कोटिंग उपलब्ध ${nc.remBody}/${nc.remDoor}, फिटिंग उपलब्ध ${ft.remBody}/${ft.remDoor}।`,
+        goTab: "stock", labelEn: "Open Shop Stock →", labelHi: "शॉप स्टॉक खोलें →"
+      };
+    }
+    if(detectedShop.key === "mc"){
+      const active = machineShopOpenLots();
+      let remB = 0, remD = 0;
+      active.forEach(l => { const st = mcLotStats(l, null); remB += st.remBody; remD += st.remDoor; });
+      return {
+        confident: true, source: "local",
+        textEn: `Machine Shop has ${active.length} open lot(s) with remaining Body ${remB} and Door ${remD}.`,
+        textHi: `मशीन शॉप में ${active.length} ओपन लॉट हैं, जिनमें बॉडी ${remB} और डोर ${remD} बाकी हैं।`,
+        goTab: "mc", labelEn: "Open Machine Shop →", labelHi: "मशीन शॉप खोलें →"
+      };
+    }
+    const av = downstreamAvailable(detectedShop.key, null, null);
+    return {
+      confident: true, source: "local",
+      textEn: `${detectedShop.name} available stock: Body ${av.remBody}, Door ${av.remDoor} (done B ${av.madeBody}/D ${av.madeDoor}).`,
+      textHi: `${detectedShop.name} में उपलब्ध स्टॉक: बॉडी ${av.remBody}, डोर ${av.remDoor} (पूरा ${av.madeBody}/${av.madeDoor})।`,
+      goTab: detectedShop.key, labelEn: `Open ${detectedShop.name} →`, labelHi: `${detectedShop.name} खोलें →`
+    };
+  }
+
+  // 6. Live Pending Verifications / Member Approvals (role-gated)
+  if(hasAny(["pending", "verify", "approve", "unverified", "वेरिफाई", "मंजूरी", "पेंडिंग", "अप्रूव"])){
+    const pVer = (canViewReports() || canVerifyReports()) ? state.submissions.filter(s => !s.reverted && !s.verified).length : null;
+    const pMem = canManageMembers() ? state.users.filter(u => u.pending).length : null;
+    if(pVer !== null || pMem !== null){
+      let en = pVer !== null ? `There are ${pVer} report(s) pending verification.` : "";
+      let hi = pVer !== null ? `वेरिफिकेशन के लिए ${pVer} रिपोर्ट पेंडिंग हैं।` : "";
+      if(pMem !== null){
+        en += (en ? " " : "") + `${pMem} member registration(s) awaiting approval.`;
+        hi += (hi ? " " : "") + `${pMem} नए मेंबर अप्रूवल के लिए पेंडिंग हैं।`;
+      }
+      return {
+        confident: true, source: "local",
+        textEn: en, textHi: hi,
+        goTab: pVer ? "reports" : (pMem ? "members" : "home"),
+        labelEn: pVer ? "Open Reports →" : (pMem ? "Open Members →" : "Open Home →"),
+        labelHi: pVer ? "रिपोर्ट्स खोलें →" : (pMem ? "मेंबर्स खोलें →" : "होम खोलें →")
+      };
+    }
+  }
+
+  // 7. Download PDF / CSV / Excel / Print
+  if(hasAny(["download", "pdf", "csv", "excel", "print", "export", "डाउनलोड", "पीडीएफ", "एक्सेल", "सीएसवी", "प्रिंट", "nikale", "save report"])){
+    return {
+      confident: true, source: "local",
+      textEn: "Open Reports, choose Shop, Body or Door, and Weekly or Monthly period, then tap Print / Save Report PDF or Excel / CSV.",
+      textHi: "रिपोर्ट डाउनलोड करने के लिए Reports टैब खोलें, शॉप, बॉडी या डोर, और साप्ताहिक या मासिक अवधि चुनें, फिर Print / Save Report PDF या Excel / CSV दबाएं।",
       goTab: canViewReports() ? "reports" : "lots",
       labelEn: canViewReports() ? "Open Reports →" : "Open Lot Register →",
       labelHi: canViewReports() ? "रिपोर्ट्स खोलें →" : "लॉट रजिस्टर खोलें →"
     };
   }
 
-  // 2. Verify & Member Approval
-  if(hasAny(["verify", "approve", "pending", "member", "registration", "वेरिफाई", "मंजूरी", "पेंडिंग", "अप्रूव", "मेंबर"])){
+  // 8. Lot Register / Next Serial
+  if(hasAny(["lot", "register", "serial", "group", "लॉट", "रजिस्टर", "सीरियल", "ग्रुप"])){
+    const next7k = nextStartSeqForGroup("7K", currentMMYY());
+    const openT = state.targets.filter(t => targetRemainingStats(t, null).remQty > 0).length;
     return {
-      textEn: "Managers and Admins verify pending shop reports inside the Reports tab, and approve new members in ☰ Menu → 7. Members.",
-      textHi: "मैनेजर और एडमिन पेंडिंग शॉप रिपोर्ट Reports टैब में वेरिफाई करते हैं, और नए मेंबर को ☰ Menu → 7. Members से अप्रूव करते हैं।",
-      goTab: canViewReports() ? "reports" : "home",
-      labelEn: canViewReports() ? "Open Reports →" : "Go Home →",
-      labelHi: canViewReports() ? "रिपोर्ट्स खोलें →" : "होम पर जाएं →"
-    };
-  }
-
-  // 3. Lot Register
-  if(hasAny(["lot", "register", "serial", "group", "7k", "8k", "लॉट", "रजिस्टर", "सीरियल", "ग्रुप", "lot number", "lot kaise", "naye lot"])){
-    return {
-      textEn: "Open the Lots tab (Lot Register). Select an assigned Target, choose Group (like 7K) and Quantity, and the app auto-generates the 10-character Lot Number.",
-      textHi: "नया लॉट बनाने के लिए Lots टैब खोलें। पहले टारगेट चुनें, फिर ग्रुप (जैसे 7K) और मात्रा डालें। ऐप अपने आप 10 अंकों का लॉट नंबर बना देगा।",
+      confident: true, source: "local",
+      textEn: `Lot Register has ${plantProductionLots().length} active lot(s) and ${openT} open target(s). Next 7K serial is ${String(next7k).padStart(4,"0")}.`,
+      textHi: `लॉट रजिस्टर में ${plantProductionLots().length} एक्टिव लॉट और ${openT} ओपन टारगेट हैं। अगला 7K सीरियल ${String(next7k).padStart(4,"0")} है।`,
       goTab: "lots", labelEn: "Open Lot Register →", labelHi: "लॉट रजिस्टर खोलें →"
     };
   }
 
-  // 4. Targets
+  // 9. Targets
   if(hasAny(["target", "goal", "assign", "टारगेट", "लक्ष्य", "असाइन"])){
+    const openT = state.targets.filter(t => targetRemainingStats(t, null).remQty > 0);
     return {
-      textEn: "Open ☰ Menu → 6. Targets to view or assign Body & Door production targets. Targets feed models into Lot Register.",
-      textHi: "प्रोडक्शन टारगेट देखने या असाइन करने के लिए ☰ Menu → 6. Targets खोलें। टारगेट से ही लॉट रजिस्टर में मॉडल जुड़ता है।",
+      confident: true, source: "local",
+      textEn: `There are ${openT.length} open target(s) out of ${state.targets.length} total. Open 6. Targets to view or assign.`,
+      textHi: `कुल ${state.targets.length} में से ${openT.length} टारगेट ओपन हैं। देखने या असाइन करने के लिए 6. Targets खोलें।`,
       goTab: "targets", labelEn: "Open 6. Targets →", labelHi: "6. टारगेट खोलें →"
     };
   }
 
-  // 5. Shop Stock & Process Flow
-  if(hasAny(["stock", "flow", "process", "work", "stage", "balance", "remaining", "स्टॉक", "फ्लो", "काम", "प्रक्रिया", "बचा", "kitna bacha", "kaise kaam"])){
+  // 10. General Shop Stock & Flow
+  if(hasAny(["stock", "flow", "process", "स्टॉक", "फ्लो", "प्रक्रिया"])){
+    const fabAv = downstreamAvailable("fab", null, null);
+    const ncAv  = downstreamAvailable("nc", null, null);
+    const fitAv = downstreamAvailable("fit", null, null);
     return {
-      textEn: "The app follows 4 stages: 1. Machine Shop → 2. Fabrication → 3. Powder Coating → 4. Fitting Shop. Output from each shop automatically becomes available stock for the next.",
-      textHi: "ऐप 4 चरणों में काम करता है: 1. मशीन शॉप → 2. फैब्रिकेशन → 3. पाउडर कोटिंग → 4. फिटिंग शॉप। हर शॉप का उत्पादन अगली शॉप का उपलब्ध स्टॉक बन जाता है।",
+      confident: true, source: "local",
+      textEn: `Live stock: Fab B ${fabAv.remBody}/D ${fabAv.remDoor}, Powder Coating B ${ncAv.remBody}/D ${ncAv.remDoor}, Fitting B ${fitAv.remBody}/D ${fitAv.remDoor}.`,
+      textHi: `लाइव स्टॉक: फैब्रिकेशन ${fabAv.remBody}/${fabAv.remDoor}, पाउडर कोटिंग ${ncAv.remBody}/${ncAv.remDoor}, फिटिंग ${fitAv.remBody}/${fitAv.remDoor}।`,
       goTab: "stock", labelEn: "Open Shop Stock →", labelHi: "शॉप स्टॉक खोलें →"
     };
   }
 
-  // 6. Password, OTP, Telegram, Profile
-  if(hasAny(["password", "pin", "otp", "telegram", "profile", "photo", "forgot", "पासवर्ड", "ओटीपी", "टेलीग्राम", "प्रोफाइल", "फोटो", "bhul"])){
+  // 11. Password, OTP, Telegram, Profile
+  if(hasAny(["password", "pin", "otp", "telegram", "profile", "photo", "forgot", "पासवर्ड", "ओटीपी", "टेलीग्राम", "प्रोफाइल", "फोटो"])){
     return {
-      textEn: "Open ☰ Menu → My Profile to edit your photo, voice language, or Change Password. Link @TriveniUnit5Bot for private OTPs and approval alerts on Telegram.",
-      textHi: "फोटो, वॉइस भाषा या पासवर्ड बदलने के लिए ☰ Menu → My Profile खोलें। प्राइवेट OTP और अप्रूवल अलर्ट के लिए @TriveniUnit5Bot से जुड़ें।",
+      confident: true, source: "local",
+      textEn: "Open ☰ Menu → My Profile to edit your photo, voice language, or Change Password. Link @TriveniUnit5Bot for private OTPs on Telegram.",
+      textHi: "फोटो, वॉइस भाषा या पासवर्ड बदलने के लिए ☰ Menu → My Profile खोलें। प्राइवेट OTP के लिए @TriveniUnit5Bot से जुड़ें।",
       goTab: null, labelEn: "", labelHi: ""
     };
   }
 
-  // 7. Admin / Dark mode / Backup / Settings
+  // 12. Admin / Dark mode / Backup / Settings
   if(hasAny(["admin", "setting", "role", "dark", "theme", "backup", "restore", "एडमिन", "सेटिंग", "रोल", "डार्क", "थीम", "बैकअप"])){
     return {
-      textEn: "Tap the 🌙 icon at the top for Dark Mode. Admins manage Features, Roles, Custom Fields, Telegram, Logs, and Backups in ☰ Menu → Admin Control.",
-      textHi: "डार्क मोड के लिए ऊपर 🌙 बटन दबाएं। एडमिन Features, Roles, Fields, Telegram, Logs और Backup को ☰ Menu → Admin Control से संभाल सकते हैं।",
+      confident: true, source: "local",
+      textEn: "Tap the 🌙 icon at the top for Dark Mode. Admins manage Features, Roles, AI, Telegram, Logs, and Backups in ☰ Menu → Admin Control.",
+      textHi: "डार्क मोड के लिए ऊपर 🌙 बटन दबाएं। एडमिन Features, Roles, AI, Telegram, Logs और Backup को ☰ Menu → Admin Control से संभाल सकते हैं।",
       goTab: isAdmin() ? "admin" : "home",
       labelEn: isAdmin() ? "Open Admin Control →" : "",
       labelHi: isAdmin() ? "एडमिन कंट्रोल खोलें →" : ""
     };
   }
 
-  // 8. Submit daily shop reports
-  if(hasAny(["submit", "report", "entry", "fill", "enter", "रिपोर्ट", "सबमिट", "भर", "डाल", "एंट्री", "kaha dale", "kaise dale", "kaise bhare", "machine shop", "fabrication", "powder coating", "fitting shop"])){
+  // 13. Submit daily shop reports
+  if(hasAny(["submit", "entry", "fill", "enter", "रिपोर्ट सबमिट", "रिपोर्ट भर", "रिपोर्ट डाल", "एंट्री", "kaise dale", "kaise bhare"])){
     return {
-      textEn: "To submit a report, open 1. Machine Shop, 2. Fabrication, 3. Powder Coating, or 4. Fitting Shop. Select Lot or Model, pick Shift A/B, enter Body & Door qty, and tap Submit.",
-      textHi: "डेली रिपोर्ट सबमिट करने के लिए 1. मशीन शॉप, 2. फैब्रिकेशन, 3. पाउडर कोटिंग या 4. फिटिंग शॉप खोलें। लॉट या मॉडल चुनें, शिफ्ट A या B चुनें, बॉडी और डोर की मात्रा डालकर Submit दबाएं।",
+      confident: true, source: "local",
+      textEn: "Open 1. Machine Shop, 2. Fabrication, 3. Powder Coating, or 4. Fitting Shop. Select Lot or Model, pick Shift A/B, enter Body & Door qty, and tap Submit.",
+      textHi: "डेली रिपोर्ट सबमिट करने के लिए 1. मशीन शॉप, 2. फैब्रिकेशन, 3. पाउडर कोटिंग या 4. फिटिंग शॉप खोलें। लॉट या मॉडल चुनें, शिफ्ट A या B चुनें, मात्रा डालकर Submit दबाएं।",
       goTab: "mc", labelEn: "Open 1. Machine Shop →", labelHi: "1. मशीन शॉप खोलें →"
     };
   }
 
-  // 9. Greeting / Identity
+  // 14. Greeting / Identity
   if(hasAny(["who are you", "your name", "naam", "guru", "namaste", "नमस्ते", "गुरु", "कौन हो", "नाम"]) || ["hi","hello","hey","hlo"].includes(q)){
     return {
-      textEn: "I am Guru, your Triveni PPC voice assistant. I speak both English and Hindi — switch anytime at the top.",
-      textHi: "मैं गुरु हूँ, आपका Triveni PPC वॉइस असिस्टेंट। मैं अंग्रेजी और हिन्दी दोनों बोलता हूँ — ऊपर से भाषा चुनें।",
+      confident: true, source: "local",
+      textEn: "I am Guru, your Triveni PPC voice assistant. Ask me live stock, lot status, shift briefing, or speak a shop entry to pre-fill.",
+      textHi: "मैं गुरु हूँ, आपका Triveni PPC वॉइस असिस्टेंट। मुझसे लाइव स्टॉक, लॉट स्टेटस, ब्रीफिंग पूछें या बोलकर रिपोर्ट फॉर्म भरवाएं।",
       goTab: null, labelEn: "", labelHi: ""
     };
   }
 
+  // Low-confidence fallback -> eligible for Google AI Studio (/api/ai/chat)
   return {
-    textEn: "Ask Guru where to submit reports, download PDF/CSV, create lots, or tap Start Voice Demo. You can also say 'speak in Hindi' or 'speak in English'.",
-    textHi: "गुरु से पूछें कि रिपोर्ट कहाँ सबमिट करें, PDF कैसे डाउनलोड करें, लॉट कैसे बनाएं, या लाइव वॉइस डेमो शुरू करें।",
+    confident: false, source: "local",
+    textEn: "Ask Guru about live stock, lot status, shift briefing, downloading PDF/CSV, or say 'Machine Shop Shift A body 40 door 40' to pre-fill.",
+    textHi: "गुरु से लाइव स्टॉक, लॉट स्टेटस, आज का हाल, PDF डाउनलोड पूछें या बोलकर शॉप रिपोर्ट फॉर्म भरवाएं।",
     goTab: null, labelEn: "", labelHi: ""
   };
+}
+
+function getContextAiChips(mode){
+  const isHi = mode === "hi";
+  const c = [
+    {q: isHi ? "आज का हाल और ब्रीफिंग बताओ" : "Plant briefing", lbl: mode==="hi" ? "📊 आज का हाल" : (mode==="en" ? "📊 Briefing" : "📊 Briefing / हाल")}
+  ];
+  if(state.tab === "lots"){
+    c.push({q: isHi ? "लॉट रजिस्टर और अगला सीरियल बताओ" : "Lot Register and next serial", lbl: mode==="hi" ? "📋 अगला सीरियल" : "📋 Next Serial"});
+    c.push({q: isHi ? "ओपन टारगेट कितने हैं?" : "How many open targets?", lbl: mode==="hi" ? "🎯 टारगेट" : "🎯 Targets"});
+  }else if(state.tab === "mc" || state.tab === "fab" || state.tab === "nc" || state.tab === "fit"){
+    const sh = SHOPS.find(s => s.key === state.tab) || SHOPS[0];
+    c.push({q: isHi ? `${sh.name} में कितना स्टॉक बचा है?` : `How much stock remaining in ${sh.name}?`, lbl: mode==="hi" ? "📦 शॉप स्टॉक" : "📦 Shop Stock"});
+    c.push({q: isHi ? `${sh.name} का आज का उत्पादन?` : `Today's output in ${sh.name}?`, lbl: mode==="hi" ? "🏭 आज का काम" : "🏭 Today Output"});
+  }else if(state.tab === "reports"){
+    c.push({q: isHi ? "पेंडिंग वेरिफिकेशन कितनी है?" : "How many pending verifications?", lbl: mode==="hi" ? "✓ पेंडिंग" : "✓ Pending"});
+    c.push({q: isHi ? "PDF कैसे डाउनलोड करें?" : "How to download PDF or CSV reports?", lbl: mode==="hi" ? "📄 PDF डाउनलोड" : "📄 Download PDF"});
+  }else{
+    c.push({q: isHi ? "सभी शॉप का स्टॉक बताओ" : "Show shop stock", lbl: mode==="hi" ? "📦 लाइव स्टॉक" : (mode==="en" ? "📦 Live Stock" : "📦 Stock / स्टॉक")});
+    c.push({q: isHi ? "पेंडिंग वेरिफिकेशन कितनी है?" : "How many pending verifications?", lbl: mode==="hi" ? "✓ पेंडिंग" : "✓ Pending"});
+  }
+  c.push({q: isHi ? "PDF कैसे डाउनलोड करें?" : "How to download PDF or CSV reports?", lbl: mode==="hi" ? "📄 PDF" : "📄 PDF"});
+  return c;
+}
+
+function sendAiFeedback(query, source, rating, btnEl){
+  if(location.protocol === "file:") return;
+  if(btnEl) btnEl.classList.add("voted");
+  fetch("/api/ai/feedback", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({query: String(query || "").slice(0, 240), source: source || "local", rating, lang: state.aiLang})
+  }).catch(() => {});
 }
 
 function openAiGuideModal(keepChat=false){
@@ -6481,23 +7206,28 @@ function openAiGuideModal(keepChat=false){
   const isHi = mode === "hi";
   const uName = state.user ? state.user.name : "";
 
-  const greetEn = `Hello ${uName}! I am Guru. Tap the mic to speak, ask a question, or start the 5-step demo.`;
-  const greetHi = `नमस्ते ${uName}! मैं गुरु हूँ। बोलकर पूछने के लिए माइक दबाएं, या 5-स्टेप लाइव डेमो शुरू करें।`;
-
-  if(!keepChat){
-    _aiChatHistory = [{role:"bot", ans:{textEn: greetEn, textHi: greetHi, goTab:null, labelEn:"", labelHi:""}}];
+  if(location.protocol !== "file:" && _aiServerReady === null){
+    fetch("/api/ai/status", {cache:"no-store"})
+      .then(r => r.ok ? r.json() : null)
+      .then(j => {
+        if(j){
+          _aiServerReady = !!j.configured;
+          state.ai = Object.assign({}, state.ai, {configured: !!j.configured, source: j.source || ""});
+        }
+      })
+      .catch(() => { _aiServerReady = false; });
   }
 
-  const chips = [
-    {q: isHi ? "रिपोर्ट कहाँ सबमिट करें?" : "Where to submit reports?", lbl: mode==="hi" ? "📝 रिपोर्ट सबमिट" : (mode==="en" ? "📝 Submit Report" : "📝 Submit / रिपोर्ट")},
-    {q: isHi ? "PDF कैसे डाउनलोड करें?" : "How to download PDF or CSV reports?", lbl: mode==="hi" ? "📄 PDF डाउनलोड" : (mode==="en" ? "📄 Download PDF" : "📄 PDF / डाउनलोड")},
-    {q: isHi ? "लॉट रजिस्टर कैसे काम करता है?" : "How does Lot Register work?", lbl: mode==="hi" ? "📋 लॉट रजिस्टर" : (mode==="en" ? "📋 Lot Register" : "📋 Lots / लॉट")},
-    {q: isHi ? "शॉप फ्लो और स्टॉक कैसे देखें?" : "How does shop flow and stock work?", lbl: mode==="hi" ? "🏭 स्टॉक फ्लो" : (mode==="en" ? "🏭 Shop Flow" : "🏭 Flow / स्टॉक")},
-    {q: isHi ? "रिपोर्ट वेरिफाई कैसे करें?" : "How to verify reports?", lbl: mode==="hi" ? "✓ वेरिफाई" : (mode==="en" ? "✓ Verify" : "✓ Verify / मंजूरी")}
-  ];
+  const greetEn = `Hello ${uName}! I am Guru. Ask live stock, lot status, shift briefing, or tap 🎙 to speak.`;
+  const greetHi = `नमस्ते ${uName}! मैं गुरु हूँ। लाइव स्टॉक, लॉट स्टेटस या आज का हाल पूछें, या बोलने के लिए 🎙 दबाएं।`;
 
+  if(!keepChat){
+    _aiChatHistory = [{role:"bot", query:"", ans:{textEn: greetEn, textHi: greetHi, goTab:null, labelEn:"", labelHi:"", source:"local"}}];
+  }
+
+  const chips = getContextAiChips(mode);
   const missingHindiVoice = (mode === "hi" || mode === "both") && refreshAiVoices().length > 0 && !hasHindiVoice();
-  const micSupported = isSpeechRecogSupported();
+  const micSupported = isMediaRecorderSupported() || isSpeechRecogSupported();
 
   const bg = document.createElement("div");
   bg.className = "modal-bg ai-modal-bg no-print";
@@ -6528,8 +7258,8 @@ function openAiGuideModal(keepChat=false){
       </div>
 
       <div style="display:flex;gap:6px;align-items:center">
-        ${micSupported ? `<button type="button" class="ai-mic-btn" id="btnAiMic" title="${_aiMicLang==="hi-IN" ? "हिन्दी में बोलें" : "Speak in English"}">🎙</button>` : ""}
-        <input type="text" id="aiInput" placeholder="${isHi ? "गुरु से बोलकर या लिखकर पूछें..." : (mode==="both" ? "Ask in English or हिन्दी..." : "Ask Guru how to use the app...")}" style="margin:0;height:40px;flex:1">
+        ${micSupported ? `<button type="button" class="ai-mic-btn" id="btnAiMic" title="${isHi ? "बोलकर पूछें" : "Tap to Speak"}">🎙</button>` : ""}
+        <input type="text" id="aiInput" placeholder="${isHi ? "लाइव स्टॉक, लॉट या सवाल पूछें..." : (mode==="both" ? "Ask stock, lot, or in हिन्दी..." : "Ask stock, lot status, or help...")}" style="margin:0;height:40px;flex:1">
         <button type="button" class="teal sm" id="btnAiSend" style="height:40px;padding:0 13px">${isHi ? "पूछें" : "Ask"}</button>
       </div>
       <div class="ai-sub-note" id="aiStatusNote"></div>
@@ -6549,19 +7279,19 @@ function openAiGuideModal(keepChat=false){
       return;
     }
     if(missingHindiVoice){
-      statusNote.textContent = isHi
-        ? "बेहतर हिन्दी आवाज़ के लिए डिवाइस Settings → Spoken Content / TTS में हिन्दी Voice डाउनलोड करें।"
-        : "Tip: Download a Hindi voice in device Spoken Content / TTS settings for clearer Hindi audio.";
+      const ios = isIOSDevice();
+      statusNote.textContent = ios
+        ? (isHi ? "हिन्दी आवाज़ के लिए iPhone Settings → Accessibility → Spoken Content → Voices में Hindi डाउनलोड करें।" : "iPhone Tip: Settings → Accessibility → Spoken Content → Voices → Hindi for clearer audio.")
+        : (isHi ? "हिन्दी आवाज़ के लिए Android Settings → Text-to-speech output में Hindi चुनें।" : "Android Tip: Settings → Text-to-speech output → Hindi for clearer audio.");
       return;
     }
-    if(micSupported && mode === "both"){
+    if(micSupported && mode === "both" && !(_aiServerReady || (state.ai && state.ai.configured))){
       const curLbl = _aiMicLang === "hi-IN" ? "हिन्दी (hi-IN)" : "English (en-IN)";
       statusNote.innerHTML = `🎙 Mic: <b>${curLbl}</b> · <button type="button" class="ai-mic-lang-link" id="btnSwapMicLang">Switch to ${_aiMicLang==="hi-IN"?"English":"हिन्दी"}</button>`;
       const sw = bg.querySelector("#btnSwapMicLang");
       if(sw){
         sw.onclick = () => {
           _aiMicLang = _aiMicLang === "hi-IN" ? "en-IN" : "hi-IN";
-          if(micBtn) micBtn.title = _aiMicLang === "hi-IN" ? "हिन्दी में बोलें" : "Speak in English";
           renderStatusNote();
         };
       }
@@ -6577,21 +7307,46 @@ function openAiGuideModal(keepChat=false){
       uDiv.className = "ai-msg usr";
       uDiv.textContent = item.text;
       chatBox.appendChild(uDiv);
-      return;
+      return uDiv;
     }
-    const fmt = formatAiReplyText(item.ans);
+    const ans = item.ans || {};
+    const fmt = formatAiReplyText(ans);
     const bDiv = document.createElement("div");
     bDiv.className = "ai-msg bot";
-    bDiv.innerHTML = fmt.html + (item.ans.goTab ? `<button type="button" class="teal sm" style="margin-top:7px" data-aigo="${esc(item.ans.goTab)}">${esc(fmt.btnLabel)}</button>` : "");
+    const srcTag = ans.source === "gemini" ? "✨ Gemini AI" : "⚡ Local";
+    bDiv.innerHTML = fmt.html
+      + (ans.goTab ? `<button type="button" class="teal sm" style="margin-top:7px" data-aigo="${esc(ans.goTab)}">${esc(fmt.btnLabel)}</button>` : "")
+      + (item.query ? `
+        <div class="ai-msg-meta">
+          <span>${srcTag}</span>
+          <div class="ai-msg-actions">
+            <button type="button" class="ai-mini-btn" data-aireplay="1" title="Replay voice">🔊</button>
+            <button type="button" class="ai-mini-btn" data-aifb="up" title="Helpful">👍</button>
+            <button type="button" class="ai-mini-btn" data-aifb="down" title="Needs improvement">👎</button>
+          </div>
+        </div>` : "");
     chatBox.appendChild(bDiv);
     const goBtn = bDiv.querySelector("[data-aigo]");
     if(goBtn){
       goBtn.onclick = () => {
+        if(ans.prefill){
+          close();
+          applyAiFormPrefill(ans.prefill);
+          return;
+        }
         state.tab = goBtn.dataset.aigo;
         close();
         render();
       };
     }
+    const repBtn = bDiv.querySelector("[data-aireplay]");
+    if(repBtn){
+      repBtn.onclick = () => aiSpeakPair(ans.textEn, ans.textHi);
+    }
+    bDiv.querySelectorAll("[data-aifb]").forEach(fbBtn => {
+      fbBtn.onclick = () => sendAiFeedback(item.query, ans.source || "local", fbBtn.dataset.aifb, fbBtn);
+    });
+    return bDiv;
   };
 
   _aiChatHistory.forEach(renderChatMsg);
@@ -6606,20 +7361,77 @@ function openAiGuideModal(keepChat=false){
     if(!q) return;
     _aiChatHistory.push({role:"usr", text:q});
     renderChatMsg({role:"usr", text:q});
-
-    const ans = getAiAnswer(q);
-    _aiChatHistory.push({role:"bot", ans});
-    renderChatMsg({role:"bot", ans});
     chatBox.scrollTop = chatBox.scrollHeight;
 
-    if(ans.langChanged){
+    const localAns = getAiAnswer(q);
+    if(localAns.langChanged){
+      _aiChatHistory.push({role:"bot", query:q, ans:localAns});
       const fabSpan = document.querySelector("#btnAiFab span:last-child");
       if(fabSpan) fabSpan.textContent = state.aiLang === "hi" ? "गुरु" : "Guru";
       openAiGuideModal(true);
-      aiSpeakPair(ans.textEn, ans.textHi);
+      aiSpeakPair(localAns.textEn, localAns.textHi);
       return;
     }
-    aiSpeakPair(ans.textEn, ans.textHi);
+
+    // Local-first: instant answer when confident OR when offline/unconfigured
+    const canUseCloud = location.protocol !== "file:" && (_aiServerReady !== false);
+    if(localAns.confident || !canUseCloud){
+      _aiChatHistory.push({role:"bot", query:q, ans:localAns});
+      renderChatMsg({role:"bot", query:q, ans:localAns});
+      chatBox.scrollTop = chatBox.scrollHeight;
+      aiSpeakPair(localAns.textEn, localAns.textHi);
+      return;
+    }
+
+    // Call Google AI Studio backend (/api/ai/chat) for natural Hindi/Hinglish/open questions
+    const thinkingDiv = document.createElement("div");
+    thinkingDiv.className = "ai-msg bot";
+    thinkingDiv.textContent = isHi ? "गुरु सोच रहा है..." : "Guru is thinking...";
+    chatBox.appendChild(thinkingDiv);
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    const compactHist = _aiChatHistory.slice(-5).map(h => ({
+      role: h.role === "usr" ? "user" : "assistant",
+      text: h.role === "usr" ? h.text : (h.ans ? (h.ans.textEn || h.ans.textHi || "") : "")
+    }));
+
+    fetch("/api/ai/chat", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({query: q, lang: state.aiLang, activeTab: state.tab, history: compactHist})
+    })
+      .then(r => r.json().then(j => ({ok: r.ok, j})))
+      .then(({ok, j}) => {
+        thinkingDiv.remove();
+        if(ok && j && j.ok){
+          _aiServerReady = true;
+          const cloudAns = {
+            confident: true, source: "gemini",
+            textEn: j.textEn || localAns.textEn,
+            textHi: j.textHi || localAns.textHi,
+            goTab: j.goTab || null,
+            labelEn: j.labelEn || "",
+            labelHi: j.labelHi || ""
+          };
+          _aiChatHistory.push({role:"bot", query:q, ans:cloudAns});
+          renderChatMsg({role:"bot", query:q, ans:cloudAns});
+          chatBox.scrollTop = chatBox.scrollHeight;
+          aiSpeakPair(cloudAns.textEn, cloudAns.textHi);
+          return;
+        }
+        if(j && j.reason === "no_key") _aiServerReady = false;
+        _aiChatHistory.push({role:"bot", query:q, ans:localAns});
+        renderChatMsg({role:"bot", query:q, ans:localAns});
+        chatBox.scrollTop = chatBox.scrollHeight;
+        aiSpeakPair(localAns.textEn, localAns.textHi);
+      })
+      .catch(() => {
+        thinkingDiv.remove();
+        _aiChatHistory.push({role:"bot", query:q, ans:localAns});
+        renderChatMsg({role:"bot", query:q, ans:localAns});
+        chatBox.scrollTop = chatBox.scrollHeight;
+        aiSpeakPair(localAns.textEn, localAns.textHi);
+      });
   };
 
   bg.querySelectorAll("[data-ailang]").forEach(btn => {
@@ -6633,20 +7445,13 @@ function openAiGuideModal(keepChat=false){
     };
   });
 
-  if(micBtn){
-    micBtn.onclick = () => {
-      if(_aiListening){
-        aiStopListen();
-        micBtn.classList.remove("listening");
-        renderStatusNote();
-        return;
-      }
-      aiStopSpeak();
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if(!SR){
-        renderStatusNote(isHi ? "यह ब्राउज़र वॉइस माइक सपोर्ट नहीं करता।" : "Voice mic is not supported in this browser.");
-        return;
-      }
+  const startBrowserSpeechFallback = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SR){
+      renderStatusNote(isHi ? "यह ब्राउज़र वॉइस माइक सपोर्ट नहीं करता।" : "Voice mic not supported in this browser.");
+      return;
+    }
+    setTimeout(() => {
       try{
         const rec = new SR();
         _aiRecog = rec;
@@ -6681,6 +7486,83 @@ function openAiGuideModal(keepChat=false){
         micBtn.classList.remove("listening");
         renderStatusNote(isHi ? "माइक्रोफ़ोन शुरू नहीं हो सका।" : "Could not start microphone.");
       }
+    }, 300); // 300ms post-TTS delay prevents iOS Safari mic hang
+  };
+
+  if(micBtn){
+    micBtn.onclick = () => {
+      if(_aiListening){
+        if(_aiRecorder && _aiRecorder.state === "recording"){
+          clearTimeout(_aiRecTimer);
+          _aiRecorder.stop();
+          return;
+        }
+        aiStopListen();
+        micBtn.classList.remove("listening");
+        renderStatusNote();
+        return;
+      }
+      aiStopSpeak();
+
+      // Prefer MediaRecorder -> /api/ai/stt (works reliably on both Android Chrome & iOS Safari)
+      const useCloudStt = location.protocol !== "file:" && isMediaRecorderSupported() && (_aiServerReady !== false);
+      if(!useCloudStt){
+        startBrowserSpeechFallback();
+        return;
+      }
+      navigator.mediaDevices.getUserMedia({audio: true})
+        .then(stream => {
+          _aiRecStream = stream;
+          const picked = pickRecorderMime();
+          const opts = picked.mime ? {mimeType: picked.mime} : undefined;
+          const rec = opts ? new MediaRecorder(stream, opts) : new MediaRecorder(stream);
+          _aiRecorder = rec;
+          _aiListening = true;
+          const chunks = [];
+          rec.ondataavailable = (ev) => { if(ev.data && ev.data.size > 0) chunks.push(ev.data); };
+          rec.onstop = () => {
+            _aiListening = false;
+            clearTimeout(_aiRecTimer);
+            micBtn.classList.remove("listening");
+            try{ stream.getTracks().forEach(t => t.stop()); }catch(e){}
+            _aiRecStream = null;
+            _aiRecorder = null;
+            if(!chunks.length){ renderStatusNote(); return; }
+            const mimeOut = (rec.mimeType || picked.mime || "audio/webm").split(";")[0];
+            const blob = new Blob(chunks, {type: mimeOut});
+            const ext = mimeOut.includes("mp4") ? ".m4a" : (mimeOut.includes("ogg") ? ".ogg" : ".webm");
+            renderStatusNote(isHi ? "⏳ आवाज़ समझ रहा हूँ..." : "⏳ Transcribing voice...");
+            const fd = new FormData();
+            fd.append("audio", blob, "clip" + ext);
+            fd.append("lang", state.aiLang);
+            fetch("/api/ai/stt", {method: "POST", body: fd})
+              .then(r => r.json().then(j => ({ok: r.ok, j})))
+              .then(({ok, j}) => {
+                renderStatusNote();
+                if(ok && j && j.ok && j.text){
+                  _aiServerReady = true;
+                  ask(j.text);
+                }else if(j && j.fallback){
+                  if(j.reason === "no_key") _aiServerReady = false;
+                  renderStatusNote(isHi ? "क्लाउड माइक उपलब्ध नहीं — ब्राउज़र माइक के लिए दोबारा टैप करें।" : "Cloud mic busy — tap mic again to use device mic.");
+                }else{
+                  renderStatusNote((j && j.error) || (isHi ? "आवाज़ साफ सुनाई नहीं दी — दोबारा बोलें।" : "Could not hear clearly — try again."));
+                }
+              })
+              .catch(() => {
+                renderStatusNote(isHi ? "ऑफ़लाइन — ब्राउज़र माइक के लिए दोबारा टैप करें।" : "Offline — tap mic again for device voice.");
+              });
+          };
+          rec.start();
+          micBtn.classList.add("listening");
+          renderStatusNote(isHi ? "🎙 रिकॉर्डिंग चालू (रोकने के लिए दोबारा दबाएं, अधिकतम 10s)..." : "🎙 Recording... tap mic to stop (max 10s)");
+          _aiRecTimer = setTimeout(() => {
+            if(_aiRecorder && _aiRecorder.state === "recording") _aiRecorder.stop();
+          }, 10000);
+        })
+        .catch(() => {
+          startBrowserSpeechFallback();
+        });
     };
   }
 
