@@ -1423,6 +1423,346 @@ body.dark .notice-card.unread{border-left-color:var(--bad)}
 }
 body.dark .seen-list{background:#0c1524;border-color:#2c3e5a}
 
+/* ============================================================================
+   UI PASS 1 OF 3 — MINIMAL INDUSTRIAL NAVY DESIGN SYSTEM (PURE CSS VARIABLES)
+   Brand Navy: #0c233c | Surface Cards: #132d4a | Radius: 12px | 1px Borders
+   ============================================================================ */
+:root{
+  --bg:#0c233c;
+  --bg-deep:#08192c;
+  --card:#132d4a;
+  --card-elev:#183759;
+  --text:#f1f5f9;
+  --muted:#94adc7;
+  --line:rgba(148,173,199,.18);
+  --line-strong:rgba(148,173,199,.28);
+  --brand:#f8fafc;
+  --navy:#0c233c;
+  --teal:#14b8a6;
+  --teal-dark:#2dd4bf;
+  --teal-soft:rgba(20,184,166,.16);
+  --accent:#38bdf8;
+  --accent-soft:rgba(56,189,248,.14);
+  --ok:#10b981;
+  --ok-bg:rgba(16,185,129,.16);
+  --warn:#f59e0b;
+  --warn-bg:rgba(245,158,11,.16);
+  --bad:#fb7185;
+  --bad-bg:rgba(251,113,133,.16);
+  --input:#0a1d33;
+  --radius:12px;
+  --shadow:0 4px 18px rgba(4,12,24,.28);
+
+  /* Soft-Tinted Industrial Module Badge Tokens */
+  --badge-steel-fg:#38bdf8;   --badge-steel-bg:rgba(56,189,248,.14);
+  --badge-amber-fg:#f59e0b;   --badge-amber-bg:rgba(245,158,11,.15);
+  --badge-emerald-fg:#10b981; --badge-emerald-bg:rgba(16,185,129,.15);
+  --badge-violet-fg:#a78bfa;  --badge-violet-bg:rgba(167,139,250,.15);
+  --badge-cyan-fg:#22d3ee;    --badge-cyan-bg:rgba(34,211,238,.15);
+  --badge-rose-fg:#fb7185;    --badge-rose-bg:rgba(251,113,133,.15);
+  --badge-slate-fg:#cbd5e1;   --badge-slate-bg:rgba(148,163,184,.15);
+}
+
+html,body{
+  background:var(--bg)!important;
+  color:var(--text)!important;
+}
+body.has-bottom-nav{
+  padding-bottom:calc(74px + env(safe-area-inset-bottom,0px));
+}
+.wrap{max-width:760px;margin:0 auto;padding:12px 12px 16px}
+
+/* Surface Cards, Inputs, Tables & Controls */
+.card,.kpi,.flow-step,.item-row,.modal-box,.submit-pop-card,.install-banner,
+.ops-card,.cmp-card,.lv-card,.notice-card,.cmd-card,.att-staff-row,.mod-row{
+  background:var(--card)!important;
+  border:1px solid var(--line)!important;
+  border-radius:var(--radius)!important;
+  color:var(--text)!important;
+  box-shadow:var(--shadow);
+}
+.card{padding:14px;margin-bottom:10px}
+.card.extra{background:rgba(20,184,166,.08)!important;border:1px dashed rgba(45,212,191,.45)!important}
+.flow-box,.qty-chip,.switch-row,.profile-photo-row,.mod-subtoggle,.att-cfg-panel,
+.att-coords-box,.ba-box,.seen-list,.photo-drop,.ai-chat-box,.ai-lang-seg{
+  background:var(--input)!important;
+  border:1px solid var(--line)!important;
+  border-radius:10px;
+}
+input,select,textarea{
+  background:var(--input)!important;
+  border:1px solid var(--line-strong)!important;
+  border-radius:10px!important;
+  color:var(--text)!important;
+}
+input:focus,select:focus,textarea:focus{
+  background:#08192c!important;
+  border-color:var(--teal)!important;
+  box-shadow:0 0 0 3px rgba(20,184,166,.2)!important;
+}
+input[readonly]{background:rgba(15,35,58,.75)!important;color:#94adc7!important}
+input::placeholder,textarea::placeholder{color:#7f9ab8!important;opacity:1}
+select option{background:#0c233c;color:#f1f5f9}
+
+button:not(.teal):not(.primary):not(.ok):not(.bad):not(.top-icon-btn):not(.bnav-btn):not(.link-btn):not(.more-tile):not(.prof-item):not(.ai-lang-btn):not(.shop-tab-btn):not(.subtab-btn):not(.bnav-btn){
+  background:var(--card-elev);
+  border:1px solid var(--line-strong);
+  color:var(--text);
+  border-radius:10px;
+}
+button.teal{background:linear-gradient(135deg,#0d9488 0%,#0f766e 100%);border:0;color:#fff!important;border-radius:10px}
+button.primary{background:linear-gradient(135deg,#0284c7 0%,#0369a1 100%);border:0;color:#fff!important;border-radius:10px}
+button.ok{background:var(--ok-bg);border:1px solid rgba(16,185,129,.4);color:#6ee7b7!important}
+button.bad{background:var(--bad-bg);border:1px solid rgba(251,113,133,.4);color:#fda4af!important}
+button.ghost{background:transparent;border:1px dashed var(--line-strong);color:var(--teal-dark)}
+
+h2,.item-title,.flow-name,.flow-box b,.kpi b,.qty-chip,.install-banner-title,
+.submit-pop-title,.cmd-val,.mod-title,.att-punch-time{color:#f8fafc!important}
+label,.muted,.item-meta,.kpi small,.flow-box small,.menu-sec,.submit-pop-sub,.cmd-lbl,.cmd-sub,.mod-desc{color:var(--muted)!important}
+.pill{background:rgba(148,173,199,.12);border:1px solid var(--line);color:#e2e8f0;border-radius:999px}
+.pill.ok{background:var(--ok-bg);border-color:rgba(16,185,129,.35);color:#6ee7b7}
+.pill.warn{background:var(--warn-bg);border-color:rgba(245,158,11,.35);color:#fcd34d}
+.pill.bad{background:var(--bad-bg);border-color:rgba(251,113,133,.35);color:#fda4af}
+.pill.teal,.compact-stat{background:var(--teal-soft);border-color:rgba(45,212,191,.35);color:#5eead4}
+.progress-bar{background:rgba(148,173,199,.16)}
+.progress-fill{background:linear-gradient(90deg,#14b8a6,#38bdf8)}
+.toast.ok{background:rgba(16,185,129,.18);border:1px solid rgba(16,185,129,.4);color:#6ee7b7}
+.toast.warn{background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.4);color:#fcd34d}
+.toast.err{background:rgba(251,113,133,.18);border:1px solid rgba(251,113,133,.4);color:#fda4af}
+.subtab-btn{background:var(--card);border:1px solid var(--line);color:var(--muted);border-radius:10px}
+.subtab-btn.active{background:var(--teal);border-color:var(--teal);color:#fff!important}
+.shop-tab-btn{background:var(--card);border:1px solid var(--line);color:var(--muted);border-radius:10px}
+.shop-tab-btn.active{background:var(--teal);border-color:transparent;color:#fff!important}
+table.tbl th{background:#0e2742;color:#cbd5e1;border-bottom:1px solid var(--line)}
+table.tbl td{color:#f1f5f9;border-bottom:1px solid var(--line)}
+table.mx-tbl{background:#0f253e;border-color:#2b4768;color:#e2e8f0}
+table.mx-tbl td{border-color:#233d5c;color:#e2e8f0}
+table.mx-tbl tbody tr:nth-child(even){background:#132d4a}
+table.mx-tbl tr.mx-total td{background:#183759;color:#ffffff;border-color:#3a5c84}
+table.mx-tbl td.mx-lot,table.mx-tbl td.mx-mod{color:#f8fafc}
+.att-punch-hero{background:linear-gradient(180deg,#132d4a 0%,rgba(20,184,166,.12) 100%)!important;border:1px solid rgba(45,212,191,.35)!important;border-radius:12px!important}
+.auth-choice-btn.reg{background:rgba(20,184,166,.15);border:1px solid rgba(45,212,191,.4);color:#5eead4}
+.link-btn{color:#5eead4}
+.mod-key{background:var(--input);border-color:var(--line);color:#94adc7}
+.tgl-track{background:#274466}
+
+/* Strict Minimal Top Bar (Max 54px, Single Clean Row, 2 Areas Only) */
+.app-bar{
+  position:sticky;top:0;z-index:50;
+  background:rgba(12,35,60,.94)!important;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  height:calc(54px + env(safe-area-inset-top,0px));
+  max-height:calc(54px + env(safe-area-inset-top,0px));
+  min-height:calc(54px + env(safe-area-inset-top,0px));
+  padding:env(safe-area-inset-top,0px) calc(14px + env(safe-area-inset-right,0px)) 0 calc(14px + env(safe-area-inset-left,0px));
+  border-bottom:1px solid var(--line);
+  box-shadow:0 2px 12px rgba(4,12,24,.32);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+.top-brand-mark{
+  width:28px;height:28px;border-radius:8px;flex:0 0 auto;
+  background:linear-gradient(135deg,#14b8a6 0%,#0284c7 100%);
+  color:#fff;display:inline-flex;align-items:center;justify-content:center;
+  box-shadow:0 2px 8px rgba(20,184,166,.3);
+}
+.bar-screen{font-size:15.5px;font-weight:800;letter-spacing:-.015em;color:#f8fafc}
+.top-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto;position:relative}
+.top-icon-btn{
+  width:36px;height:36px;min-width:36px;padding:0;border-radius:50%;
+  background:#132d4a;border:1px solid var(--line-strong);
+  color:#e2e8f0;display:inline-flex;align-items:center;justify-content:center;
+  cursor:pointer;position:relative;font-size:13px;font-weight:800;
+  transition:background .16s ease,border-color .16s ease,transform .1s ease;
+}
+.top-icon-btn:hover{background:#193a5e;border-color:rgba(45,212,191,.55);color:#5eead4}
+.top-icon-btn:active{transform:scale(.94)}
+.top-icon-btn.ai-btn{color:#5eead4;border-color:rgba(45,212,191,.35)}
+.top-icon-btn.prof-btn{background:linear-gradient(135deg,#183b61,#132d4a);color:#f8fafc}
+.top-icon-btn .top-dot{
+  position:absolute;top:1px;right:1px;width:9px;height:9px;border-radius:50%;
+  background:#fb7185;border:2px solid #0c233c;
+}
+
+/* Profile Dropdown Menu */
+.prof-backdrop{position:fixed;inset:0;z-index:74;background:transparent}
+.prof-dropdown{
+  position:fixed;top:calc(58px + env(safe-area-inset-top,0px));right:12px;z-index:75;
+  width:min(270px,calc(100vw - 24px));
+  background:#132d4a;border:1px solid var(--line-strong);border-radius:12px;
+  box-shadow:0 16px 40px rgba(4,12,24,.55);overflow:hidden;
+  animation:modalPop .15s ease;
+}
+.prof-dd-hd{
+  padding:12px 14px;background:#0e2540;border-bottom:1px solid var(--line);
+}
+.prof-dd-name{font-size:14px;font-weight:800;color:#f8fafc;line-height:1.25}
+.prof-dd-meta{font-size:11.5px;color:#94adc7;margin-top:3px}
+.prof-dd-body{padding:6px}
+.prof-item{
+  width:100%;height:38px;padding:0 10px;border:0;border-radius:8px;
+  background:transparent;color:#e2e8f0;font-size:13px;font-weight:600;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  cursor:pointer;text-align:left;
+}
+.prof-item:hover{background:rgba(148,173,199,.12)}
+.prof-item-l{display:flex;align-items:center;gap:9px}
+.prof-item.danger{color:#fda4af}
+.prof-item.danger:hover{background:rgba(251,113,133,.14)}
+.prof-sep{height:1px;background:var(--line);margin:5px 4px}
+
+/* Soft-Tinted Rounded Square Module Icon Badge (36px x 36px, radius 10px) */
+.mod-badge{
+  width:36px;height:36px;border-radius:10px;flex:0 0 auto;
+  display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid transparent;
+}
+.mod-badge.steel{background:var(--badge-steel-bg);color:var(--badge-steel-fg);border-color:rgba(56,189,248,.22)}
+.mod-badge.amber{background:var(--badge-amber-bg);color:var(--badge-amber-fg);border-color:rgba(245,158,11,.22)}
+.mod-badge.emerald{background:var(--badge-emerald-bg);color:var(--badge-emerald-fg);border-color:rgba(16,185,129,.22)}
+.mod-badge.violet{background:var(--badge-violet-bg);color:var(--badge-violet-fg);border-color:rgba(167,139,250,.22)}
+.mod-badge.cyan{background:var(--badge-cyan-bg);color:var(--badge-cyan-fg);border-color:rgba(34,211,238,.22)}
+.mod-badge.rose{background:var(--badge-rose-bg);color:var(--badge-rose-fg);border-color:rgba(251,113,133,.22)}
+.mod-badge.slate{background:var(--badge-slate-bg);color:var(--badge-slate-fg);border-color:rgba(148,163,184,.22)}
+
+/* Clean 4-Item Fixed Bottom Navigation Bar */
+.bottom-nav{
+  background:rgba(12,35,60,.96)!important;
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-top:1px solid var(--line)!important;
+  box-shadow:0 -4px 20px rgba(4,12,24,.38)!important;
+  display:grid;grid-template-columns:repeat(4,1fr);
+  padding:5px 6px calc(6px + env(safe-area-inset-bottom,0px));
+  gap:2px;
+}
+.bottom-nav.cols-3{grid-template-columns:repeat(3,1fr)}
+.bnav-btn{
+  background:transparent!important;border:0!important;height:auto;padding:5px 2px 4px;
+  color:#8ea7c2;font-size:11px;font-weight:700;gap:3px;position:relative;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+.bnav-btn::before{
+  content:"";position:absolute;top:-5px;left:50%;width:28px;height:3px;
+  border-radius:999px;background:#2dd4bf;
+  transform:translateX(-50%) scaleX(0);opacity:0;
+  transition:transform .22s cubic-bezier(.34,1.56,.64,1),opacity .18s ease;
+}
+.bnav-btn.active{color:#2dd4bf!important}
+.bnav-btn.active::before{transform:translateX(-50%) scaleX(1);opacity:1}
+.bnav-btn .bn-ic-pill{
+  width:42px;height:28px;border-radius:10px;background:transparent!important;
+  box-shadow:none!important;
+  display:inline-flex;align-items:center;justify-content:center;
+  transition:background .18s ease,color .18s ease,transform .15s ease;
+}
+.bnav-btn.active .bn-ic-pill{background:rgba(45,212,191,.16)!important;color:#2dd4bf!important}
+.bnav-btn .bn-dot{
+  position:absolute;top:4px;right:calc(50% - 17px);
+  min-width:16px;height:16px;padding:0 4px;border-radius:999px;
+  background:#ef4444;color:#fff;font-size:9.5px;font-weight:800;
+  display:inline-flex;align-items:center;justify-content:center;
+  border:2px solid #0c233c;
+}
+
+/* More 3-Column Icon-Badge App Drawer (Bottom Sheet) */
+.more-bg{
+  position:fixed;inset:0;z-index:85;
+  background:rgba(5,14,26,.62);backdrop-filter:blur(3px);
+  display:flex;align-items:flex-end;justify-content:center;
+  padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));
+  animation:fadeIn .15s ease;
+}
+.more-sheet{
+  width:100%;max-width:520px;max-height:82vh;overflow-y:auto;
+  background:#132d4a;border:1px solid var(--line-strong);border-radius:16px;
+  padding:14px;box-shadow:0 20px 54px rgba(4,12,24,.6);
+  animation:pageFadeUp .2s cubic-bezier(.22,1,.36,1);
+}
+.more-hd{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line);
+}
+.more-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:8px;
+}
+.more-tile{
+  background:#0f253e;border:1px solid var(--line);border-radius:12px;
+  padding:11px 6px 10px;cursor:pointer;height:auto;position:relative;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  text-align:center;color:#e2e8f0;font-size:11.5px;font-weight:700;line-height:1.2;
+  transition:border-color .16s ease,background .16s ease,transform .1s ease;
+}
+.more-tile:hover{border-color:rgba(45,212,191,.55);background:#173659}
+.more-tile:active{transform:scale(.97)}
+.more-tile.active{border-color:#2dd4bf;background:rgba(20,184,166,.16);color:#5eead4}
+.more-tile-badge{
+  position:absolute;top:6px;right:6px;
+  font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:999px;
+  background:#ef4444;color:#fff;
+}
+.more-tile-badge.warn{background:#f59e0b;color:#0c233c}
+.more-tile-badge.ok{background:#10b981;color:#0c233c}
+.more-sec-lbl{
+  font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;
+  color:var(--muted);margin:12px 2px 7px;
+}
+.more-exports{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:4px}
+
+/* Clutter-Free Home Screen — 3 Clean Blocks */
+.att-bar-single{
+  background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:10px 12px;margin-bottom:10px;box-shadow:var(--shadow);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+.att-bar-l{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.att-bar-title{font-size:13.5px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.att-bar-sub{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.cmd-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-bottom:10px}
+@media (max-width:380px){.cmd-grid{grid-template-columns:1fr}}
+.cmd-card{
+  padding:12px!important;border-left-width:1px!important;
+  border-color:var(--line)!important;gap:8px;
+}
+.cmd-card:hover{border-color:rgba(45,212,191,.5)!important}
+.cmd-card-row{display:flex;align-items:center;gap:10px}
+.cmd-card-meta{min-width:0;flex:1}
+.cmd-card-lbl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmd-card-val{font-size:16px;font-weight:800;color:#f8fafc;font-variant-numeric:tabular-nums;margin-top:2px;line-height:1.2}
+.cmd-card-sub{font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Compact 4-Stage Process Flow Block on Home */
+.home-flow-card{
+  background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:12px;margin-bottom:10px;box-shadow:var(--shadow);
+}
+.home-flow-list{display:flex;flex-direction:column;gap:6px}
+.home-flow-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:9px 10px;border-radius:10px;background:#0f253e;border:1px solid var(--line);
+  cursor:pointer;transition:border-color .15s ease,background .15s ease;
+}
+.home-flow-row:hover{border-color:rgba(45,212,191,.5);background:#173659}
+.home-flow-row.bottleneck{border-left:3px solid var(--bad)}
+.home-flow-l{display:flex;align-items:center;gap:10px;min-width:0}
+.home-flow-r{text-align:right;flex:0 0 auto;font-variant-numeric:tabular-nums}
+
+/* Production Switcher Row (4 Shops + WIP Handover Pill) */
+.prod-bar-wrap{margin-bottom:10px}
+.prod-wip-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+.prod-wip-pill{
+  display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;
+  border-radius:999px;background:var(--badge-cyan-bg);border:1px solid rgba(34,211,238,.35);
+  color:#22d3ee;font-size:12px;font-weight:700;cursor:pointer;
+}
+.prod-wip-pill.active{background:#0891b2;border-color:#22d3ee;color:#fff}
+
+/* Hide redundant floating AI FAB on authenticated screens (now cleanly in Top Bar) */
+body.has-bottom-nav .ai-fab{display:none!important}
+
+@media print{
+  html,body{background:#fff!important;color:#111!important}
+  .card,.home-flow-card,.cmd-card{background:#fff!important;color:#111!important;border-color:#bbb!important;box-shadow:none!important}
+}
+
 </style>
 </head>
 <body>
@@ -1661,59 +2001,84 @@ function logoSvg(size=30){
   return `<img src="${LOGO_DATA_URI}" alt="Triveni Almirah" style="height:${h}px;width:auto;max-width:${Math.round(h*2.6)}px;object-fit:contain;background:#fff;padding:3px 6px;border-radius:8px;flex:0 0 auto;display:block;box-shadow:0 1px 4px rgba(0,0,0,.15)">`;
 }
 
-/* Interactive Vector SVG Icon System (Offline-Ready, Duotone, Micro-Animated) */
+/* Clean Lucide/Feather Inline SVG Icon System (Zero Emojis) */
 const APP_ICONS = {
-  home: `<path class="ic-fill" d="M4 10.5L12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/>`,
-  shops: `<path class="ic-fill" d="M3 20V10l5 3V10l5 3V7h8v13z"/><path d="M3 20V10l5 3V10l5 3V7h8v13H3z"/><path d="M17 7V3h2v4"/><path d="M8 16h2"/><path d="M14 16h2"/>`,
-  mc: `<circle class="ic-fill" cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.6"/>`,
-  fab: `<path class="ic-fill" d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.1-3.1a5.5 5.5 0 0 1-7.4 7.4l-6.6 6.6a2.1 2.1 0 1 1-3-3l6.6-6.6a5.5 5.5 0 0 1 7.4-7.4z"/><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.1-3.1a5.5 5.5 0 0 1-7.4 7.4l-6.6 6.6a2.1 2.1 0 1 1-3-3l6.6-6.6a5.5 5.5 0 0 1 7.4-7.4z"/>`,
-  nc: `<path class="ic-fill" d="M12 3.2C12 3.2 6 10 6 14.2a6 6 0 0 0 12 0C18 10 12 3.2 12 3.2z"/><path d="M12 3.2C12 3.2 6 10 6 14.2a6 6 0 0 0 12 0C18 10 12 3.2 12 3.2z"/><path d="M9.5 14.8a2.6 2.6 0 0 0 2.5 2.4"/>`,
-  fit: `<rect class="ic-fill" x="4" y="3" width="16" height="18" rx="2"/><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18"/><path d="M9.2 10.5v3"/><path d="M14.8 10.5v3"/>`,
-  lots: `<rect class="ic-fill" x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v2a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V4z"/><path d="M9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3"/><path d="M9 12h6M9 16h4"/>`,
-  stock: `<path class="ic-fill" d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/><path d="M8 5.25l8 4.5"/>`,
-  targets: `<circle class="ic-fill" cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>`,
-  members: `<circle class="ic-fill" cx="9" cy="8" r="3.5"/><circle cx="9" cy="8" r="3.5"/><path d="M3 19.5c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="16.8" cy="9.2" r="2.5"/><path d="M16.8 14.5c2.2.2 4.2 1.6 4.2 4.5"/>`,
-  reports: `<rect class="ic-fill" x="4" y="13" width="3.5" height="7" rx="1"/><rect class="ic-fill" x="10.2" y="9" width="3.5" height="11" rx="1"/><rect class="ic-fill" x="16.5" y="5" width="3.5" height="15" rx="1"/><path d="M4 20h16"/><rect x="4" y="13" width="3.5" height="7" rx="1"/><rect x="10.2" y="9" width="3.5" height="11" rx="1"/><rect x="16.5" y="5" width="3.5" height="15" rx="1"/>`,
-  admin: `<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle class="ic-fill" cx="9" cy="6" r="2.2"/><circle cx="9" cy="6" r="2.2"/><circle class="ic-fill" cx="15" cy="12" r="2.2"/><circle cx="15" cy="12" r="2.2"/><circle class="ic-fill" cx="10" cy="18" r="2.2"/><circle cx="10" cy="18" r="2.2"/>`,
-  wip: `<path class="ic-fill" d="M4 7h12l-3-3M20 17H8l3 3"/><path d="M4 7h15"/><path d="M15 3l4 4-4 4"/><path d="M20 17H5"/><path d="M9 13l-4 4 4 4"/>`,
-  backup: `<path class="ic-fill" d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><circle cx="12" cy="10" r="2.2"/><path d="M8.5 16c.6-1.8 2-2.8 3.5-2.8s2.9 1 3.5 2.8"/>`,
-  qc: `<circle class="ic-fill" cx="11" cy="11" r="7"/><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/><path d="M8.2 11.2l2 2 3.8-4"/>`,
-  handover: `<rect class="ic-fill" x="4" y="3.5" width="16" height="17" rx="2"/><rect x="4" y="3.5" width="16" height="17" rx="2"/><line x1="8" y1="8.5" x2="16" y2="8.5"/><line x1="8" y1="12.5" x2="16" y2="12.5"/><line x1="8" y1="16.5" x2="12.5" y2="16.5"/>`,
-  notices: `<path class="ic-fill" d="M4 10v4h3.5l5.5 4V6L7.5 10z"/><path d="M4 10v4h3.5l5.5 4V6L7.5 10H4z"/><path d="M16.5 8.5a4.5 4.5 0 0 1 0 7"/><path d="M19 6a8 8 0 0 1 0 12"/>`,
-  downtime: `<circle class="ic-fill" cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.8 1.8"/><path d="M9.5 2.5h5"/><path d="M12 2.5V5"/>`,
-  leave: `<rect class="ic-fill" x="3.5" y="5" width="17" height="15.5" rx="2.5"/><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><line x1="8" y1="2.8" x2="8" y2="6.6"/><line x1="16" y1="2.8" x2="16" y2="6.6"/><line x1="3.5" y1="10" x2="20.5" y2="10"/><path d="M9.2 14.8l2 2 3.8-3.8"/>`,
-  attendance: `<path class="ic-fill" d="M12 2.5a6.8 6.8 0 0 0-6.8 6.8c0 4.9 6.8 12.2 6.8 12.2s6.8-7.3 6.8-12.2A6.8 6.8 0 0 0 12 2.5z"/><path d="M12 2.5a6.8 6.8 0 0 0-6.8 6.8c0 4.9 6.8 12.2 6.8 12.2s6.8-7.3 6.8-12.2A6.8 6.8 0 0 0 12 2.5z"/><circle cx="12" cy="9.3" r="2.4"/>`,
-  complaints: `<path class="ic-fill" d="M12 3L2.5 19.5a1.2 1.2 0 0 0 1.04 1.8h16.92a1.2 1.2 0 0 0 1.04-1.8L12 3z"/><path d="M12 3L2.5 19.5a1.2 1.2 0 0 0 1.04 1.8h16.92a1.2 1.2 0 0 0 1.04-1.8L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17.2" r="0.9" fill="currentColor"/>`,
-  modules: `<rect class="ic-fill" x="3" y="4" width="18" height="6.5" rx="3.25"/><rect x="3" y="4" width="18" height="6.5" rx="3.25"/><circle cx="15.5" cy="7.25" r="2" fill="currentColor"/><rect x="3" y="13.5" width="18" height="6.5" rx="3.25"/><circle cx="8.5" cy="16.75" r="2" fill="currentColor"/>`,
-  features: `<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle class="ic-fill" cx="15" cy="7" r="2.6"/><circle cx="15" cy="7" r="2.6"/><circle class="ic-fill" cx="9" cy="17" r="2.6"/><circle cx="9" cy="17" r="2.6"/>`,
-  roles: `<path class="ic-fill" d="M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6z"/><path d="M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6l7-3z"/><path d="M9 12l2 2 4-4"/>`,
-  fields: `<rect class="ic-fill" x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect class="ic-fill" x="13.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>`,
-  telegram: `<path class="ic-fill" d="M21 4L3 11.2l6.5 2.4L19 6.5l-7 8.8v4.7l3.2-3.2 4.3 2.7z"/><path d="M21 4L3 11.2l6.5 2.4L19 6.5l-7 8.8v4.7l3.2-3.2 4.3 2.7L21 4z"/>`,
-  ai: `<line class="wv1" x1="5" y1="9" x2="5" y2="15" stroke-width="2.4"/><line class="wv2" x1="9.5" y1="5" x2="9.5" y2="19" stroke-width="2.4"/><line class="wv3" x1="14.5" y1="7" x2="14.5" y2="17" stroke-width="2.4"/><line class="wv1" x1="19" y1="10" x2="19" y2="14" stroke-width="2.4"/>`,
-  logs: `<circle class="ic-fill" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3.2 2"/>`,
-  data: `<ellipse class="ic-fill" cx="12" cy="6" rx="7.5" ry="3"/><ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V6"/><path d="M4.5 12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3"/>`,
-  bell: `<path class="ic-fill" d="M18 8a6 6 0 1 0-12 0c0 6-2.5 8-2.5 8h17S18 14 18 8z"/><path d="M18 8a6 6 0 1 0-12 0c0 6-2.5 8-2.5 8h17S18 14 18 8z"/><path d="M10.3 19.5a2 2 0 0 0 3.4 0"/>`,
-  sun: `<circle class="ic-fill" cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/>`,
-  moon: `<path class="ic-fill" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>`,
+  brand: `<rect x="4" y="3" width="16" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="9" y1="11" x2="9" y2="14"/><line x1="15" y1="11" x2="15" y2="14"/>`,
+  home: `<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/>`,
+  shops: `<path d="M3 20V10l5 3V10l5 3V7h8v13H3z"/><path d="M17 7V3h2v4"/><path d="M8 16h2"/><path d="M14 16h2"/>`,
+  mc: `<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>`,
+  fab: `<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.1-3.1a5.5 5.5 0 0 1-7.4 7.4l-6.6 6.6a2.1 2.1 0 1 1-3-3l6.6-6.6a5.5 5.5 0 0 1 7.4-7.4z"/>`,
+  nc: `<path d="M12 3.2C12 3.2 6 10 6 14.2a6 6 0 0 0 12 0C18 10 12 3.2 12 3.2z"/><path d="M9.5 14.8a2.6 2.6 0 0 0 2.5 2.4"/>`,
+  fit: `<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18"/><path d="M9.2 10.5v3"/><path d="M14.8 10.5v3"/>`,
+  lots: `<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v2a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V4z"/><path d="M9 12h6"/><path d="M9 16h4"/>`,
+  stock: `<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>`,
+  targets: `<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4"/>`,
+  members: `<circle cx="9" cy="8" r="3.5"/><path d="M3 19.5c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="16.8" cy="9.2" r="2.5"/><path d="M16.8 14.5c2.2.2 4.2 1.6 4.2 4.5"/>`,
+  reports: `<path d="M4 20h16"/><rect x="4" y="13" width="3.5" height="7" rx="1"/><rect x="10.2" y="9" width="3.5" height="11" rx="1"/><rect x="16.5" y="5" width="3.5" height="15" rx="1"/>`,
+  admin: `<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2.2"/><circle cx="15" cy="12" r="2.2"/><circle cx="10" cy="18" r="2.2"/>`,
+  wip: `<path d="M4 7h15"/><path d="M15 3l4 4-4 4"/><path d="M20 17H5"/><path d="M9 13l-4 4 4 4"/>`,
+  backup: `<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><circle cx="12" cy="10" r="2.2"/><path d="M8.5 16c.6-1.8 2-2.8 3.5-2.8s2.9 1 3.5 2.8"/>`,
+  qc: `<circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/><path d="M8.2 11.2l2 2 3.8-4"/>`,
+  handover: `<rect x="4" y="3.5" width="16" height="17" rx="2"/><line x1="8" y1="8.5" x2="16" y2="8.5"/><line x1="8" y1="12.5" x2="16" y2="12.5"/><line x1="8" y1="16.5" x2="12.5" y2="16.5"/>`,
+  notices: `<path d="M4 10v4h3.5l5.5 4V6L7.5 10H4z"/><path d="M16.5 8.5a4.5 4.5 0 0 1 0 7"/><path d="M19 6a8 8 0 0 1 0 12"/>`,
+  downtime: `<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.8 1.8"/><path d="M9.5 2.5h5"/><path d="M12 2.5V5"/>`,
+  leave: `<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><line x1="8" y1="2.8" x2="8" y2="6.6"/><line x1="16" y1="2.8" x2="16" y2="6.6"/><line x1="3.5" y1="10" x2="20.5" y2="10"/><path d="M9.2 14.8l2 2 3.8-3.8"/>`,
+  attendance: `<path d="M12 2.5a6.8 6.8 0 0 0-6.8 6.8c0 4.9 6.8 12.2 6.8 12.2s6.8-7.3 6.8-12.2A6.8 6.8 0 0 0 12 2.5z"/><circle cx="12" cy="9.3" r="2.4"/>`,
+  complaints: `<path d="M12 3L2.5 19.5a1.2 1.2 0 0 0 1.04 1.8h16.92a1.2 1.2 0 0 0 1.04-1.8L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17.2" r="0.8"/>`,
+  more: `<rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/>`,
+  modules: `<rect x="3" y="4" width="18" height="6.5" rx="3.25"/><circle cx="15.5" cy="7.25" r="1.8"/><rect x="3" y="13.5" width="18" height="6.5" rx="3.25"/><circle cx="8.5" cy="16.75" r="1.8"/>`,
+  features: `<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/>`,
+  roles: `<path d="M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6l7-3z"/><path d="M9 12l2 2 4-4"/>`,
+  fields: `<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>`,
+  telegram: `<path d="M21 4L3 11.2l6.5 2.4L19 6.5l-7 8.8v4.7l3.2-3.2 4.3 2.7L21 4z"/>`,
+  ai: `<path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="9" y1="21" x2="15" y2="21"/>`,
+  sparkle: `<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"/>`,
+  logs: `<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3.2 2"/>`,
+  data: `<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V6"/><path d="M4.5 12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3"/>`,
+  bell: `<path d="M18 8a6 6 0 1 0-12 0c0 6-2.5 8-2.5 8h17S18 14 18 8z"/><path d="M10.3 19.5a2 2 0 0 0 3.4 0"/>`,
+  sun: `<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/>`,
+  moon: `<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>`,
   menu: `<line x1="4" y1="6.5" x2="20" y2="6.5"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17.5" x2="15.5" y2="17.5"/>`,
-  pdf: `<path class="ic-fill" d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/><path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M9 13h6M9 17h4"/>`,
+  refresh: `<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>`,
+  pdf: `<path d="M14 3v5h5"/><path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M9 13h6M9 17h4"/>`,
   download: `<path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M4.5 19.5h15"/>`,
-  printer: `<path class="ic-fill" d="M7 15h10v6H7z"/><path d="M7 8V4h10v4"/><path d="M6 17H4.5A1.5 1.5 0 0 1 3 15.5v-5A2.5 2.5 0 0 1 5.5 8h13A2.5 2.5 0 0 1 21 10.5v5a1.5 1.5 0 0 1-1.5 1.5H17"/><rect x="7" y="14" width="10" height="7" rx="1"/>`,
-  install: `<rect class="ic-fill" x="6" y="2.5" width="12" height="19" rx="2.5"/><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 8v6"/><path d="M9.5 11.5L12 14l2.5-2.5"/><path d="M10.5 18.5h3"/>`,
-  profile: `<circle class="ic-fill" cx="12" cy="8.5" r="3.8"/><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c0-3.4 3.4-5.5 7.5-5.5s7.5 2.1 7.5 5.5"/>`,
-  key: `<circle class="ic-fill" cx="8" cy="14" r="4"/><circle cx="8" cy="14" r="4"/><path d="M11 11l8.5-8.5"/><path d="M16.5 5.5l2.5 2.5"/><path d="M14 8l2 2"/>`,
+  printer: `<path d="M7 8V4h10v4"/><path d="M6 17H4.5A1.5 1.5 0 0 1 3 15.5v-5A2.5 2.5 0 0 1 5.5 8h13A2.5 2.5 0 0 1 21 10.5v5a1.5 1.5 0 0 1-1.5 1.5H17"/><rect x="7" y="14" width="10" height="7" rx="1"/>`,
+  install: `<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 8v6"/><path d="M9.5 11.5L12 14l2.5-2.5"/><path d="M10.5 18.5h3"/>`,
+  profile: `<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c0-3.4 3.4-5.5 7.5-5.5s7.5 2.1 7.5 5.5"/>`,
+  key: `<circle cx="8" cy="14" r="4"/><path d="M11 11l8.5-8.5"/><path d="M16.5 5.5l2.5 2.5"/><path d="M14 8l2 2"/>`,
   logout: `<path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10"/><path d="M15 8l4 4-4 4"/><path d="M9 12h10"/>`,
-  check: `<circle class="ic-fill" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.8-4.8"/>`,
-  pending: `<circle class="ic-fill" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 1.8"/>`,
-  active: `<path class="ic-fill" d="M13 2L4.5 13.5H12L11 22l8.5-11.5H12z"/><path d="M13 2L4.5 13.5H12L11 22l8.5-11.5H12L13 2z"/>`,
-  inbox: `<path class="ic-fill" d="M4 13l2-8h12l2 8v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13l2-8h12l2 8v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-6z"/><path d="M4 13h5l1.5 2.5h3L15 13h5"/>`
+  check: `<circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.8-4.8"/>`,
+  pending: `<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 1.8"/>`,
+  active: `<path d="M13 2L4.5 13.5H12L11 22l8.5-11.5H12L13 2z"/>`,
+  inbox: `<path d="M4 13l2-8h12l2 8v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-6z"/><path d="M4 13h5l1.5 2.5h3L15 13h5"/>`,
+  camera: `<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>`,
+  image: `<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>`,
+  pin: `<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>`,
+  eye: `<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/>`,
+  volume: `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>`,
+  mute: `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>`,
+  thumbUp: `<path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/>`,
+  thumbDown: `<path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/>`,
+  trash: `<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>`,
+  lock: `<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>`,
+  link: `<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>`,
+  search: `<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>`
 };
 
-function appIcon(name, size=18, cls=""){
+function appIcon(name, size=20, cls=""){
   const path = APP_ICONS[name] || APP_ICONS.home;
-  const autoCls = (name === "mc" ? "ic-gear" : (name === "ai" ? "ic-wave" : (name === "sun" || name === "moon" ? "ic-theme" : "")));
-  const fullCls = ["ui-ic", autoCls, cls].filter(Boolean).join(" ");
-  return `<span class="${fullCls}" aria-hidden="true"><svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg></span>`;
+  const fullCls = ["ui-ic", cls].filter(Boolean).join(" ");
+  return `<span class="${fullCls}" aria-hidden="true"><svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${path}</svg></span>`;
+}
+
+function modIconBadge(name, accent="steel", size=20){
+  return `<span class="mod-badge ${esc(accent)}" aria-hidden="true">${appIcon(name, size)}</span>`;
+}
+
+function userInitials(u){
+  const parts = String((u && (u.name || u.loginId)) || "U").trim().split(/\s+/).filter(Boolean);
+  if(parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  return (parts[0] || "U").slice(0, 2).toUpperCase();
 }
 
 function renderShopSubtabs(activeShopKey){
@@ -1723,14 +2088,26 @@ function renderShopSubtabs(activeShopKey){
     ["nc",  "nc",  "3. Coating"],
     ["fit", "fit", "4. Fitting"]
   ];
+  const wipOn = isModuleEnabled("wip_stage_handover");
   return `
-    <div class="shop-tabs no-print" role="tablist" aria-label="Production Shops">
-      ${items.map(([k, ic, lbl]) => `
-        <button type="button" role="tab" aria-selected="${activeShopKey===k}" class="shop-tab-btn ${activeShopKey===k?"active":""}" data-shoptab="${k}">
-          ${appIcon(ic, 20)}
-          <span>${esc(lbl)}</span>
-        </button>
-      `).join("")}
+    <div class="prod-bar-wrap no-print">
+      <div class="shop-tabs" role="tablist" aria-label="Production Shops">
+        ${items.map(([k, ic, lbl]) => `
+          <button type="button" role="tab" aria-selected="${activeShopKey===k}" class="shop-tab-btn ${activeShopKey===k?"active":""}" data-shoptab="${k}">
+            ${appIcon(ic, 20)}
+            <span>${esc(lbl)}</span>
+          </button>
+        `).join("")}
+      </div>
+      ${wipOn ? `
+        <div class="prod-wip-row">
+          <button type="button" class="prod-wip-pill ${activeShopKey==="wip"?"active":""}" data-shoptab="wip">
+            ${appIcon("wip", 16)}
+            <span>WIP Handover${state.pendingWipCount ? ` (${state.pendingWipCount} Pending)` : ""}</span>
+          </button>
+          <button type="button" class="sm" data-shoptab="lots">${appIcon("lots", 15)}<span>Lots</span></button>
+        </div>
+      ` : ""}
     </div>`;
 }
 
@@ -1813,6 +2190,8 @@ let state = {
   prevTab: "",
   tabAnim: "slide-right",
   menuOpen: false,
+  profileMenuOpen: false,
+  showHomeChart: false,
   showExtraForm: false,
   showEntries: false,
   showLotsList: false,
@@ -2094,7 +2473,7 @@ function playAlmirahOpenAnimation(userName){
         <div class="fp-main">Triveni Almirah</div>
       </div>
     </div>
-    <div class="almirah-tap-hint" id="almirahTapHint">👆 Tap anywhere on screen to open</div>`;
+    <div class="almirah-tap-hint" id="almirahTapHint">Tap anywhere on screen to open</div>`;
   document.body.appendChild(bg);
 
   let opened = false;
@@ -2205,7 +2584,7 @@ function openMandatoryLineModal(){
   bg.innerHTML = `
     <div class="modal-box" style="max-width:420px">
       <div class="card-hd" style="margin-bottom:6px">
-        <h2>🏭 Select Your Working Line</h2>
+        <h2>Select Your Working Line</h2>
         <span class="pill warn">Required</span>
       </div>
       <div class="muted" style="margin-bottom:12px">
@@ -2214,21 +2593,21 @@ function openMandatoryLineModal(){
       <div class="item-list" id="lineChoiceList">
         <button type="button" class="line-opt-btn" data-pickline="body">
           <div>
-            <div style="font-weight:800;font-size:14px">📦 Body Line Only</div>
+            <div style="font-weight:800;font-size:14px">Body Line Only</div>
             <div class="muted">Submit Body production reports</div>
           </div>
           <span class="pill">Body</span>
         </button>
         <button type="button" class="line-opt-btn" data-pickline="door">
           <div>
-            <div style="font-weight:800;font-size:14px">🚪 Door Line Only</div>
+            <div style="font-weight:800;font-size:14px">Door Line Only</div>
             <div class="muted">Submit Door production reports</div>
           </div>
           <span class="pill">Door</span>
         </button>
         <button type="button" class="line-opt-btn" data-pickline="both">
           <div>
-            <div style="font-weight:800;font-size:14px">⚙️ Both Lines (Body + Door)</div>
+            <div style="font-weight:800;font-size:14px">Both Lines (Body + Door)</div>
             <div class="muted">Submit both Body and Door reports</div>
           </div>
           <span class="pill">Both</span>
@@ -2464,7 +2843,7 @@ function triggerInstallApp(){
   bg.innerHTML = `
     <div class="modal-box">
       <div class="card-hd">
-        <h2>📲 Install Triveni Plant App</h2>
+        <h2>Install Triveni Plant App</h2>
         <button class="sm" id="instX">✕</button>
       </div>
       <div class="item-list">
@@ -2497,7 +2876,7 @@ function renderInstallBannerHtml(){
         </div>
       </div>
       <div class="install-banner-actions">
-        <button type="button" class="teal sm" id="btnInstallApp">📲 Install</button>
+        <button type="button" class="teal sm" id="btnInstallApp">${appIcon("install", 15)}<span>Install</span></button>
         <button type="button" class="sm" id="btnDismissInstall" title="Hide">✕</button>
       </div>
     </div>`;
@@ -2588,10 +2967,10 @@ function openNotificationsModal(activeTab="active"){
         ${canSysNotif
           ? (perm === "granted"
               ? `<span class="pill ok">✓ Device Alerts ON</span>`
-              : `<button class="teal sm" id="btnEnableSysNotif">🔔 Enable Device Alerts</button>`)
+              : `<button class="teal sm" id="btnEnableSysNotif">${appIcon("bell", 15)}<span>Enable Device Alerts</span></button>`)
           : `<span class="muted">Add to Home Screen for device alerts.</span>`}
         ${(!showingHistory && unread.length) ? `<button class="sm" id="btnMarkRead">✓ Mark All Read</button>` : ""}
-        ${(showingHistory && history.length) ? `<button class="bad sm" id="btnClearHistory">🗑 Delete History</button>` : ""}
+        ${(showingHistory && history.length) ? `<button class="bad sm" id="btnClearHistory">${appIcon("trash", 14)}<span>Delete History</span></button>` : ""}
       </div>
       <div style="overflow-y:auto;flex:1">
         ${list.length ? `
@@ -4061,7 +4440,7 @@ function openMyProfileModal(){
   bg.innerHTML = `
     <div class="modal-box" style="max-height:90vh;overflow-y:auto">
       <div class="card-hd">
-        <h2>👤 My Profile</h2>
+        <h2>My Profile</h2>
         <button class="sm" id="mpX">✕</button>
       </div>
 
@@ -4072,7 +4451,7 @@ function openMyProfileModal(){
           <div class="muted" style="margin-bottom:7px">Upload your own photo (auto-cropped)</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <label style="margin:0;cursor:pointer">
-              <span class="pill teal" style="height:30px;padding:0 11px;font-size:12px">📷 Choose Photo</span>
+              <span class="pill teal" style="height:30px;padding:0 11px;font-size:12px">${appIcon("camera", 14)}<span>Choose Photo</span></span>
               <input type="file" id="mpPhotoIn" accept="image/*" style="display:none">
             </label>
             <button type="button" class="bad sm" id="mpPhotoDel" style="${draftAvatar ? "" : "display:none"}">Remove</button>
@@ -4138,9 +4517,9 @@ function openMyProfileModal(){
       <div id="mpErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
       <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:14px;flex-wrap:wrap">
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button type="button" class="ghost sm" id="mpGoPwd">🔑 Change Password</button>
+          <button type="button" class="ghost sm" id="mpGoPwd">${appIcon("key", 14)}<span>Change Password</span></button>
           <a href="https://t.me/${TELEGRAM_BOT_USERNAME}?start=${encodeURIComponent(me.loginId)}" target="_blank" rel="noopener" style="text-decoration:none">
-            <button type="button" class="ghost sm" style="border-color:#0088cc;color:#0088cc">🔒 Link Private Telegram</button>
+            <button type="button" class="ghost sm" style="border-color:#38bdf8;color:#38bdf8">${appIcon("lock", 14)}<span>Link Private Telegram</span></button>
           </a>
         </div>
         <div style="display:flex;gap:8px">
@@ -4331,13 +4710,12 @@ function openChangePasswordModal(targetUserId){
 
 
 function isDarkMode(){
-  try{ return localStorage.getItem("triveni.ppc.theme") === "dark"; }catch(e){ return false; }
+  try{ return localStorage.getItem("triveni.ppc.theme") !== "light"; }catch(e){ return true; }
 }
 function applyTheme(){
-  const dark = isDarkMode();
-  document.body.classList.toggle("dark", dark);
+  document.body.classList.add("dark");
   const meta = document.querySelector('meta[name="theme-color"]');
-  if(meta) meta.setAttribute("content", dark ? "#0b1220" : "#0c233c");
+  if(meta) meta.setAttribute("content", "#0c233c");
 }
 function toggleDarkMode(){
   try{ localStorage.setItem("triveni.ppc.theme", isDarkMode() ? "light" : "dark"); }catch(e){}
@@ -4354,10 +4732,12 @@ function render(){
   if(!state.user){
     const authHeader = `
       <div class="app-bar">
-        <div class="bar-left">${logoSvg(30)}<div class="bar-titles"><div class="bar-screen">${esc(COMPANY)}</div><div class="bar-sub">${location.protocol==="file:" ? "⚠ Offline File Mode" : "Plant Operations"}</div></div></div>
-        <div class="bar-right">
-          <button class="notif-btn" id="btnAuthTheme" title="Toggle Dark Mode">${appIcon(isDarkMode() ? "sun" : "moon", 18)}</button>
-          <button class="home-btn" id="btnAuthAiHelp" title="Registration &amp; Login Help (Vani AI)">${appIcon("ai", 17)}<span>${state.aiLang==="hi"?"मदद":"Help"}</span></button>
+        <div class="bar-left">
+          <span class="top-brand-mark">${appIcon("brand", 17)}</span>
+          <div class="bar-screen">Triveni Plant</div>
+        </div>
+        <div class="top-actions">
+          <button type="button" class="top-icon-btn ai-btn" id="btnAuthAiHelp" title="AI Assistant">${appIcon("sparkle", 19)}</button>
         </div>
       </div>`;
     const authAiFabHtml = `<button type="button" class="ai-fab pulse no-print" id="btnAiFab" title="Vani — Registration &amp; Login AI Guide" aria-label="Open Vani Registration Assistant">${appIcon("ai", 19)}<span>${state.aiLang==="hi"?"वाणी मदद":"Vani Help"}</span></button>`;
@@ -4406,7 +4786,7 @@ function render(){
             </button>
 
             <button type="button" class="ghost btn-block" style="margin-top:12px;height:40px;font-size:13px" id="btnChoiceAiGuide">
-              🦉 ${state.aiLang==="hi" ? "रजिस्ट्रेशन कैसे करें? वाणी से पूछें" : "How to Register? Ask Vani AI (EN / हिन्दी)"}
+              ${state.aiLang==="hi" ? "रजिस्ट्रेशन कैसे करें? वाणी से पूछें" : "How to Register? Ask Vani AI (EN / हिन्दी)"}
             </button>
           </div>
         </div>
@@ -4430,7 +4810,7 @@ function render(){
                 ${logoSvg(34)}
                 <h2 style="font-size:16px">New Registration</h2>
               </div>
-              <button type="button" class="sm teal" id="btnRegAiGuide">🦉 ${state.aiLang==="hi" ? "गाइड" : "Guide Me"}</button>
+              <button type="button" class="sm teal" id="btnRegAiGuide">${state.aiLang==="hi" ? "गाइड" : "Guide Me"}</button>
             </div>
             <div class="form-grid">
               <label class="span2 step-box">Full Name *
@@ -4466,7 +4846,7 @@ function render(){
                   <span style="font-size:12.5px;font-weight:800;color:var(--brand)">3. Verify Mobile via OTP</span>
                   <span class="pill warn" id="regOtpStatus">Pending</span>
                 </div>
-                <button type="button" class="teal btn-block" id="btnSendRegOtp" style="height:38px;font-size:12.5px">📩 Send OTP for Verification</button>
+                <button type="button" class="teal btn-block" id="btnSendRegOtp" style="height:38px;font-size:12.5px">Send OTP for Verification</button>
                 <div id="regOtpEntryRow" class="step-hidden" style="display:flex;gap:6px;align-items:center">
                   <input type="text" inputmode="numeric" id="regOtpIn" maxlength="6" value="${esc(d.regOtp || "")}" placeholder="6-digit OTP" style="margin:0;height:38px;flex:1">
                   <button type="button" class="ok sm" id="btnVerifyRegOtp" style="height:38px;padding:0 12px">Verify OTP</button>
@@ -4586,7 +4966,7 @@ function render(){
         otpBox.classList.toggle("step-hidden", !tgReady);
         otpStatus.textContent = d.otpVerified ? "✓ Mobile Verified" : (d.otpSent ? "Enter OTP" : "Send OTP");
         otpStatus.className = "pill " + (d.otpVerified ? "ok" : "warn");
-        btnSendOtp.textContent = d.otpVerified ? "✓ Mobile OTP Verified" : (d.otpSent ? "↻ Resend OTP" : "📩 Send OTP for Verification");
+        btnSendOtp.textContent = d.otpVerified ? "✓ Mobile OTP Verified" : (d.otpSent ? "↻ Resend OTP" : "Send OTP for Verification");
         btnSendOtp.className = d.otpVerified ? "ok btn-block" : (d.otpSent ? "btn-block" : "teal btn-block");
         btnSendOtp.disabled = !!d.otpVerified;
         otpEntryRow.classList.toggle("step-hidden", !(tgReady && d.otpSent && !d.otpVerified));
@@ -4623,7 +5003,7 @@ function render(){
           .then(({ok, j}) => {
             btnSendOtp.disabled = false;
             if(!ok){
-              btnSendOtp.textContent = "📩 Send OTP for Verification";
+              btnSendOtp.textContent = "Send OTP for Verification";
               errEl.textContent = j.error || "Could not send OTP.";
               return;
             }
@@ -4635,7 +5015,7 @@ function render(){
           })
           .catch(() => {
             btnSendOtp.disabled = false;
-            btnSendOtp.textContent = "📩 Send OTP for Verification";
+            btnSendOtp.textContent = "Send OTP for Verification";
             errEl.textContent = "Server unreachable. Check internet connection.";
           });
       };
@@ -4846,10 +5226,10 @@ function render(){
             <div id="fpErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
             <div class="auth-links">
               <button type="button" class="link-btn" id="goBackLoginFp">← Back to Sign In</button>
-              <a id="fpBotLink" href="https://t.me/${TELEGRAM_BOT_USERNAME}" target="_blank" rel="noopener" class="link-btn" style="text-decoration:none;color:#0088cc">🔒 Start @${TELEGRAM_BOT_USERNAME} (Private)</a>
+              <a id="fpBotLink" href="https://t.me/${TELEGRAM_BOT_USERNAME}" target="_blank" rel="noopener" class="link-btn" style="text-decoration:none;color:#0088cc">Start @${TELEGRAM_BOT_USERNAME} (Private)</a>
             </div>
             <button type="button" class="ghost btn-block" style="margin-top:10px;height:38px;font-size:12.5px" id="btnForgotAiGuide">
-              🦉 ${state.aiLang==="hi" ? "OTP या पासवर्ड रीसेट मदद? वाणी से पूछें" : "Need OTP or Reset Help? Ask Vani AI"}
+              ${state.aiLang==="hi" ? "OTP या पासवर्ड रीसेट मदद? वाणी से पूछें" : "Need OTP or Reset Help? Ask Vani AI"}
             </button>
           </div>
         </div>
@@ -4957,7 +5337,7 @@ function render(){
             <button type="button" class="link-btn" id="btnGoForgot">Forgot Password?</button>
           </div>
           <button type="button" class="ghost btn-block" style="margin-top:10px;height:38px;font-size:12.5px" id="btnLoginAiGuide">
-            🦉 ${state.aiLang==="hi" ? "रजिस्ट्रेशन या लॉगिन मदद? वाणी से पूछें" : "Need Help to Register or Sign In? Ask Vani AI"}
+            ${state.aiLang==="hi" ? "रजिस्ट्रेशन या लॉगिन मदद? वाणी से पूछें" : "Need Help to Register or Sign In? Ask Vani AI"}
           </button>
         </div>
       </div>
@@ -5034,102 +5414,148 @@ function render(){
   const totalLotsCount = state.lots.filter(l => !l.archived).length;
   const openProdLotsCount = plantProductionLots().length;
   const pendingCount = state.submissions.filter(s => !s.reverted && !s.verified).length;
-  const navItems = [
-    ["home",    "Home (Process Flow)", "",                                     "home"],
-    ["mc",      "1. Machine Shop",     "",                                     "mc"],
-    ["fab",     "2. Fabrication",      "",                                     "fab"],
-    ["nc",      "3. Powder Coating",   "",                                     "nc"],
-    ["fit",     "4. Fitting Shop",     "",                                     "fit"],
-    ["lots",    "Lot Register",        `${openProdLotsCount}/${totalLotsCount}`,"lots"],
-    ["stock",   "5. Shop Stock",       "",                                     "stock"],
-    ["targets", "6. Targets",          String(state.targets.length),           "targets"],
-    ...(isModuleEnabled("plant_complaints") ? [["complaints", "Complaints", state.activeComplaintsCount ? String(state.activeComplaintsCount) : "", "complaints"]] : []),
-    ...(isModuleEnabled("staff_attendance") ? [["attendance", "Staff Attendance", state.attendanceTotalStaff ? `${state.attendanceOnDutyCount}/${state.attendanceTotalStaff}` : "", "attendance"]] : []),
-    ...(isModuleEnabled("staff_leave") ? [["leaves", "Staff Leave", (canReviewLeaves() && state.pendingLeavesCount) ? String(state.pendingLeavesCount) : "", "leave"]] : []),
-    ...(isModuleEnabled("wip_stage_handover") ? [["wip", "WIP Handover", state.pendingWipCount ? String(state.pendingWipCount) : "", "wip"]] : []),
-    ...(isModuleEnabled("staff_backup_coverage") ? [["backup", "Staff Backup", state.needsBackupCount ? String(state.needsBackupCount) : "", "backup"]] : []),
-    ...(isModuleEnabled("qc_rework") ? [["qc", "QC & Rework", state.pendingQcCount ? String(state.pendingQcCount) : "", "qc"]] : []),
-    ...(isModuleEnabled("machine_downtime") ? [["downtime", "Machine Downtime", state.openDowntimeCount ? String(state.openDowntimeCount) : "", "downtime"]] : []),
-    ...(isModuleEnabled("shift_handover") ? [["handover", "Shift Handover", state.todayHandoversCount ? String(state.todayHandoversCount) : "", "handover"]] : []),
-    ...(isModuleEnabled("plant_notice_board") ? [["notices", "Notice Board", state.unreadNoticesCount ? `${state.unreadNoticesCount} New` : "", "notices"]] : []),
-    ...(canManageMembers() ? [["members", "7. Members", String(state.users.length), "members"]] : []),
-    ...(canViewReports() ? [["reports", "Reports", pendingCount ? String(pendingCount) : "", "reports"]] : []),
-    ...(isAdmin() ? [["admin", "Settings (Admin)", "Admin", "admin"]] : [])
-  ];
-  if(!navItems.some(x => x[0] === state.tab)) state.tab = "home";
-  const activeNav = navItems.find(x => x[0] === state.tab) || ["home","Home","","home"];
-  const activeTitle = activeNav[1];
-  const activeIcon = activeNav[3] || "home";
   const unreadNotifs = getUnreadNotifCount();
-  const isShopTab = ["mc","fab","nc","fit"].includes(state.tab);
-  const lastBnavKey = canViewReports() ? "reports" : "targets";
+  const cmpEnabled = isModuleEnabled("plant_complaints");
+  const attEnabled = isModuleEnabled("staff_attendance");
+
+  const tabTitles = {
+    home: "Triveni Plant",
+    mc: "Production",
+    fab: "Production",
+    nc: "Production",
+    fit: "Production",
+    wip: "WIP Handover",
+    lots: "Lot Register",
+    stock: "Shop Stock",
+    targets: "Targets",
+    complaints: "Complaints",
+    attendance: "Attendance",
+    leaves: "Leave",
+    backup: "Staff Backup",
+    qc: "QC & Rework",
+    downtime: "Downtime",
+    handover: "Shift Handover",
+    notices: "Notice Board",
+    members: "Members",
+    reports: "Reports",
+    admin: "Settings"
+  };
+
+  const allowedTabs = new Set([
+    "home", "mc", "fab", "nc", "fit", "lots", "stock", "targets",
+    ...(cmpEnabled ? ["complaints"] : []),
+    ...(attEnabled ? ["attendance"] : []),
+    ...(isModuleEnabled("staff_leave") ? ["leaves"] : []),
+    ...(isModuleEnabled("wip_stage_handover") ? ["wip"] : []),
+    ...(isModuleEnabled("staff_backup_coverage") ? ["backup"] : []),
+    ...(isModuleEnabled("qc_rework") ? ["qc"] : []),
+    ...(isModuleEnabled("machine_downtime") ? ["downtime"] : []),
+    ...(isModuleEnabled("shift_handover") ? ["handover"] : []),
+    ...(isModuleEnabled("plant_notice_board") ? ["notices"] : []),
+    ...(canManageMembers() ? ["members"] : []),
+    ...(canViewReports() ? ["reports"] : []),
+    ...(isAdmin() ? ["admin"] : [])
+  ]);
+  if(!allowedTabs.has(state.tab)) state.tab = "home";
+
+  const activeTitle = tabTitles[state.tab] || "Triveni Plant";
+  const isProdActive = ["mc", "fab", "nc", "fit", "wip"].includes(state.tab);
+  const isMoreActive = !["home", "mc", "fab", "nc", "fit", "wip", "complaints"].includes(state.tab) || state.menuOpen;
+
+  // Build 3-column More App Drawer tiles (strictly respects Admin ON/OFF toggles)
+  const moreModuleTiles = [
+    ...(attEnabled ? [{key:"attendance", label:"Attendance", icon:"attendance", accent:"emerald", badge: state.attendanceTotalStaff ? `${state.attendanceOnDutyCount}/${state.attendanceTotalStaff}` : "", bCls:"ok"}] : []),
+    ...(isModuleEnabled("staff_leave") ? [{key:"leaves", label:"Leave", icon:"leave", accent:"violet", badge: (canReviewLeaves() && state.pendingLeavesCount) ? String(state.pendingLeavesCount) : "", bCls:"warn"}] : []),
+    ...(isModuleEnabled("staff_backup_coverage") ? [{key:"backup", label:"Backup", icon:"backup", accent:"cyan", badge: state.needsBackupCount ? String(state.needsBackupCount) : "", bCls:""}] : []),
+    ...(isModuleEnabled("qc_rework") ? [{key:"qc", label:"QC Rework", icon:"qc", accent:"rose", badge: state.pendingQcCount ? String(state.pendingQcCount) : "", bCls:"warn"}] : []),
+    ...(isModuleEnabled("machine_downtime") ? [{key:"downtime", label:"Downtime", icon:"downtime", accent:"rose", badge: state.openDowntimeCount ? String(state.openDowntimeCount) : "", bCls:""}] : []),
+    ...(isModuleEnabled("shift_handover") ? [{key:"handover", label:"Handover", icon:"handover", accent:"amber", badge: state.todayHandoversCount ? String(state.todayHandoversCount) : "", bCls:"ok"}] : []),
+    ...(isModuleEnabled("plant_notice_board") ? [{key:"notices", label:"Notices", icon:"notices", accent:"violet", badge: state.unreadNoticesCount ? String(state.unreadNoticesCount) : "", bCls:""}] : []),
+    ...(isModuleEnabled("wip_stage_handover") ? [{key:"wip", label:"WIP Flow", icon:"wip", accent:"cyan", badge: state.pendingWipCount ? String(state.pendingWipCount) : "", bCls:"warn"}] : []),
+    {key:"lots", label:"Lots", icon:"lots", accent:"steel", badge:`${openProdLotsCount}/${totalLotsCount}`, bCls:"ok"},
+    {key:"stock", label:"Stock", icon:"stock", accent:"steel", badge:"", bCls:""},
+    {key:"targets", label:"Targets", icon:"targets", accent:"steel", badge: state.targets.length ? String(state.targets.length) : "", bCls:"ok"},
+    ...(canViewReports() ? [{key:"reports", label:"Reports", icon:"reports", accent:"steel", badge: pendingCount ? String(pendingCount) : "", bCls:"warn"}] : []),
+    ...(canManageMembers() ? [{key:"members", label:"Members", icon:"members", accent:"slate", badge: String(state.users.length), bCls:"ok"}] : []),
+    ...(isAdmin() ? [{key:"admin", label:"Settings", icon:"admin", accent:"slate", badge:"", bCls:""}] : [])
+  ];
+
+  const myDeptLabel = state.user.department || shopNameByKey(state.user.shop);
+  const myInitials = userInitials(state.user);
 
   shell.innerHTML = `
     <header class="app-bar no-print">
       <div class="bar-left">
-        ${logoSvg(28)}
-        <div class="bar-titles">
-          <div class="bar-screen-row">
-            <span class="bar-ic">${appIcon(activeIcon, 14)}</span>
-            <div class="bar-screen">${esc(activeTitle)}</div>
-          </div>
-        </div>
+        ${state.tab === "home" ? `<span class="top-brand-mark">${appIcon("brand", 17)}</span>` : ""}
+        <div class="bar-screen">${esc(activeTitle)}</div>
       </div>
-      <div class="bar-right">
-        <span class="sync-dot ${state.online?"":"off"}" title="${state.online?"Synced":"Local"}"></span>
-        <button class="notif-btn" id="btnTheme" title="Toggle Dark Mode">${appIcon(isDarkMode() ? "sun" : "moon", 18)}</button>
-        <button class="notif-btn" id="btnNotifs" title="Notifications">
-          ${appIcon("bell", 18, unreadNotifs ? "ic-ring" : "")}
-          ${unreadNotifs ? `<span class="badge-dot">${unreadNotifs}</span>` : ""}
+      <div class="top-actions">
+        <button type="button" class="top-icon-btn ai-btn" id="btnTopAi" title="Vani AI Assistant" aria-label="Open AI Assistant">
+          ${appIcon("sparkle", 19)}
         </button>
-        ${state.tab !== "home" ? `<button class="home-btn" id="btnGoHome">${appIcon("home", 16)}<span>Home</span></button>` : ""}
-        <button class="menu-trigger" id="btnMenu">
-          ${appIcon("menu", 17)}<span>Menu</span>
-          ${(canVerifyReports() && pendingCount) ? `<span class="badge-dot">${pendingCount}</span>` : ""}
+        <button type="button" class="top-icon-btn prof-btn" id="btnTopProfile" title="${esc(state.user.name)}" aria-label="Account Menu">
+          <span>${esc(myInitials)}</span>
+          ${unreadNotifs ? `<span class="top-dot"></span>` : ""}
         </button>
       </div>
     </header>
 
+    ${state.profileMenuOpen ? `
+      <div class="prof-backdrop no-print" id="profBackdrop"></div>
+      <div class="prof-dropdown no-print" id="profDropdown">
+        <div class="prof-dd-hd">
+          <div class="prof-dd-name">${esc(state.user.name)}</div>
+          <div class="prof-dd-meta">${esc(roleLabel(state.user.role))} · ${esc(myDeptLabel)}</div>
+        </div>
+        <div class="prof-dd-body">
+          <button type="button" class="prof-item" id="ddNotifs">
+            <span class="prof-item-l">${appIcon("bell", 17)}<span>Notifications</span></span>
+            ${unreadNotifs ? `<span class="pill bad">${unreadNotifs}</span>` : ""}
+          </button>
+          <button type="button" class="prof-item" id="ddMyProfile">
+            <span class="prof-item-l">${appIcon("profile", 17)}<span>My Profile</span></span>
+          </button>
+          <button type="button" class="prof-item" id="ddChangePwd">
+            <span class="prof-item-l">${appIcon("key", 17)}<span>Change Password</span></span>
+          </button>
+          ${!isStandaloneApp() ? `
+            <button type="button" class="prof-item" id="ddInstallApp">
+              <span class="prof-item-l">${appIcon("install", 17)}<span>Install App</span></span>
+            </button>
+          ` : ""}
+          <button type="button" class="prof-item" id="ddRefreshApp">
+            <span class="prof-item-l">${appIcon("refresh", 17)}<span>Refresh App</span></span>
+          </button>
+          <div class="prof-sep"></div>
+          <button type="button" class="prof-item danger" id="ddLogout">
+            <span class="prof-item-l">${appIcon("logout", 17)}<span>Logout</span></span>
+          </button>
+        </div>
+      </div>
+    ` : ""}
+
     ${state.menuOpen ? `
-      <div class="drawer-bg no-print" id="drawerBg">
-        <nav class="drawer" id="drawerBox">
-          <div class="drawer-hd">
-            <div style="display:flex;align-items:center;gap:10px;min-width:0">
-              ${avatarHtml(state.user)}
-              <div style="min-width:0">
-                <div class="drawer-user" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(state.user.name)}</div>
-                <div class="drawer-role">${esc(state.user.designation || state.user.role)}${state.user.plant ? " · " + esc(state.user.plant) : ""}</div>
-              </div>
-            </div>
-            <button class="drawer-close" id="btnCloseMenu">✕</button>
+      <div class="more-bg no-print" id="drawerBg">
+        <nav class="more-sheet" id="drawerBox" aria-label="More Plant Modules">
+          <div class="more-hd">
+            <h2 style="font-size:15px">Plant Modules</h2>
+            <button type="button" class="sm" id="btnCloseMenu" aria-label="Close">Close</button>
           </div>
-          <div class="drawer-body">
-            <div class="menu-sec">Navigation</div>
-            ${navItems.map(([k, lbl, bdg, ic]) => `
-              <button class="menu-item ${state.tab===k?"active":""}" data-nav="${k}">
-                <span class="menu-item-l"><span class="menu-ic">${appIcon(ic, 17)}</span><span>${esc(lbl)}</span></span>
-                ${bdg ? `<span class="pill ${k==="complaints"||k==="backup"||k==="downtime"||k==="notices"?"bad":(k==="attendance"||k==="handover"?"ok":(k==="leaves"||k==="wip"||k==="qc"||k==="reports"?"warn":(k==="admin"?"teal":"")))}">${esc(bdg)}</span>` : ""}
+          <div class="more-grid">
+            ${moreModuleTiles.map(t => `
+              <button type="button" class="more-tile ${state.tab===t.key?"active":""}" data-nav="${t.key}">
+                ${modIconBadge(t.icon, t.accent, 20)}
+                <span>${esc(t.label)}</span>
+                ${t.badge ? `<span class="more-tile-badge ${t.bCls}">${esc(t.badge)}</span>` : ""}
               </button>
             `).join("")}
-
-            <div class="menu-sec" style="margin-top:8px">Quick Export</div>
-            <button class="menu-item" id="mnuPdfLots"><span class="menu-item-l"><span class="menu-ic">${appIcon("pdf", 17)}</span><span>Lot Register PDF</span></span><span class="muted">PDF</span></button>
-            <button class="menu-item" id="mnuDlLots"><span class="menu-item-l"><span class="menu-ic">${appIcon("download", 17)}</span><span>Lot Register CSV</span></span><span class="muted">CSV</span></button>
-            <button class="menu-item" id="mnuPrintWeekly"><span class="menu-item-l"><span class="menu-ic">${appIcon("printer", 17)}</span><span>Weekly Report</span></span><span class="muted">PDF</span></button>
-            <button class="menu-item" id="mnuPrintMonthly"><span class="menu-item-l"><span class="menu-ic">${appIcon("printer", 17)}</span><span>Monthly Report</span></span><span class="muted">PDF</span></button>
-
-            <div class="menu-sec" style="margin-top:8px">Help &amp; Demo</div>
-            <button class="menu-item" id="mnuAiGuide"><span class="menu-item-l"><span class="menu-ic">${appIcon("ai", 17)}</span><span>${state.aiLang==="hi"?"वाणी — वॉइस असिस्टेंट":(state.aiLang==="en"?"Vani — Voice Assistant":"Vani / वाणी — Voice")}</span></span><span class="pill teal">Demo</span></button>
-
-            <div class="menu-sec" style="margin-top:8px">Account</div>
-            ${!isStandaloneApp() ? `<button class="menu-item" id="mnuInstallApp"><span class="menu-item-l"><span class="menu-ic">${appIcon("install", 17)}</span><span>Install App</span></span><span class="pill teal">Home Screen</span></button>` : ""}
-            <a href="${TELEGRAM_GROUP_URL}" target="_blank" rel="noopener" style="text-decoration:none;display:block">
-              <button type="button" class="menu-item"><span class="menu-item-l"><span class="menu-ic">${appIcon("telegram", 17)}</span><span>Plant Telegram Group</span></span><span class="pill teal">Join</span></button>
-            </a>
-            <button class="menu-item" id="mnuTheme"><span class="menu-item-l"><span class="menu-ic">${appIcon(isDarkMode() ? "sun" : "moon", 17)}</span><span>${isDarkMode() ? "Light Mode" : "Dark Mode"}</span></span><span class="pill">${isDarkMode() ? "ON" : "OFF"}</span></button>
-            <button class="menu-item" id="mnuMyProfile"><span class="menu-item-l"><span class="menu-ic">${appIcon("profile", 17)}</span><span>My Profile</span></span><span class="muted">Edit</span></button>
-            <button class="menu-item" id="mnuChangePwd"><span class="menu-item-l"><span class="menu-ic">${appIcon("key", 17)}</span><span>Change Password</span></span></button>
-            <button class="menu-item danger" id="mnuLogout"><span class="menu-item-l"><span class="menu-ic">${appIcon("logout", 17)}</span><span>Sign Out</span></span></button>
+          </div>
+          <div class="more-sec-lbl">Quick Export</div>
+          <div class="more-exports">
+            <button type="button" class="sm" id="mnuPdfLots">${appIcon("pdf", 15)}<span>Lot PDF</span></button>
+            <button type="button" class="sm" id="mnuDlLots">${appIcon("download", 15)}<span>Lot CSV</span></button>
+            <button type="button" class="sm" id="mnuPrintWeekly">${appIcon("printer", 15)}<span>Weekly PDF</span></button>
+            <button type="button" class="sm" id="mnuPrintMonthly">${appIcon("printer", 15)}<span>Monthly PDF</span></button>
           </div>
         </nav>
       </div>
@@ -5139,53 +5565,94 @@ function render(){
       ${state.toast ? `
         <div class="toast ${state.toast.kind} no-print">
           <span>${esc(state.toast.text)}</span>
-          <button id="btnToastX">✕</button>
+          <button id="btnToastX" aria-label="Dismiss">Close</button>
         </div>
       ` : ""}
       <div id="pageBody"></div>
     </main>
 
-    <nav class="bottom-nav no-print" aria-label="Quick Navigation">
-      <button type="button" class="bnav-btn ${state.tab==="home"?"active":""}" data-bnav="home">
-        <span class="bn-ic-pill">${appIcon("home", 20)}</span><span>Home</span>
+    <nav class="bottom-nav ${cmpEnabled ? "" : "cols-3"} no-print" aria-label="Primary Navigation">
+      <button type="button" class="bnav-btn ${state.tab==="home" && !state.menuOpen ? "active" : ""}" data-bnav="home">
+        <span class="bn-ic-pill">${appIcon("home", 21)}</span>
+        <span>Home</span>
       </button>
-      <button type="button" class="bnav-btn ${isShopTab?"active":""}" data-bnav="mc">
-        <span class="bn-ic-pill">${appIcon(isShopTab ? state.tab : "shops", 20)}</span><span>Shops</span>
+      <button type="button" class="bnav-btn ${isProdActive && !state.menuOpen ? "active" : ""}" data-bnav="mc">
+        <span class="bn-ic-pill">${appIcon("shops", 21)}</span>
+        <span>Production</span>
       </button>
-      <button type="button" class="bnav-btn ${state.tab==="lots"?"active":""}" data-bnav="lots">
-        <span class="bn-ic-pill">${appIcon("lots", 20)}</span><span>Lots</span>
+      ${cmpEnabled ? `
+        <button type="button" class="bnav-btn ${state.tab==="complaints" && !state.menuOpen ? "active" : ""}" data-bnav="complaints">
+          <span class="bn-ic-pill">${appIcon("complaints", 21)}</span>
+          <span>Complaints</span>
+          ${state.activeComplaintsCount ? `<span class="bn-dot">${state.activeComplaintsCount}</span>` : ""}
+        </button>
+      ` : ""}
+      <button type="button" class="bnav-btn ${isMoreActive ? "active" : ""}" id="btnNavMore">
+        <span class="bn-ic-pill">${appIcon("more", 21)}</span>
+        <span>More</span>
+        ${(state.unreadNoticesCount || state.needsBackupCount || state.openDowntimeCount) ? `<span class="bn-dot">${(state.unreadNoticesCount || 0) + (state.needsBackupCount || 0) + (state.openDowntimeCount || 0)}</span>` : ""}
       </button>
-      <button type="button" class="bnav-btn ${state.tab==="stock"?"active":""}" data-bnav="stock">
-        <span class="bn-ic-pill">${appIcon("stock", 20)}</span><span>Stock</span>
-      </button>
-      <button type="button" class="bnav-btn ${state.tab===lastBnavKey?"active":""}" data-bnav="${lastBnavKey}">
-        <span class="bn-ic-pill">${appIcon(lastBnavKey, 20)}</span><span>${canViewReports() ? "Reports" : "Targets"}</span>
-        ${(canVerifyReports() && pendingCount) ? `<span class="bn-badge">${pendingCount}</span>` : ""}
-      </button>
-    </nav>
-    <button type="button" class="ai-fab ${!hasUserSeenTour() ? "pulse" : ""} no-print" id="btnAiFab" title="Vani — Hindi &amp; English Voice Assistant" aria-label="Open Vani AI Voice Assistant">${appIcon("ai", 19)}<span>${state.aiLang==="hi"?"वाणी":"Vani"}</span></button>`;
+    </nav>`;
 
-  document.getElementById("btnMenu").onclick = () => { state.menuOpen = true; render(); };
-  if(document.getElementById("btnAiFab")){
-    document.getElementById("btnAiFab").onclick = () => openAiGuideModal();
+  document.getElementById("btnTopAi").onclick = () => {
+    state.profileMenuOpen = false;
+    state.menuOpen = false;
+    openAiGuideModal();
+  };
+  document.getElementById("btnTopProfile").onclick = () => {
+    state.menuOpen = false;
+    state.profileMenuOpen = !state.profileMenuOpen;
+    render();
+  };
+  if(state.profileMenuOpen){
+    const closeProf = () => { state.profileMenuOpen = false; render(); };
+    document.getElementById("profBackdrop").onclick = closeProf;
+    document.getElementById("ddNotifs").onclick = () => { state.profileMenuOpen = false; render(); openNotificationsModal(); };
+    document.getElementById("ddMyProfile").onclick = () => { state.profileMenuOpen = false; render(); openMyProfileModal(); };
+    document.getElementById("ddChangePwd").onclick = () => { state.profileMenuOpen = false; render(); openChangePasswordModal(); };
+    if(document.getElementById("ddInstallApp")){
+      document.getElementById("ddInstallApp").onclick = () => { state.profileMenuOpen = false; render(); triggerInstallApp(); };
+    }
+    document.getElementById("ddRefreshApp").onclick = () => {
+      state.profileMenuOpen = false;
+      state.attendanceLoaded = false;
+      state.complaintsLoaded = false;
+      state.leavesLoaded = false;
+      state.wipLoaded = false;
+      state.backupLoaded = false;
+      state.qcLoaded = false;
+      state.dtLoaded = false;
+      state.shLoaded = false;
+      state.ntLoaded = false;
+      syncFromServer(true);
+      fetchActiveModules();
+      notify("ok", "Refreshing live plant data...");
+      render();
+    };
+    document.getElementById("ddLogout").onclick = () => {
+      aiStopSpeak(); aiStopListen(); state.tourStep = -1;
+      const tb = document.querySelector(".tour-bar"); if(tb) tb.remove();
+      if(location.protocol !== "file:") fetch("/api/auth/logout", {method:"POST"}).catch(()=>{});
+      state.user = null; state.authMode = "choice";
+      try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){}
+      state.menuOpen = false; state.profileMenuOpen = false; state.toast = null;
+      render();
+    };
   }
-  if(document.getElementById("btnTheme")){
-    document.getElementById("btnTheme").onclick = toggleDarkMode;
-  }
+  document.getElementById("btnNavMore").onclick = () => {
+    state.profileMenuOpen = false;
+    state.menuOpen = !state.menuOpen;
+    render();
+  };
   shell.querySelectorAll("[data-bnav]").forEach(b => b.onclick = () => {
     state.tab = b.dataset.bnav;
     state.menuOpen = false;
+    state.profileMenuOpen = false;
     state.showExtraForm = false;
     state.showEntries = false;
     state.toast = null;
     render();
   });
-  if(document.getElementById("btnNotifs")){
-    document.getElementById("btnNotifs").onclick = () => openNotificationsModal();
-  }
-  if(document.getElementById("btnGoHome")){
-    document.getElementById("btnGoHome").onclick = () => { state.tab = "home"; state.toast = null; render(); };
-  }
   if(document.getElementById("btnToastX")){
     document.getElementById("btnToastX").onclick = () => { state.toast = null; render(); };
   }
@@ -5197,6 +5664,7 @@ function render(){
     shell.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => {
       state.tab = b.dataset.nav;
       state.menuOpen = false;
+      state.profileMenuOpen = false;
       state.showExtraForm = false;
       state.showEntries = false;
       state.toast = null;
@@ -5206,20 +5674,6 @@ function render(){
     document.getElementById("mnuDlLots").onclick = () => { state.menuOpen = false; downloadLotRegisterCsv(); };
     document.getElementById("mnuPrintWeekly").onclick = () => { state.menuOpen = false; render(); openPeriodPrint("weekly"); };
     document.getElementById("mnuPrintMonthly").onclick = () => { state.menuOpen = false; render(); openPeriodPrint("monthly"); };
-    if(document.getElementById("mnuInstallApp")){
-      document.getElementById("mnuInstallApp").onclick = () => { state.menuOpen = false; render(); triggerInstallApp(); };
-    }
-    if(document.getElementById("mnuAiGuide")){
-      document.getElementById("mnuAiGuide").onclick = () => { state.menuOpen = false; render(); openAiGuideModal(); };
-    }
-    if(document.getElementById("mnuTheme")){
-      document.getElementById("mnuTheme").onclick = () => { state.menuOpen = false; toggleDarkMode(); };
-    }
-    if(document.getElementById("mnuMyProfile")){
-      document.getElementById("mnuMyProfile").onclick = () => { state.menuOpen = false; render(); openMyProfileModal(); };
-    }
-    document.getElementById("mnuChangePwd").onclick = () => { state.menuOpen = false; render(); openChangePasswordModal(); };
-    document.getElementById("mnuLogout").onclick = () => { aiStopSpeak(); aiStopListen(); state.tourStep = -1; const tb = document.querySelector(".tour-bar"); if(tb) tb.remove(); if(location.protocol !== "file:") fetch("/api/auth/logout", {method:"POST"}).catch(()=>{}); state.user = null; state.authMode = "choice"; try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){} state.menuOpen = false; state.toast = null; render(); };
   }
 
   const body = document.getElementById("pageBody");
@@ -5250,8 +5704,11 @@ function render(){
   maybePromptLineSelection();
 }
 
-/* HOME TAB: LIVE PROCESS FLOW ACROSS ALL SHOPS */
+/* HOME TAB: CLUTTER-FREE 3-BLOCK COMMAND SCREEN */
 function renderHomeTab(el){
+  if(isModuleEnabled("staff_attendance") && !state.attendanceLoaded && !state.attendanceLoading){
+    fetchAttendance(true);
+  }
   const prodLots = plantProductionLots();
   let totLotB = 0, totLotD = 0, mcDoneActiveB = 0, mcDoneActiveD = 0, mcRemB = 0, mcRemD = 0;
   prodLots.forEach(l => {
@@ -5264,311 +5721,248 @@ function renderHomeTab(el){
     mcRemD += st.remDoor;
   });
   const mcMade = {body: mcDoneActiveB, door: mcDoneActiveD};
-
   const fabAv = downstreamAvailable("fab", null, null);
   const ncAv  = downstreamAvailable("nc", null, null);
   const fitAv = downstreamAvailable("fit", null, null);
   const pendingVer = state.submissions.filter(s => !s.reverted && !s.verified).length;
 
+  const targetBody = (state.targets || []).reduce((a, t) => a + whole(t.bodyQty), 0);
+  const targetDoor = (state.targets || []).reduce((a, t) => a + whole(t.doorQty), 0);
+  const effTargetB = targetBody > 0 ? targetBody : totLotB;
+  const effTargetD = targetDoor > 0 ? targetDoor : totLotD;
+  const achPct = effTargetB > 0 ? Math.min(100, Math.round((fitAv.madeBody / effTargetB) * 100)) : 0;
+  const totalActiveStaff = state.attendanceTotalStaff || (state.users || []).filter(u => !u.blocked && !u.pending).length;
+
+  // Block 1: Single-Row Attendance Bar (ONLY if staff_attendance is ON)
+  let attBarHtml = "";
+  if(isModuleEnabled("staff_attendance")){
+    const myAtt = (state.attendanceData && state.attendanceData.myRecord) || null;
+    const isIn = !!(myAtt && myAtt.check_in_ist);
+    const isOut = !!(myAtt && myAtt.check_out_ist);
+    const attStatusTxt = isOut
+      ? `Checked Out · ${myAtt.status}`
+      : (isIn ? `Checked In · ${myAtt.status}` : "Not Checked In Today");
+    const attBtnLabel = isOut ? "View Log" : (isIn ? "Check Out" : "Check In");
+    attBarHtml = `
+      <div class="att-bar-single no-print">
+        <div class="att-bar-l">
+          ${modIconBadge("attendance", "emerald", 20)}
+          <div style="min-width:0">
+            <div class="att-bar-title">${esc(attStatusTxt)}</div>
+            <div class="att-bar-sub">On-Duty Today: ${state.attendanceOnDutyCount} / ${totalActiveStaff} Plant Staff</div>
+          </div>
+        </div>
+        <button type="button" class="${isOut ? "sm" : "teal sm"}" id="btnHomeAttPunch" style="height:34px;padding:0 13px;flex:0 0 auto">${esc(attBtnLabel)}</button>
+      </div>`;
+  }
+
+  // Block 2: Dynamic Live Plant Command KPI Grid (ONLY enabled modules)
+  const kpiCards = [];
+  kpiCards.push(`
+    <div class="cmd-card span2" data-go="targets">
+      <div class="cmd-card-row">
+        ${modIconBadge("targets", "steel", 20)}
+        <div class="cmd-card-meta">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <span class="cmd-card-lbl">Production vs Target</span>
+            <span class="pill ok">${achPct}%</span>
+          </div>
+          <div class="cmd-card-val">B ${fitAv.madeBody} / ${effTargetB} <span style="color:var(--muted);font-weight:600;font-size:12.5px">· D ${fitAv.madeDoor} / ${effTargetD}</span></div>
+          <div class="cmd-card-sub">${prodLots.length} Active Lots · ${pendingVer} Unverified</div>
+        </div>
+      </div>
+      <div class="progress-bar" style="margin-top:0"><div class="progress-fill" style="width:${achPct}%"></div></div>
+    </div>
+  `);
+
+  if(isModuleEnabled("plant_complaints")){
+    const hasUrg = state.urgentComplaintsCount > 0;
+    const hasAct = state.activeComplaintsCount > 0;
+    kpiCards.push(`
+      <div class="cmd-card" id="btnHomeCmpActive">
+        <div class="cmd-card-row">
+          ${modIconBadge("complaints", hasUrg ? "rose" : "amber", 20)}
+          <div class="cmd-card-meta">
+            <div class="cmd-card-lbl">Complaints</div>
+            <div class="cmd-card-val" style="color:${hasUrg ? "var(--bad)" : (hasAct ? "var(--warn)" : "var(--ok)")}">${state.activeComplaintsCount} Open</div>
+            <div class="cmd-card-sub">${hasUrg ? `${state.urgentComplaintsCount} Urgent` : "No stoppages"}</div>
+          </div>
+        </div>
+      </div>
+    `);
+  }
+
+  if(isModuleEnabled("staff_leave")){
+    const pLv = state.pendingLeavesCount || 0;
+    kpiCards.push(`
+      <div class="cmd-card" id="${canReviewLeaves() ? "btnHomeLvQueue" : "btnHomeLvApply"}">
+        <div class="cmd-card-row">
+          ${modIconBadge("leave", "violet", 20)}
+          <div class="cmd-card-meta">
+            <div class="cmd-card-lbl">${canReviewLeaves() ? "Leave Queue" : "Staff Leave"}</div>
+            <div class="cmd-card-val">${canReviewLeaves() ? pLv + " Pending" : "Apply"}</div>
+            <div class="cmd-card-sub">${canReviewLeaves() ? "Review requests" : "Request & status"}</div>
+          </div>
+        </div>
+      </div>
+    `);
+  }
+
+  if(isModuleEnabled("staff_backup_coverage")){
+    const nb = state.needsBackupCount || 0;
+    kpiCards.push(`
+      <div class="cmd-card" data-go="backup">
+        <div class="cmd-card-row">
+          ${modIconBadge("backup", nb ? "rose" : "cyan", 20)}
+          <div class="cmd-card-meta">
+            <div class="cmd-card-lbl">Shop Backup</div>
+            <div class="cmd-card-val" style="color:${nb ? "var(--bad)" : "var(--ok)"}">${nb ? nb + " Needed" : "Covered"}</div>
+            <div class="cmd-card-sub">${nb ? "Assign backup staff" : "All shops covered"}</div>
+          </div>
+        </div>
+      </div>
+    `);
+  }
+
+  if(isModuleEnabled("machine_downtime") || isModuleEnabled("qc_rework")){
+    const dtOn = isModuleEnabled("machine_downtime");
+    const qcOn = isModuleEnabled("qc_rework");
+    const od = state.openDowntimeCount || 0;
+    const pq = state.pendingQcCount || 0;
+    kpiCards.push(`
+      <div class="cmd-card" data-go="${dtOn && (od || !qcOn) ? "downtime" : "qc"}">
+        <div class="cmd-card-row">
+          ${modIconBadge(dtOn ? "downtime" : "qc", "rose", 20)}
+          <div class="cmd-card-meta">
+            <div class="cmd-card-lbl">${dtOn && qcOn ? "Downtime & QC" : (dtOn ? "Downtime" : "QC Rework")}</div>
+            <div class="cmd-card-val">${dtOn && qcOn ? `${od} Down · ${pq} QC` : (dtOn ? `${od} Open` : `${pq} Open`)}</div>
+            <div class="cmd-card-sub">${dtOn && qcOn ? "Breakdowns & rework" : (dtOn ? "Machine register" : "Defect workflow")}</div>
+          </div>
+        </div>
+      </div>
+    `);
+  }
+
+  if(isModuleEnabled("plant_notice_board")){
+    const un = state.unreadNoticesCount || 0;
+    kpiCards.push(`
+      <div class="cmd-card" data-go="notices">
+        <div class="cmd-card-row">
+          ${modIconBadge("notices", un ? "rose" : "violet", 20)}
+          <div class="cmd-card-meta">
+            <div class="cmd-card-lbl">Notices</div>
+            <div class="cmd-card-val" style="color:${un ? "var(--bad)" : "#f8fafc"}">${un ? un + " Unread" : "All Seen"}</div>
+            <div class="cmd-card-sub">Plant circulars</div>
+          </div>
+        </div>
+      </div>
+    `);
+  }
+
+  if(isModuleEnabled("wip_stage_handover")){
+    const pw = state.pendingWipCount || 0;
+    kpiCards.push(`
+      <div class="cmd-card" data-go="wip">
+        <div class="cmd-card-row">
+          ${modIconBadge("wip", "cyan", 20)}
+          <div class="cmd-card-meta">
+            <div class="cmd-card-lbl">WIP Handover</div>
+            <div class="cmd-card-val">${pw} Pending</div>
+            <div class="cmd-card-sub">Stage transfers</div>
+          </div>
+        </div>
+      </div>
+    `);
+  }
+
+  if(isModuleEnabled("shift_handover")){
+    const th = state.todayHandoversCount || 0;
+    kpiCards.push(`
+      <div class="cmd-card" data-go="handover">
+        <div class="cmd-card-row">
+          ${modIconBadge("handover", "amber", 20)}
+          <div class="cmd-card-meta">
+            <div class="cmd-card-lbl">Shift Notes</div>
+            <div class="cmd-card-val">${th} Today</div>
+            <div class="cmd-card-sub">End-of-shift log</div>
+          </div>
+        </div>
+      </div>
+    `);
+  }
+
+  // Block 3: Compact Plant Process Flow
   const stages = [
-    {
-      key:"mc", num:1, name:"Machine Shop",
-      inLabel:"Lot Planned", inB:totLotB, inD:totLotD,
-      doneLabel:"Produced", doneB:mcMade.body, doneD:mcMade.door,
-      availLabel:"Lot Remaining", avB:mcRemB, avD:mcRemD,
-      hasStock: (mcRemB > 0 || mcRemD > 0),
-      pct: totLotB > 0 ? Math.min(100, Math.round((mcMade.body / totLotB) * 100)) : 0,
-      handoff: `Handoff to Fabrication: B ${mcMade.body} · D ${mcMade.door}`
-    },
-    {
-      key:"fab", num:2, name:"Fabrication",
-      inLabel:"From MC + Buf", inB:fabAv.openBody, inD:fabAv.openDoor,
-      doneLabel:"Fabricated", doneB:fabAv.madeBody, doneD:fabAv.madeDoor,
-      availLabel:"Available Stock", avB:fabAv.remBody, avD:fabAv.remDoor,
-      hasStock: (fabAv.remBody > 0 || fabAv.remDoor > 0),
-      pct: fabAv.openBody > 0 ? Math.min(100, Math.round((fabAv.madeBody / fabAv.openBody) * 100)) : 0,
-      handoff: `Handoff to Powder Coating: B ${fabAv.madeBody} · D ${fabAv.madeDoor}`
-    },
-    {
-      key:"nc", num:3, name:"Powder Coating",
-      inLabel:"From Fab + Buf", inB:ncAv.openBody, inD:ncAv.openDoor,
-      doneLabel:"Painted", doneB:ncAv.madeBody, doneD:ncAv.madeDoor,
-      availLabel:"Available Stock", avB:ncAv.remBody, avD:ncAv.remDoor,
-      hasStock: (ncAv.remBody > 0 || ncAv.remDoor > 0),
-      pct: ncAv.openBody > 0 ? Math.min(100, Math.round((ncAv.madeBody / ncAv.openBody) * 100)) : 0,
-      handoff: `Handoff to Fitting Shop: B ${ncAv.madeBody} · D ${ncAv.madeDoor}`
-    },
-    {
-      key:"fit", num:4, name:"Fitting Shop",
-      inLabel:"From Coat + Buf", inB:fitAv.openBody, inD:fitAv.openDoor,
-      doneLabel:"Fitted Ready", doneB:fitAv.madeBody, doneD:fitAv.madeDoor,
-      availLabel:"Available Stock", avB:fitAv.remBody, avD:fitAv.remDoor,
-      hasStock: (fitAv.remBody > 0 || fitAv.remDoor > 0),
-      pct: fitAv.openBody > 0 ? Math.min(100, Math.round((fitAv.madeBody / fitAv.openBody) * 100)) : 0,
-      handoff: ""
-    }
+    {key:"mc",  name:"Machine Shop",   accent:"steel",   doneB:mcMade.body,  doneD:mcMade.door,  avB:mcRemB,       avD:mcRemD},
+    {key:"fab", name:"Fabrication",    accent:"cyan",    doneB:fabAv.madeBody, doneD:fabAv.madeDoor, avB:fabAv.remBody, avD:fabAv.remDoor},
+    {key:"nc",  name:"Powder Coating", accent:"amber",   doneB:ncAv.madeBody,  doneD:ncAv.madeDoor,  avB:ncAv.remBody,  avD:ncAv.remDoor},
+    {key:"fit", name:"Fitting Shop",   accent:"emerald", doneB:fitAv.madeBody, doneD:fitAv.madeDoor, avB:fitAv.remBody, avD:fitAv.remDoor}
   ];
 
-  const hr = nowISTHour();
-  const greet = hr < 12 ? "Good Morning" : (hr < 17 ? "Good Afternoon" : "Good Evening");
-  const dateNice = nowISTDateNice() + " · IST";
+  const days = [];
+  if(state.showHomeChart){
+    for(let i = 6; i >= 0; i--){
+      const dt = shiftDateISO(todayISO(), -i);
+      let a = 0, b = 0;
+      state.submissions.forEach(s => {
+        if(s.reverted || s.date !== dt) return;
+        const q = whole(s.bodyQty);
+        if(s.shift === "B") b += q; else a += q;
+      });
+      days.push({dt, lbl: dt.slice(8) + "/" + dt.slice(5,7), a, b});
+    }
+  }
+  const maxVal = state.showHomeChart ? Math.max(10, ...days.map(d => Math.max(d.a, d.b))) : 10;
 
   el.innerHTML = `
-    ${renderInstallBannerHtml()}
-    <div class="welcome-banner">
-      <div style="display:flex;align-items:center;gap:12px;cursor:pointer" id="btnWelcomeProfile" title="Tap to edit your profile">
-        ${avatarHtml(state.user)}
-        <div>
-          <div class="welcome-title">${greet}, ${esc(state.user.name)}</div>
-        </div>
-      </div>
-      <div class="welcome-date">${esc(dateNice)}</div>
-    </div>
-
     ${(canApproveMembers() && state.users.some(u => u.pending)) ? `
       <div class="toast warn no-print" style="cursor:pointer" data-go="members">
-        <span>👤 ${state.users.filter(u => u.pending).length} new member registration(s) waiting for your approval</span>
-        <span class="pill warn">Review →</span>
+        <span>${state.users.filter(u => u.pending).length} pending member approval(s)</span>
+        <span class="pill warn">Review</span>
       </div>
     ` : ""}
-
-    ${(() => {
-      const targetBody = (state.targets || []).reduce((a, t) => a + whole(t.bodyQty), 0);
-      const targetDoor = (state.targets || []).reduce((a, t) => a + whole(t.doorQty), 0);
-      const effTargetB = targetBody > 0 ? targetBody : totLotB;
-      const effTargetD = targetDoor > 0 ? targetDoor : totLotD;
-      const achB = fitAv.madeBody;
-      const achD = fitAv.madeDoor;
-      const achPct = effTargetB > 0 ? Math.min(100, Math.round((achB / effTargetB) * 100)) : 0;
-      const totalActiveStaff = state.attendanceTotalStaff || (state.users || []).filter(u => !u.blocked && !u.pending).length;
-
-      const cards = [];
-
-      // 1. Production Achieved vs. Target (ALWAYS VISIBLE)
-      cards.push(`
-        <div class="cmd-card span2 tone-ok" data-go="targets">
-          <div class="cmd-top">
-            <span class="cmd-lbl">${appIcon("targets", 14)}<span>Production Achieved vs. Target</span></span>
-            <span class="pill ok">${achPct}% · ${prodLots.length} Active Lots</span>
-          </div>
-          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">
-            <div class="cmd-val" style="color:var(--ok)">B ${achB} / ${effTargetB} <span style="color:var(--muted);font-weight:600;font-size:13px">· D ${achD} / ${effTargetD}</span></div>
-            <div class="cmd-sub">Unverified reports: <b style="color:${pendingVer?"var(--warn)":"var(--teal-dark)"}">${pendingVer}</b></div>
-          </div>
-          <div class="progress-bar" style="margin-top:2px"><div class="progress-fill" style="width:${achPct}%"></div></div>
-        </div>
-      `);
-
-      // 2. Staff On-Duty Today (ONLY if staff_attendance is ON)
-      if(isModuleEnabled("staff_attendance")){
-        cards.push(`
-          <div class="cmd-card tone-ok" id="btnHomeAttPunch">
-            <div class="cmd-top">
-              <span class="cmd-lbl">${appIcon("attendance", 14)}<span>Staff On-Duty Today</span></span>
-              <span class="pill ok">GPS</span>
-            </div>
-            <div class="cmd-val">${state.attendanceOnDutyCount} / ${totalActiveStaff}</div>
-            <div class="cmd-sub">Tap to GPS Punch or view On-Duty list</div>
-          </div>
-        `);
-      }
-
-      // 3. Active & Urgent Complaints (ONLY if plant_complaints is ON)
-      if(isModuleEnabled("plant_complaints")){
-        const hasUrg = state.urgentComplaintsCount > 0;
-        const hasAct = state.activeComplaintsCount > 0;
-        cards.push(`
-          <div class="cmd-card ${hasUrg ? "tone-bad" : (hasAct ? "tone-warn" : "tone-ok")}" id="btnHomeCmpActive">
-            <div class="cmd-top">
-              <span class="cmd-lbl">${appIcon("complaints", 14)}<span>Active Complaints</span></span>
-              <span class="pill ${hasUrg ? "bad" : (hasAct ? "warn" : "ok")}">${hasUrg ? state.urgentComplaintsCount + " Urgent" : (hasAct ? "Active" : "Clear")}</span>
-            </div>
-            <div class="cmd-val" style="color:${hasUrg ? "var(--bad)" : (hasAct ? "var(--warn)" : "var(--ok)")}">${state.activeComplaintsCount} Open</div>
-            <div class="cmd-sub">${hasUrg ? `${state.urgentComplaintsCount} Urgent / Line-Stoppage` : "No urgent stoppages"}</div>
-          </div>
-        `);
-      }
-
-      // 4. Pending Leave Approvals (ONLY if staff_leave is ON)
-      if(isModuleEnabled("staff_leave")){
-        const pLv = state.pendingLeavesCount || 0;
-        cards.push(`
-          <div class="cmd-card ${pLv ? "tone-warn" : "tone-purple"}" id="${canReviewLeaves() ? "btnHomeLvQueue" : "btnHomeLvApply"}">
-            <div class="cmd-top">
-              <span class="cmd-lbl">${appIcon("leave", 14)}<span>${canReviewLeaves() ? "Pending Leaves" : "Staff Leave"}</span></span>
-              <span class="pill ${pLv ? "warn" : ""}">${canReviewLeaves() ? (pLv ? pLv + " Queue" : "All Clear") : "Apply"}</span>
-            </div>
-            <div class="cmd-val">${canReviewLeaves() ? pLv + " Pending" : "Apply / Track"}</div>
-            <div class="cmd-sub">${canReviewLeaves() ? "Tap to approve or reject requests" : "Submit or view your leave history"}</div>
-          </div>
-        `);
-      }
-
-      // 5. Unattended Shops / Backup Needed (ONLY if staff_backup_coverage is ON)
-      if(isModuleEnabled("staff_backup_coverage")){
-        const nb = state.needsBackupCount || 0;
-        cards.push(`
-          <div class="cmd-card ${nb ? "tone-bad" : "tone-ok"}" data-go="backup">
-            <div class="cmd-top">
-              <span class="cmd-lbl">${appIcon("backup", 14)}<span>Backup Needed</span></span>
-              <span class="pill ${nb ? "bad" : "ok"}">${nb ? "⚠ Alert" : "Covered"}</span>
-            </div>
-            <div class="cmd-val" style="color:${nb ? "var(--bad)" : "var(--ok)"}">${nb} ${nb === 1 ? "Shop" : "Shops"}</div>
-            <div class="cmd-sub">${nb ? "Primary staff away — tap to assign" : "All mapped shops covered"}</div>
-          </div>
-        `);
-      }
-
-      // 6. Active Machine Downtime & Open Rework (ONLY if machine_downtime / qc_rework are ON)
-      if(isModuleEnabled("machine_downtime") || isModuleEnabled("qc_rework")){
-        const dtOn = isModuleEnabled("machine_downtime");
-        const qcOn = isModuleEnabled("qc_rework");
-        const od = state.openDowntimeCount || 0;
-        const pq = state.pendingQcCount || 0;
-        if(dtOn && qcOn){
-          cards.push(`
-            <div class="cmd-card ${od ? "tone-bad" : (pq ? "tone-warn" : "tone-ok")}" data-go="${od ? "downtime" : "qc"}">
-              <div class="cmd-top">
-                <span class="cmd-lbl">${appIcon("downtime", 14)}<span>Downtime &amp; Rework</span></span>
-                <span class="pill ${od ? "bad" : (pq ? "warn" : "ok")}">${od ? od + " Down" : "Running"}</span>
-              </div>
-              <div class="cmd-val">${od} Down · ${pq} QC</div>
-              <div class="cmd-sub">Active machine breakdowns &amp; open QC rework</div>
-            </div>
-          `);
-        } else if(dtOn){
-          cards.push(`
-            <div class="cmd-card ${od ? "tone-bad" : "tone-ok"}" data-go="downtime">
-              <div class="cmd-top">
-                <span class="cmd-lbl">${appIcon("downtime", 14)}<span>Machine Downtime</span></span>
-                <span class="pill ${od ? "bad" : "ok"}">${od ? "Open" : "Clear"}</span>
-              </div>
-              <div class="cmd-val">${od} Active</div>
-              <div class="cmd-sub">Tap to log or fix machine breakdown</div>
-            </div>
-          `);
-        } else if(qcOn){
-          cards.push(`
-            <div class="cmd-card ${pq ? "tone-warn" : "tone-ok"}" data-go="qc">
-              <div class="cmd-top">
-                <span class="cmd-lbl">${appIcon("qc", 14)}<span>Open QC Rework</span></span>
-                <span class="pill ${pq ? "warn" : "ok"}">${pq ? "Active" : "Clear"}</span>
-              </div>
-              <div class="cmd-val">${pq} Open</div>
-              <div class="cmd-sub">Tap to inspect or clear QC defects</div>
-            </div>
-          `);
-        }
-      }
-
-      // 7. Unread Plant Notices (ONLY if plant_notice_board is ON)
-      if(isModuleEnabled("plant_notice_board")){
-        const un = state.unreadNoticesCount || 0;
-        cards.push(`
-          <div class="cmd-card ${un ? "tone-bad" : "tone-ok"}" data-go="notices">
-            <div class="cmd-top">
-              <span class="cmd-lbl">${appIcon("notices", 14)}<span>Plant Notices</span></span>
-              <span class="pill ${un ? "bad" : "ok"}">${un ? un + " Unread" : "All Seen"}</span>
-            </div>
-            <div class="cmd-val" style="color:${un ? "var(--bad)" : "var(--brand)"}">${un ? un + " Unread" : "Up to Date"}</div>
-            <div class="cmd-sub">Circulars, overtime &amp; safety alerts</div>
-          </div>
-        `);
-      }
-
-      // 8. WIP Handover & Shift Handover quick tiles (ONLY if enabled)
-      if(isModuleEnabled("wip_stage_handover")){
-        const pw = state.pendingWipCount || 0;
-        cards.push(`
-          <div class="cmd-card ${pw ? "tone-warn" : "tone-ok"}" data-go="wip">
-            <div class="cmd-top">
-              <span class="cmd-lbl">${appIcon("wip", 14)}<span>WIP Handover</span></span>
-              <span class="pill ${pw ? "warn" : "ok"}">${pw ? pw + " Pending" : "Clear"}</span>
-            </div>
-            <div class="cmd-val">${pw} Waiting</div>
-            <div class="cmd-sub">Internal stage-to-stage receipt queue</div>
-          </div>
-        `);
-      }
-      if(isModuleEnabled("shift_handover")){
-        const th = state.todayHandoversCount || 0;
-        cards.push(`
-          <div class="cmd-card tone-ok" data-go="handover">
-            <div class="cmd-top">
-              <span class="cmd-lbl">${appIcon("handover", 14)}<span>Shift Handover</span></span>
-              <span class="pill teal">Today: ${th}</span>
-            </div>
-            <div class="cmd-val">${th} Logged</div>
-            <div class="cmd-sub">End-of-shift pending jobs &amp; priorities</div>
-          </div>
-        `);
-      }
-
-      return `
-        <div class="card-hd" style="margin:2px 2px 8px">
-          <h2>Live Plant Command Dashboard</h2>
-          ${isAdmin() ? `<button type="button" class="sm" data-go="admin">⚙ Modules</button>` : ""}
-        </div>
-        <div class="cmd-grid no-print">${cards.join("")}</div>`;
-    })()}
-
-    <div class="card-hd" style="margin:2px 2px 8px">
-      <h2>Plant Process Flow</h2>
-      <div style="display:flex;gap:6px">
-        <button class="sm teal" data-go="lots">+ Lot Register</button>
-        <button class="sm" data-go="reports">Reports</button>
-      </div>
-    </div>
-
     ${(state.offlineQueue && state.offlineQueue.length) ? `
       <div class="toast warn no-print">
-        <span>⏳ ${state.offlineQueue.length} offline report(s) queued — will auto-sync when online</span>
-        <button type="button" class="sm teal" id="btnRetryQueue">Sync Now</button>
+        <span>${state.offlineQueue.length} offline report(s) waiting to sync</span>
+        <button type="button" class="sm teal" id="btnRetryQueue">Sync</button>
       </div>
     ` : ""}
 
-    <div class="flow-wrap">
-      ${stages.map((s, idx) => {
-        const isBottleneck = s.key !== "mc" && (s.avB >= 100 || s.avD >= 100);
-        return `
-        <div class="flow-step ${isBottleneck ? "bottleneck" : (s.hasStock ? "ready" : "empty")}" data-go="${s.key}">
-          <div class="flow-top">
-            <div class="flow-name"><span class="flow-ic">${appIcon(s.key, 19)}<span class="flow-ic-num">${s.num}</span></span><span>${esc(s.name)}</span></div>
-            <div style="display:flex;align-items:center;gap:5px">
-              ${isBottleneck ? `<span class="pill bad">⚠ Bottleneck</span>` : ""}
-              <span class="compact-stat">Avail B ${s.avB} · D ${s.avD}</span>
-            </div>
-          </div>
-          <div class="flow-metrics" style="grid-template-columns:1fr 1fr">
-            <div class="flow-box"><small>${esc(s.doneLabel)}</small><b>B ${s.doneB} · D ${s.doneD}</b></div>
-            <div class="flow-box"><small>${esc(s.availLabel)}</small><b style="color:${isBottleneck?"var(--bad)":(s.hasStock?"var(--teal-dark)":"var(--muted)")}">B ${s.avB} · D ${s.avD}</b></div>
-          </div>
-        </div>
-        ${idx < stages.length - 1 ? `<div class="flow-arrow">↓</div>` : ""}`;
-      }).join("")}
-    </div>
+    ${attBarHtml}
 
-    ${(() => {
-      const days = [];
-      for(let i = 6; i >= 0; i--){
-        const dt = shiftDateISO(todayISO(), -i);
-        let a = 0, b = 0;
-        state.submissions.forEach(s => {
-          if(s.reverted || s.date !== dt) return;
-          const q = whole(s.bodyQty);
-          if(s.shift === "B") b += q; else a += q;
-        });
-        days.push({dt, lbl: dt.slice(8) + "/" + dt.slice(5,7), a, b});
-      }
-      const maxVal = Math.max(10, ...days.map(d => Math.max(d.a, d.b)));
-      return `
-        <div class="card">
-          <div class="card-hd">
-            <h2>7-Day Output (Body · All Shops)</h2>
-            <div class="chart-legend">
-              <span><span class="chart-dot a"></span>Shift A</span>
-              <span><span class="chart-dot b"></span>Shift B</span>
-            </div>
+    <div class="cmd-grid no-print">${kpiCards.join("")}</div>
+
+    <div class="home-flow-card">
+      <div class="card-hd" style="margin-bottom:8px">
+        <h2>Plant Flow</h2>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="sm" id="btnToggleHomeChart">${state.showHomeChart ? "Hide 7D" : "7D Chart"}</button>
+          <button type="button" class="sm teal" data-go="lots">+ Lot</button>
+        </div>
+      </div>
+      <div class="home-flow-list">
+        ${stages.map(s => {
+          const isBn = s.key !== "mc" && (s.avB >= 100 || s.avD >= 100);
+          return `
+            <div class="home-flow-row ${isBn ? "bottleneck" : ""}" data-go="${s.key}">
+              <div class="home-flow-l">
+                ${modIconBadge(s.key, isBn ? "rose" : s.accent, 19)}
+                <div>
+                  <div style="font-weight:700;font-size:13.5px;color:#f8fafc">${esc(s.name)}</div>
+                  <div class="muted" style="font-size:11.5px">Done B ${s.doneB} · D ${s.doneD}</div>
+                </div>
+              </div>
+              <div class="home-flow-r">
+                <span class="pill ${isBn ? "bad" : "teal"}">Avail B ${s.avB} · D ${s.avD}</span>
+              </div>
+            </div>`;
+        }).join("")}
+      </div>
+      ${state.showHomeChart ? `
+        <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
+          <div class="chart-legend" style="margin-bottom:4px">
+            <span><span class="chart-dot a"></span>Shift A</span>
+            <span><span class="chart-dot b"></span>Shift B</span>
           </div>
           <div class="chart-wrap">
             ${days.map(d => {
@@ -5585,63 +5979,25 @@ function renderHomeTab(el){
                 </div>`;
             }).join("")}
           </div>
-        </div>`;
-    })()}
-  `;
+        </div>
+      ` : ""}
+    </div>`;
 
-  wireInstallBanner();
   if(document.getElementById("btnRetryQueue")){ document.getElementById("btnRetryQueue").onclick = flushOfflineQueue; }
-  if(document.getElementById("btnWelcomeProfile")){
-    document.getElementById("btnWelcomeProfile").onclick = () => openMyProfileModal();
+  if(document.getElementById("btnToggleHomeChart")){
+    document.getElementById("btnToggleHomeChart").onclick = () => { state.showHomeChart = !state.showHomeChart; render(); };
   }
   if(document.getElementById("btnHomeCmpActive")){
-    document.getElementById("btnHomeCmpActive").onclick = () => {
-      state.complaintsSubTab = "active";
-      state.tab = "complaints";
-      render();
-    };
-  }
-  if(document.getElementById("btnHomeCmpRaise")){
-    document.getElementById("btnHomeCmpRaise").onclick = () => {
-      state.complaintsSubTab = "raise";
-      state.tab = "complaints";
-      render();
-    };
+    document.getElementById("btnHomeCmpActive").onclick = () => { state.complaintsSubTab = "active"; state.tab = "complaints"; render(); };
   }
   if(document.getElementById("btnHomeAttPunch")){
-    document.getElementById("btnHomeAttPunch").onclick = () => {
-      state.attendanceSubTab = "punch";
-      state.tab = "attendance";
-      render();
-    };
-  }
-  if(document.getElementById("btnHomeAttDir")){
-    document.getElementById("btnHomeAttDir").onclick = () => {
-      state.attendanceSubTab = "directory";
-      state.tab = "attendance";
-      render();
-    };
+    document.getElementById("btnHomeAttPunch").onclick = () => { state.attendanceSubTab = "punch"; state.tab = "attendance"; render(); };
   }
   if(document.getElementById("btnHomeLvApply")){
-    document.getElementById("btnHomeLvApply").onclick = () => {
-      state.leavesSubTab = "apply";
-      state.tab = "leaves";
-      render();
-    };
-  }
-  if(document.getElementById("btnHomeLvHist")){
-    document.getElementById("btnHomeLvHist").onclick = () => {
-      state.leavesSubTab = "history";
-      state.tab = "leaves";
-      render();
-    };
+    document.getElementById("btnHomeLvApply").onclick = () => { state.leavesSubTab = "apply"; state.tab = "leaves"; render(); };
   }
   if(document.getElementById("btnHomeLvQueue")){
-    document.getElementById("btnHomeLvQueue").onclick = () => {
-      state.leavesSubTab = "queue";
-      state.tab = "leaves";
-      render();
-    };
+    document.getElementById("btnHomeLvQueue").onclick = () => { state.leavesSubTab = "queue"; state.tab = "leaves"; render(); };
   }
   el.querySelectorAll("[data-go]").forEach(node => {
     node.onclick = () => { state.tab = node.dataset.go; render(); };
@@ -5870,7 +6226,7 @@ function renderFabricationTab(el){
               return `
                 <div class="span2 step-box" style="background:var(--teal-soft);border:1.5px solid var(--teal);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:7px">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
-                    <span style="font-size:12.5px;font-weight:800;color:var(--teal-dark)">⚡ Same as Today's Machine Shop (${esc(fmtDMYDash(todayISO()))})</span>
+                    <span style="font-size:12.5px;font-weight:800;color:var(--teal-dark)">Same as Today's Machine Shop (${esc(fmtDMYDash(todayISO()))})</span>
                     <span class="pill teal">${esc(selLot.model)}</span>
                   </div>
                   <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -5879,7 +6235,7 @@ function renderFabricationTab(el){
                       const bCap = al.body ? Math.min(ps.body, fb.remBody) : 0;
                       const dCap = al.door ? Math.min(ps.door, fb.remDoor) : 0;
                       if(bCap <= 0 && dCap <= 0) return "";
-                      return `<button type="button" class="teal sm" style="flex:1;min-width:170px;height:36px" data-fab-same-shift="${ps.shift}" data-fab-same-b="${bCap}" data-fab-same-d="${dCap}">⚡ Submit Shift ${ps.shift} (B ${bCap} · D ${dCap})</button>`;
+                      return `<button type="button" class="teal sm" style="flex:1;min-width:170px;height:36px" data-fab-same-shift="${ps.shift}" data-fab-same-b="${bCap}" data-fab-same-d="${dCap}">Submit Shift ${ps.shift} (B ${bCap} · D ${dCap})</button>`;
                     }).join("")}
                   </div>
                 </div>`;
@@ -6140,7 +6496,7 @@ function renderDownstreamShopTab(el, shopKey){
       ncSameBox.innerHTML = `
         <div style="background:var(--teal-soft);border:1.5px solid var(--teal);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:7px">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
-            <span style="font-size:12.5px;font-weight:800;color:var(--teal-dark)">⚡ Same as Today's Fabrication (${esc(fmtDMYDash(todayISO()))})</span>
+            <span style="font-size:12.5px;font-weight:800;color:var(--teal-dark)">Same as Today's Fabrication (${esc(fmtDMYDash(todayISO()))})</span>
             <span class="pill teal">${esc(mod)}</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -6149,7 +6505,7 @@ function renderDownstreamShopTab(el, shopKey){
               const bCap = al.body ? Math.min(ps.body, av.remBody) : 0;
               const dCap = al.door ? Math.min(ps.door, av.remDoor) : 0;
               if(bCap <= 0 && dCap <= 0) return "";
-              return `<button type="button" class="teal sm" style="flex:1;min-width:170px;height:36px" data-nc-same-shift="${ps.shift}" data-nc-same-b="${bCap}" data-nc-same-d="${dCap}">⚡ Submit Shift ${ps.shift} (B ${bCap} · D ${dCap})</button>`;
+              return `<button type="button" class="teal sm" style="flex:1;min-width:170px;height:36px" data-nc-same-shift="${ps.shift}" data-nc-same-b="${bCap}" data-nc-same-d="${dCap}">Submit Shift ${ps.shift} (B ${bCap} · D ${dCap})</button>`;
             }).join("")}
           </div>
         </div>`;
@@ -6339,7 +6695,7 @@ function renderSubmissionsListHtml(list, showLot, showShopName){
   const limit = state.entryLimit || 20;
   const shown = filtered.slice(0, limit);
   return `
-    <input type="search" class="search-bar no-print" id="subSearchInput" value="${esc(state.entrySearch || "")}" placeholder="🔍 Search by Model, Lot No., Date, or Shift...">
+    <input type="search" class="search-bar no-print" id="subSearchInput" value="${esc(state.entrySearch || "")}" placeholder="Search by Model, Lot No., Date, or Shift...">
     ${!shown.length ? `<div class="muted">No matching entries found.</div>` : `
     <div class="item-list">
       ${shown.map(s => {
@@ -6620,7 +6976,7 @@ function renderLotRegisterTab(el){
           <h2>Lot Register</h2>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
             ${selTarget ? `<span class="compact-stat">Rem ${selRem.remQty} pcs</span>` : ""}
-            <button class="sm" id="btnPdfLots">📄 PDF</button>
+            <button class="sm" id="btnPdfLots">${appIcon("pdf", 14)}<span>PDF</span></button>
             <button class="sm" id="btnDlLots">⬇ CSV</button>
           </div>
         </div>
@@ -6671,7 +7027,7 @@ function renderLotRegisterTab(el){
         <div class="card-hd" style="margin-bottom:0">
           <h2>Lot Register</h2>
           <div style="display:flex;gap:6px">
-            <button class="teal sm" id="btnPdfLots">📄 PDF</button>
+            <button class="teal sm" id="btnPdfLots">${appIcon("pdf", 14)}<span>PDF</span></button>
             <button class="sm" id="btnDlLots">⬇ CSV</button>
           </div>
         </div>
@@ -6688,7 +7044,7 @@ function renderLotRegisterTab(el){
           <button type="button" class="${!showingAchieved?"teal":""} sm" style="flex:1" id="tabLotsActive">${appIcon("active", 14)}<span>Active (${inProdLots.length})</span></button>
           <button type="button" class="${showingAchieved?"teal":""} sm" style="flex:1" id="tabLotsAchieved">${appIcon("check", 14)}<span>Achieved (${achievedLots.length})</span></button>
         </div>
-        <input type="search" class="search-bar no-print" id="lotSearchIn" value="${esc(state.lotSearch || "")}" placeholder="🔍 Search Lot No., Model, or Group...">
+        <input type="search" class="search-bar no-print" id="lotSearchIn" value="${esc(state.lotSearch || "")}" placeholder="Search Lot No., Model, or Group...">
         ${listFiltered.length ? `
           <div class="item-list">
             ${listFiltered.map(l => {
@@ -7225,7 +7581,7 @@ function renderMembersTab(el){
                       <div class="item-meta">ID: <b>${esc(o.loginId)}</b> · Mob: <b>+91 ${esc(o.mobile)}</b> · Expires in ~${mins} min</div>
                     </div>
                     <div class="item-right">
-                      <button type="button" class="teal sm" data-tg-otp-uid="${esc(o.loginId)}" data-tg-otp-code="${esc(o.code)}" data-tg-otp-name="${esc(o.name)}">📲 Resend on Telegram</button>
+                      <button type="button" class="teal sm" data-tg-otp-uid="${esc(o.loginId)}" data-tg-otp-code="${esc(o.code)}" data-tg-otp-name="${esc(o.name)}">Resend on Telegram</button>
                     </div>
                   </div>`;
               }).join("")}
@@ -7335,12 +7691,12 @@ function renderMembersTab(el){
         })
           .then(r => r.json().then(j => ({ok: r.ok, j})))
           .then(({ok, j}) => {
-            btn.disabled = false; btn.textContent = "📲 Resend on Telegram";
+            btn.disabled = false; btn.textContent = "Resend on Telegram";
             if(ok) showSubmitPopup("OTP Sent on Telegram!", `${nm} (${lid})`, `OTP: ${code}`);
             else showSubmitPopup("Telegram Send Failed", j.error || "Check Bot settings in Admin Control.", "Error", "warn");
           })
           .catch(() => {
-            btn.disabled = false; btn.textContent = "📲 Resend on Telegram";
+            btn.disabled = false; btn.textContent = "Resend on Telegram";
             showSubmitPopup("Telegram Send Failed", "Server unreachable.", "Error", "warn");
           });
       };
@@ -7779,7 +8135,7 @@ function renderReportsTab(el){
           : `<label>Month<input type="month" id="rpDatePick" value="${esc(state.reportMonth)}"></label>`}
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-        <button class="teal" style="flex:1" id="btnOpenRepPdf">🖨 Print / Save Report PDF</button>
+        <button class="teal" style="flex:1" id="btnOpenRepPdf">${appIcon("printer", 16)}<span>Print / Save Report PDF</span></button>
         <button style="flex:1" id="btnDlRepCsv">⬇ Excel / CSV</button>
       </div>
     </div>
@@ -7892,8 +8248,8 @@ function openCloseComplaintModal(cmp){
           <input type="file" id="ccAfterIn" accept="image/*" capture="environment" style="display:none">
           <input type="file" id="ccAfterGal" accept="image/*" style="display:none">
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-            <button type="button" class="teal sm" id="ccBtnCam">📷 Take After Photo</button>
-            <button type="button" class="sm" id="ccBtnGal">🖼 Choose from Gallery</button>
+            <button type="button" class="teal sm" id="ccBtnCam">${appIcon("camera", 15)}<span>Take After Photo</span></button>
+            <button type="button" class="sm" id="ccBtnGal">${appIcon("image", 15)}<span>Choose from Gallery</span></button>
           </div>
           <div id="ccPhotoMeta" class="muted" style="margin-top:6px">${reqPhotos ? "Mandatory by Admin setting (auto-compressed ≤1000px JPEG)" : "Optional (auto-compressed ≤1000px JPEG)"}</div>
           <div id="ccPhotoPrev"></div>
@@ -8121,8 +8477,8 @@ function renderComplaintsTab(el){
               <input type="file" id="cmpBeforeCam" accept="image/*" capture="environment" style="display:none">
               <input type="file" id="cmpBeforeGal" accept="image/*" style="display:none">
               <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-                <button type="button" class="teal sm" id="btnCmpBeforeCam">📷 Take Photo</button>
-                <button type="button" class="sm" id="btnCmpBeforeGal">🖼 Gallery</button>
+                <button type="button" class="teal sm" id="btnCmpBeforeCam">${appIcon("camera", 15)}<span>Take Photo</span></button>
+                <button type="button" class="sm" id="btnCmpBeforeGal">${appIcon("image", 15)}<span>Gallery</span></button>
                 ${dr.beforePhoto ? `<button type="button" class="bad sm" id="btnCmpBeforeClear">✕ Remove</button>` : ""}
               </div>
               <div id="cmpBeforeMeta" class="muted" style="margin-top:6px">
@@ -8219,7 +8575,7 @@ function renderComplaintsTab(el){
           </div>
         </div>
 
-        <input type="search" class="search-bar" id="fltCmpQ" value="${esc(flt.q || "")}" placeholder="🔍 Search Machine ID, Ticket #, remarks, staff...">
+        <input type="search" class="search-bar" id="fltCmpQ" value="${esc(flt.q || "")}" placeholder="Search Machine ID, Ticket #, remarks, staff...">
         <div class="form-grid" style="margin-bottom:10px">
           <label>Department
             <select id="fltCmpDept">
@@ -8249,7 +8605,7 @@ function renderComplaintsTab(el){
                 <span class="pill ok">Closed</span>
                 <span class="pill ${c.priority==="Line-Stoppage"?"bad":(c.priority==="Urgent"?"warn":"")}">${esc(c.priority)}</span>
               </div>
-              <button type="button" class="teal sm" data-view-closed="${c.id}">📷 Before &amp; After</button>
+              <button type="button" class="teal sm" data-view-closed="${c.id}">${appIcon("image", 15)}<span>Before &amp; After</span></button>
             </div>
             <div class="item-meta" style="margin-top:4px">
               <b>${esc(c.department)}</b> · ${esc(c.category)} · Date: ${esc(c.created_date || c.created_at_ist.slice(0,10))}
@@ -8568,11 +8924,11 @@ function renderAttendanceTab(el){
 
           ${!checkedIn ? `
             <button type="button" class="teal att-punch-btn" id="btnGpsPunchIn" ${state.attendanceGpsBusy ? "disabled" : ""}>
-              ${state.attendanceGpsBusy ? "📡 Locating GPS..." : "📍 Check In Now (GPS)"}
+              ${state.attendanceGpsBusy ? "Locating GPS..." : "Check In Now (GPS)"}
             </button>
           ` : (!checkedOut ? `
             <button type="button" class="primary att-punch-btn" id="btnGpsPunchOut" ${state.attendanceGpsBusy ? "disabled" : ""}>
-              ${state.attendanceGpsBusy ? "📡 Locating GPS..." : "🏁 Check Out Now (GPS)"}
+              ${state.attendanceGpsBusy ? "Locating GPS..." : "Check Out Now (GPS)"}
             </button>
           ` : `
             <div class="toast ok" style="margin-top:12px;margin-bottom:0;justify-content:center">
@@ -8610,7 +8966,7 @@ function renderAttendanceTab(el){
 
         ${(cfg.enforceGeofence && !cfg.coordsConfigured) ? `
           <div class="toast warn" style="margin-bottom:0">
-            <span>⚠ Plant Latitude &amp; Longitude are not set yet. ${isAdmin() ? "Go to Settings → Modules → Staff GPS Attendance to grab your plant location." : "Ask Admin to configure plant GPS coordinates."}</span>
+            <span>Plant Latitude &amp; Longitude are not set yet. ${isAdmin() ? "Go to Settings → Modules → Staff GPS Attendance to grab your plant location." : "Ask Admin to configure plant GPS coordinates."}</span>
           </div>
         ` : `
           <div class="muted" style="text-align:center">
@@ -9102,7 +9458,7 @@ function renderLeavesTab(el){
                 <button type="button" class="bad sm" style="flex:1;height:36px" data-lv-reject="${lv.id}">✕ Reject</button>
               </div>
             </div>`;
-        }).join("") : `<div class="muted" style="text-align:center;padding:14px 0">🎉 No pending staff leave requests.</div>`}
+        }).join("") : `<div class="muted" style="text-align:center;padding:14px 0">No pending staff leave requests.</div>`}
       </div>
 
       <div class="card">
@@ -9453,6 +9809,7 @@ function renderWipTab(el){
   }
 
   el.innerHTML = `
+    ${renderShopSubtabs("wip")}
     <div class="subtabs no-print">
       <button type="button" class="subtab-btn ${sub==="pending"?"active":""}" data-wiptab="pending">${appIcon("pending", 15)}<span>Pending (${pending.length})</span></button>
       <button type="button" class="subtab-btn ${sub==="log"?"active":""}" data-wiptab="log">${appIcon("wip", 15)}<span>+ Log Handover</span></button>
@@ -9460,6 +9817,7 @@ function renderWipTab(el){
     </div>
     ${bodyHtml}`;
 
+  wireShopSubtabs(el);
   el.querySelectorAll("[data-wiptab]").forEach(b => {
     b.onclick = () => { state.wipSubTab = b.dataset.wiptab; fetchWipHandovers(true); render(); };
   });
@@ -9618,7 +9976,7 @@ function renderBackupTab(el){
               <div class="item-title">
                 <span>${esc(o.shop_name)}</span>
                 <span class="pill">${esc(o.line_name)} · Shift ${esc(o.shift_name)}</span>
-                ${o.needs_backup ? `<span class="pill bad">⚠ Needs Backup</span>` : (o.backup ? `<span class="pill ok">✓ Backup Assigned</span>` : `<span class="pill teal">Covered</span>`)}
+                ${o.needs_backup ? `<span class="pill bad">Needs Backup</span>` : (o.backup ? `<span class="pill ok">✓ Backup Assigned</span>` : `<span class="pill teal">Covered</span>`)}
               </div>
               <div class="item-meta" style="margin-top:5px">
                 Primary: <b>${esc(o.primary_staff_name)}</b>
@@ -9863,7 +10221,7 @@ function renderQcTab(el){
         ${!isCleared ? `
           <div class="lv-actions">
             ${x.status === "Pending Rework"
-              ? `<button type="button" class="teal sm" style="flex:1;height:36px" data-qc-adv="${x.id}" data-qc-next="Reworked">🔧 Mark Reworked →</button>`
+              ? `<button type="button" class="teal sm" style="flex:1;height:36px" data-qc-adv="${x.id}" data-qc-next="Reworked">Mark Reworked →</button>`
               : `<button type="button" class="ok sm" style="flex:1;height:36px" data-qc-adv="${x.id}" data-qc-next="Cleared">✓ Mark QC Cleared</button>`}
           </div>
         ` : ""}
@@ -9919,7 +10277,7 @@ function renderQcTab(el){
             <label>Defect Photo Proof (Auto-Compressed)</label>
             <div class="photo-drop">
               <label style="margin:0;cursor:pointer;display:inline-block">
-                <span class="pill teal" style="height:34px;padding:0 14px;font-size:12.5px">📷 Capture / Upload Defect Photo</span>
+                <span class="pill teal" style="height:34px;padding:0 14px;font-size:12.5px">${appIcon("camera", 15)}<span>Capture / Upload Defect Photo</span></span>
                 <input type="file" id="qcPhotoIn" accept="image/*" capture="environment" style="display:none">
               </label>
               <div id="qcPhotoMeta" class="muted" style="margin-top:6px">
@@ -10495,19 +10853,19 @@ function renderNoticeBoardTab(el){
             <div class="notice-card ${n.is_pinned ? "pinned" : ""} ${!n.is_read ? "unread" : ""}">
               <div class="cmp-head">
                 <div class="item-title">
-                  ${n.is_pinned ? `<span class="pill warn">📌 Pinned</span>` : ""}
+                  ${n.is_pinned ? `<span class="pill warn">${appIcon("pin", 12)}<span>Pinned</span></span>` : ""}
                   <span class="pill ${catCls}">${esc(n.category)}</span>
                   ${!n.is_read ? `<span class="pill bad">Unread</span>` : `<span class="pill ok">✓ Seen</span>`}
                 </div>
-                <span class="pill">👁 ${n.seen_count}/${n.total_staff} Staff</span>
+                <span class="pill">${appIcon("eye", 12)}<span>${n.seen_count}/${n.total_staff} Staff</span></span>
               </div>
               <div style="font-weight:800;font-size:15px;color:var(--brand);margin-top:6px">${esc(n.title)}</div>
               <div class="notice-body">${esc(n.body)}</div>
               <div class="item-meta">Posted by <b>${esc(n.posted_by)}</b> · ${esc(n.posted_at_ist)}</div>
               <div class="lv-actions">
                 ${!n.is_read ? `<button type="button" class="teal sm" style="flex:1;height:34px" data-nt-read="${n.id}">✓ Mark as Read / Seen</button>` : ""}
-                ${canPost ? `<button type="button" class="sm" data-nt-receipts="${n.id}">${isExp ? "Hide Seen List" : `👁 Who Read (${n.seen_count}/${n.total_staff})`}</button>` : ""}
-                ${canPost ? `<button type="button" class="sm" data-nt-pin="${n.id}">${n.is_pinned ? "Unpin" : "📌 Pin"}</button>` : ""}
+                ${canPost ? `<button type="button" class="sm" data-nt-receipts="${n.id}">${isExp ? "Hide Seen List" : `Who Read (${n.seen_count}/${n.total_staff})`}</button>` : ""}
+                ${canPost ? `<button type="button" class="sm" data-nt-pin="${n.id}">${n.is_pinned ? "Unpin" : "Pin"}</button>` : ""}
                 ${canPost ? `<button type="button" class="bad sm" data-nt-del="${n.id}">Delete</button>` : ""}
               </div>
               ${(canPost && isExp) ? `
@@ -10550,7 +10908,7 @@ function renderNoticeBoardTab(el){
         </div>
         <div class="switch-row" style="margin-top:10px">
           <div>
-            <div style="font-weight:700;font-size:13px">📌 Pin to Top of Notice Board</div>
+            <div style="font-weight:700;font-size:13px">Pin to Top of Notice Board</div>
             <div class="muted">Keep this circular highlighted at the top for all staff</div>
           </div>
           <input type="checkbox" id="ntPin"${dr.isPinned?" checked":""}>
@@ -10746,7 +11104,7 @@ function renderAdminTab(el){
                     </div>
                   </div>
                   <div class="mod-ctrl">
-                    <button type="button" class="sm" data-mod-cfgbtn="${esc(m.module_key)}" title="View / Edit Config JSON">⚙ Config</button>
+                    <button type="button" class="sm" data-mod-cfgbtn="${esc(m.module_key)}" title="View / Edit Config JSON">Config</button>
                     <label class="tgl-sw" title="Toggle ${esc(m.label || m.module_key)}">
                       <input type="checkbox" data-mod-toggle="${esc(m.module_key)}" ${m.is_enabled ? "checked" : ""}>
                       <span class="tgl-track"></span>
@@ -10806,7 +11164,7 @@ function renderAdminTab(el){
                         </label>
                       </div>
                       <div style="display:flex;align-items:center;gap:8px;margin-top:9px;flex-wrap:wrap">
-                        <button type="button" class="teal sm" id="btnAdminGrabGps">📍 Use My Current Location</button>
+                        <button type="button" class="teal sm" id="btnAdminGrabGps">${appIcon("attendance", 15)}<span>Use My Current Location</span></button>
                         <span id="attCfgGpsHint" class="muted" style="font-size:11.5px">Tap while standing at the plant, then tap Save Module Controls</span>
                       </div>
                     </div>`;
@@ -10952,17 +11310,17 @@ function renderAdminTab(el){
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
           <button class="teal" style="flex:1" id="btnSaveTg">Save Bot</button>
           <button style="flex:1" id="btnTestTg">Send Test</button>
-          <button class="primary" style="flex:1 1 100%" id="btnSetWebhook">🔗 Enable Instant DM Webhook</button>
+          <button class="primary" style="flex:1 1 100%" id="btnSetWebhook">${appIcon("link", 15)}<span>Enable Instant DM Webhook</span></button>
         </div>
       </div>
 
       <div class="card">
         <div class="card-hd">
-          <h2>📢 Push App Update Announcement</h2>
+          <h2>Push App Update Announcement</h2>
           ${state.appVersion ? `<span class="pill teal">v${esc(state.appVersion)}</span>` : ""}
         </div>
         <div class="muted" style="margin-bottom:10px">
-          Send a changelog or notice to both the <b>Plant Telegram Group</b> and everyone's <b>in-app Notifications (🔔)</b>.
+          Send a changelog or notice to both the <b>Plant Telegram Group</b> and everyone's <b>in-app Notifications ()</b>.
         </div>
         <div class="form-grid">
           <label class="span2">Update Title *
@@ -10973,7 +11331,7 @@ function renderAdminTab(el){
           </label>
         </div>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-          <button class="teal" style="flex:1" id="btnPushBcast">📢 Push to Group + Notifications</button>
+          <button class="teal" style="flex:1" id="btnPushBcast">${appIcon("notices", 15)}<span>Push to Group + Notifications</span></button>
         </div>
       </div>`;
   } else if(subTab === "ai"){
@@ -11003,7 +11361,7 @@ function renderAdminTab(el){
 
       <div class="card" id="admAiFbCard">
         <div class="card-hd">
-          <h2>Vani Feedback (👍 / 👎)</h2>
+          <h2>Vani Feedback (/ )</h2>
           <button class="sm" id="btnRefreshAiFb">↻ Refresh</button>
         </div>
         <div id="admAiFbBody" class="muted">Tap Refresh to load recent shop-floor feedback.</div>
@@ -11056,7 +11414,7 @@ function renderAdminTab(el){
           <button class="teal" id="btnJsonOut">⬇ Backup JSON</button>
           <label style="margin:0"><span style="display:flex;align-items:center;justify-content:center;height:40px;border:1.5px solid var(--line);border-radius:10px;cursor:pointer;color:var(--text);font-size:13.5px;font-weight:700;background:var(--input)">⬆ Restore JSON<input type="file" id="inpJsonIn" accept="application/json" style="display:none"></span></label>
         </div>
-        ${location.protocol !== "file:" ? `<a href="/api/backup" style="text-decoration:none;display:block;margin-top:10px"><button type="button" class="btn-block">🗄 Download Server Database Backup</button></a>` : ""}
+        ${location.protocol !== "file:" ? `<a href="/api/backup" style="text-decoration:none;display:block;margin-top:10px"><button type="button" class="btn-block">Download Server Database Backup</button></a>` : ""}
       </div>
 
       <div class="card" style="border-color:var(--bad)">
@@ -11130,12 +11488,12 @@ function renderAdminTab(el){
     grabGpsBtn.onclick = () => {
       const hintEl = document.getElementById("attCfgGpsHint");
       grabGpsBtn.disabled = true;
-      grabGpsBtn.textContent = "📡 Fetching GPS...";
+      grabGpsBtn.textContent = "Fetching GPS...";
       if(hintEl){ hintEl.style.color = ""; hintEl.textContent = "Reading high-accuracy GPS..."; }
       requestHighAccuracyGps()
         .then(pos => {
           grabGpsBtn.disabled = false;
-          grabGpsBtn.textContent = "📍 Use My Current Location";
+          grabGpsBtn.textContent = "Use My Current Location";
           const latEl = document.getElementById("attCfgLat");
           const lngEl = document.getElementById("attCfgLng");
           if(latEl) latEl.value = pos.lat.toFixed(6);
@@ -11149,7 +11507,7 @@ function renderAdminTab(el){
         })
         .catch(err => {
           grabGpsBtn.disabled = false;
-          grabGpsBtn.textContent = "📍 Use My Current Location";
+          grabGpsBtn.textContent = "Use My Current Location";
           if(hintEl){
             hintEl.style.color = "var(--bad)";
             hintEl.textContent = String(err || "Could not get GPS location.");
@@ -11430,7 +11788,7 @@ function renderAdminTab(el){
       })
         .then(r => r.json().then(j => ({ok: r.ok, j})))
         .then(({ok, j}) => {
-          btn.disabled = false; btn.textContent = "📢 Push to Group + Notifications";
+          btn.disabled = false; btn.textContent = "Push to Group + Notifications";
           if(!ok){
             showSubmitPopup("Broadcast Failed", j.error || "Could not send announcement.", "Error", "warn");
             return;
@@ -11443,7 +11801,7 @@ function renderAdminTab(el){
           }
         })
         .catch(() => {
-          btn.disabled = false; btn.textContent = "📢 Push to Group + Notifications";
+          btn.disabled = false; btn.textContent = "Push to Group + Notifications";
           showSubmitPopup("Broadcast Failed", "Server unreachable.", "Error", "warn");
         });
     };
@@ -11557,8 +11915,8 @@ function renderAdminTab(el){
           const fb = j.feedback || {up: 0, down: 0, recentDown: []};
           bodyEl.innerHTML = `
             <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
-              <span class="pill ok">👍 Helpful: ${fb.up}</span>
-              <span class="pill ${fb.down ? "warn" : ""}">👎 Needs Work: ${fb.down}</span>
+              <span class="pill ok">Helpful: ${fb.up}</span>
+              <span class="pill ${fb.down ? "warn" : ""}">Needs Work: ${fb.down}</span>
             </div>
             ${fb.recentDown && fb.recentDown.length ? `
               <div class="item-list">
@@ -11736,7 +12094,7 @@ function cleanSpeechText(text){
   return String(text || "")
     .replace(/[<>]/g, " ")
     .replace(/[🦉🤖📲📄⬇🖨⚙🛡🧩📋💾🔔🏠🏭📦📊✓→←•*🎙🔇🔊▶✕⚠👍👎]/g, " ")
-    .replace(/☰/g, "Menu ")
+    .replace(//g, "Menu ")
     .replace(/[ \t]+/g, " ")
     .trim();
 }
@@ -12219,10 +12577,10 @@ function renderTourBar(){
   bar.className = "tour-bar no-print";
   bar.innerHTML = `
     <div class="tour-top" style="flex-wrap:wrap">
-      <span class="tour-step-pill">🦉 ${mode==="hi" ? "वाणी डेमो" : "Vani Demo"} ${state.tourStep + 1} / ${steps.length}</span>
+      <span class="tour-step-pill">${mode==="hi" ? "वाणी डेमो" : "Vani Demo"} ${state.tourStep + 1} / ${steps.length}</span>
       <div style="display:flex;gap:5px;align-items:center">
         ${aiLangSegHtml()}
-        <button type="button" class="sm" id="btnTourSpeak" title="Replay voice" style="background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.25);color:#fff;padding:0 8px">🔊</button>
+        <button type="button" class="sm" id="btnTourSpeak" title="Replay voice" style="background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.25);color:#fff;padding:0 8px"></button>
         <button type="button" class="sm" id="btnTourClose" title="Close" style="background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.25);color:#fff;padding:0 8px">✕</button>
       </div>
     </div>
@@ -12267,7 +12625,7 @@ function renderTourBar(){
       showSubmitPopup(
         mode==="hi" ? "डेमो पूरा हुआ!" : "Demo Complete!",
         mode==="hi" ? "मदद के लिए कभी भी वाणी पर टैप करें।" : "Vani is ready whenever you need help.",
-        mode==="hi" ? "🦉 वाणी तैयार है" : "Tap 🦉 Vani anytime"
+        mode==="hi" ? "वाणी तैयार है" : "Tap Vani anytime"
       );
     }else{
       state.tourStep++;
@@ -12367,8 +12725,8 @@ function aiBuildRegNextStep(){
   if(!d.otpSent){
     return {
       confident: true, source: "local",
-      textEn: `Step 6: Tap '📩 Send OTP for Verification'. A 6-digit OTP will arrive privately in your @${TELEGRAM_BOT_USERNAME} Telegram chat.`,
-      textHi: `स्टेप 6: '📩 Send OTP for Verification' दबाएं। आपके @${TELEGRAM_BOT_USERNAME} टेलीग्राम चैट में 6 अंकों का OTP आएगा।`,
+      textEn: `Step 6: Tap 'Send OTP for Verification'. A 6-digit OTP will arrive privately in your @${TELEGRAM_BOT_USERNAME} Telegram chat.`,
+      textHi: `स्टेप 6: 'Send OTP for Verification' दबाएं। आपके @${TELEGRAM_BOT_USERNAME} टेलीग्राम चैट में 6 अंकों का OTP आएगा।`,
       goTab: null, labelEn: "", labelHi: ""
     };
   }
@@ -12531,11 +12889,11 @@ function getAuthAiAnswer(raw){
   if(hasAny(["install", "download", "home screen", "app", "इंस्टॉल", "डाउनलोड", "ऐप"])){
     return {
       confident: true, source: "local",
-      textEn: "Tap the '📲 Install' banner at the top (or browser menu → Add to Home Screen) to install Triveni Plant like a native app on Android or iPhone.",
-      textHi: "ऐप को होम स्क्रीन पर इंस्टॉल करने के लिए ऊपर '📲 Install' बटन दबाएं (या ब्राउज़र मेनू से Add to Home Screen चुनें)।",
+      textEn: "Tap the 'Install' banner at the top (or browser menu → Add to Home Screen) to install Triveni Plant like a native app on Android or iPhone.",
+      textHi: "ऐप को होम स्क्रीन पर इंस्टॉल करने के लिए ऊपर 'Install' बटन दबाएं (या ब्राउज़र मेनू से Add to Home Screen चुनें)।",
       openInstall: true,
-      labelEn: "📲 Install Instructions",
-      labelHi: "📲 इंस्टॉल कैसे करें"
+      labelEn: "Install Instructions",
+      labelHi: "इंस्टॉल कैसे करें"
     };
   }
 
@@ -12824,8 +13182,8 @@ function getAiAnswer(query){
   if(hasAny(["password", "pin", "otp", "telegram", "profile", "photo", "forgot", "पासवर्ड", "ओटीपी", "टेलीग्राम", "प्रोफाइल", "फोटो"])){
     return {
       confident: true, source: "local",
-      textEn: "Open ☰ Menu → My Profile to edit your photo, voice language, or Change Password. Link @TriveniUnit5Bot for private OTPs on Telegram.",
-      textHi: "फोटो, वॉइस भाषा या पासवर्ड बदलने के लिए ☰ Menu → My Profile खोलें। प्राइवेट OTP के लिए @TriveniUnit5Bot से जुड़ें।",
+      textEn: "Open Menu → My Profile to edit your photo, voice language, or Change Password. Link @TriveniUnit5Bot for private OTPs on Telegram.",
+      textHi: "फोटो, वॉइस भाषा या पासवर्ड बदलने के लिए Menu → My Profile खोलें। प्राइवेट OTP के लिए @TriveniUnit5Bot से जुड़ें।",
       goTab: null, labelEn: "", labelHi: ""
     };
   }
@@ -12834,8 +13192,8 @@ function getAiAnswer(query){
   if(hasAny(["admin", "setting", "role", "dark", "theme", "backup", "restore", "एडमिन", "सेटिंग", "रोल", "डार्क", "थीम", "बैकअप"])){
     return {
       confident: true, source: "local",
-      textEn: "Tap the 🌙 icon at the top for Dark Mode. Admins manage Features, Roles, AI, Telegram, Logs, and Backups in ☰ Menu → Admin Control.",
-      textHi: "डार्क मोड के लिए ऊपर 🌙 बटन दबाएं। एडमिन Features, Roles, AI, Telegram, Logs और Backup को ☰ Menu → Admin Control से संभाल सकते हैं।",
+      textEn: "Tap the icon at the top for Dark Mode. Admins manage Features, Roles, AI, Telegram, Logs, and Backups in Menu → Admin Control.",
+      textHi: "डार्क मोड के लिए ऊपर बटन दबाएं। एडमिन Features, Roles, AI, Telegram, Logs और Backup को Menu → Admin Control से संभाल सकते हैं।",
       goTab: isAdmin() ? "admin" : "home",
       labelEn: isAdmin() ? "Open Admin Control →" : "",
       labelHi: isAdmin() ? "एडमिन कंट्रोल खोलें →" : ""
@@ -12876,37 +13234,37 @@ function getContextAiChips(mode){
   if(!state.user){
     if(state.authMode === "register"){
       return [
-        {q: isHi ? "मेरा अगला स्टेप क्या है?" : "What is my next step?", lbl: mode==="hi" ? "🧭 अगला स्टेप" : "🧭 Next Step"},
-        {q: isHi ? "टेलीग्राम बॉट कैसे लिंक करें?" : "How to link Telegram bot?", lbl: mode==="hi" ? "📲 बॉट लिंक" : "📲 Link Bot"},
-        {q: isHi ? "OTP कैसे वेरिफाई करें?" : "How to get and verify OTP?", lbl: mode==="hi" ? "📩 OTP मदद" : "📩 OTP Help"},
-        {q: isHi ? "वर्किंग लाइन क्या है?" : "What is Working Line?", lbl: mode==="hi" ? "🏭 वर्किंग लाइन" : "🏭 Working Line"}
+        {q: isHi ? "मेरा अगला स्टेप क्या है?" : "What is my next step?", lbl: mode==="hi" ? "अगला स्टेप" : "Next Step"},
+        {q: isHi ? "टेलीग्राम बॉट कैसे लिंक करें?" : "How to link Telegram bot?", lbl: mode==="hi" ? "बॉट लिंक" : "Link Bot"},
+        {q: isHi ? "OTP कैसे वेरिफाई करें?" : "How to get and verify OTP?", lbl: mode==="hi" ? "OTP मदद" : "OTP Help"},
+        {q: isHi ? "वर्किंग लाइन क्या है?" : "What is Working Line?", lbl: mode==="hi" ? "वर्किंग लाइन" : "Working Line"}
       ];
     }
     return [
-      {q: isHi ? "नया रजिस्ट्रेशन कैसे करें?" : "How to register a new account?", lbl: mode==="hi" ? "📝 रजिस्ट्रेशन कैसे करें" : "📝 How to Register"},
-      {q: isHi ? "टेलीग्राम बॉट कैसे लिंक करें?" : "How to link Telegram bot?", lbl: mode==="hi" ? "📲 बॉट लिंक" : "📲 Link Bot"},
+      {q: isHi ? "नया रजिस्ट्रेशन कैसे करें?" : "How to register a new account?", lbl: mode==="hi" ? "रजिस्ट्रेशन कैसे करें" : "How to Register"},
+      {q: isHi ? "टेलीग्राम बॉट कैसे लिंक करें?" : "How to link Telegram bot?", lbl: mode==="hi" ? "बॉट लिंक" : "Link Bot"},
       {q: isHi ? "अप्रूवल कैसे मिलता है?" : "How does approval work?", lbl: mode==="hi" ? "⏳ अप्रूवल" : "⏳ Approval"},
-      {q: isHi ? "पासवर्ड भूल गए तो क्या करें?" : "Forgot password help", lbl: mode==="hi" ? "🔑 पासवर्ड रीसेट" : "🔑 Reset Password"}
+      {q: isHi ? "पासवर्ड भूल गए तो क्या करें?" : "Forgot password help", lbl: mode==="hi" ? "पासवर्ड रीसेट" : "Reset Password"}
     ];
   }
   const c = [
-    {q: isHi ? "आज का हाल और ब्रीफिंग बताओ" : "Plant briefing", lbl: mode==="hi" ? "📊 आज का हाल" : (mode==="en" ? "📊 Briefing" : "📊 Briefing / हाल")}
+    {q: isHi ? "आज का हाल और ब्रीफिंग बताओ" : "Plant briefing", lbl: mode==="hi" ? "आज का हाल" : (mode==="en" ? "Briefing" : "Briefing / हाल")}
   ];
   if(state.tab === "lots"){
-    c.push({q: isHi ? "लॉट रजिस्टर और अगला सीरियल बताओ" : "Lot Register and next serial", lbl: mode==="hi" ? "📋 अगला सीरियल" : "📋 Next Serial"});
-    c.push({q: isHi ? "ओपन टारगेट कितने हैं?" : "How many open targets?", lbl: mode==="hi" ? "🎯 टारगेट" : "🎯 Targets"});
+    c.push({q: isHi ? "लॉट रजिस्टर और अगला सीरियल बताओ" : "Lot Register and next serial", lbl: mode==="hi" ? "अगला सीरियल" : "Next Serial"});
+    c.push({q: isHi ? "ओपन टारगेट कितने हैं?" : "How many open targets?", lbl: mode==="hi" ? "टारगेट" : "Targets"});
   }else if(state.tab === "mc" || state.tab === "fab" || state.tab === "nc" || state.tab === "fit"){
     const sh = SHOPS.find(s => s.key === state.tab) || SHOPS[0];
-    c.push({q: isHi ? `${sh.name} में कितना स्टॉक बचा है?` : `How much stock remaining in ${sh.name}?`, lbl: mode==="hi" ? "📦 शॉप स्टॉक" : "📦 Shop Stock"});
-    c.push({q: isHi ? `${sh.name} का आज का उत्पादन?` : `Today's output in ${sh.name}?`, lbl: mode==="hi" ? "🏭 आज का काम" : "🏭 Today Output"});
+    c.push({q: isHi ? `${sh.name} में कितना स्टॉक बचा है?` : `How much stock remaining in ${sh.name}?`, lbl: mode==="hi" ? "शॉप स्टॉक" : "Shop Stock"});
+    c.push({q: isHi ? `${sh.name} का आज का उत्पादन?` : `Today's output in ${sh.name}?`, lbl: mode==="hi" ? "आज का काम" : "Today Output"});
   }else if(state.tab === "reports"){
     c.push({q: isHi ? "पेंडिंग वेरिफिकेशन कितनी है?" : "How many pending verifications?", lbl: mode==="hi" ? "✓ पेंडिंग" : "✓ Pending"});
-    c.push({q: isHi ? "PDF कैसे डाउनलोड करें?" : "How to download PDF or CSV reports?", lbl: mode==="hi" ? "📄 PDF डाउनलोड" : "📄 Download PDF"});
+    c.push({q: isHi ? "PDF कैसे डाउनलोड करें?" : "How to download PDF or CSV reports?", lbl: mode==="hi" ? "PDF डाउनलोड" : "Download PDF"});
   }else{
-    c.push({q: isHi ? "सभी शॉप का स्टॉक बताओ" : "Show shop stock", lbl: mode==="hi" ? "📦 लाइव स्टॉक" : (mode==="en" ? "📦 Live Stock" : "📦 Stock / स्टॉक")});
+    c.push({q: isHi ? "सभी शॉप का स्टॉक बताओ" : "Show shop stock", lbl: mode==="hi" ? "लाइव स्टॉक" : (mode==="en" ? "Live Stock" : "Stock / स्टॉक")});
     c.push({q: isHi ? "पेंडिंग वेरिफिकेशन कितनी है?" : "How many pending verifications?", lbl: mode==="hi" ? "✓ पेंडिंग" : "✓ Pending"});
   }
-  c.push({q: isHi ? "PDF कैसे डाउनलोड करें?" : "How to download PDF or CSV reports?", lbl: mode==="hi" ? "📄 PDF" : "📄 PDF"});
+  c.push({q: isHi ? "PDF कैसे डाउनलोड करें?" : "How to download PDF or CSV reports?", lbl: mode==="hi" ? "PDF" : "PDF"});
   return c;
 }
 
@@ -12946,10 +13304,10 @@ function openAiGuideModal(keepChat=false){
 
   const greetEn = isGuest
     ? "Hello! I am Vani. Need help registering, linking @TriveniUnit5Bot, verifying OTP, or signing in? Tap a question below or start the 4-step Registration Guide!"
-    : `Hello ${uName}! I am Vani. Ask live stock, lot status, shift briefing, or tap 🎙 to speak.`;
+    : `Hello ${uName}! I am Vani. Ask live stock, lot status, shift briefing, or tap to speak.`;
   const greetHi = isGuest
     ? "नमस्ते! मैं वाणी हूँ। नए रजिस्ट्रेशन, @TriveniUnit5Bot लिंक करने, OTP वेरिफाई करने या लॉगिन में मदद के लिए नीचे पूछें या 4-स्टेप रजिस्ट्रेशन गाइड शुरू करें!"
-    : `नमस्ते ${uName}! मैं वाणी हूँ। लाइव स्टॉक, लॉट स्टेटस या आज का हाल पूछें, या बोलने के लिए 🎙 दबाएं।`;
+    : `नमस्ते ${uName}! मैं वाणी हूँ। लाइव स्टॉक, लॉट स्टेटस या आज का हाल पूछें, या बोलने के लिए दबाएं।`;
 
   if(!keepChat){
     _aiChatHistory = [{role:"bot", query:"", ans:{textEn: greetEn, textHi: greetHi, goTab:null, labelEn:"", labelHi:"", source:"local"}}];
@@ -12965,11 +13323,11 @@ function openAiGuideModal(keepChat=false){
     <div class="modal-box ai-sheet">
       <div class="card-hd" style="margin-bottom:0;gap:6px">
         <div style="display:flex;align-items:center;gap:7px">
-          <span style="font-size:20px">🦉</span>
+          ${modIconBadge("sparkle", "cyan", 19)}
           <h2 style="font-size:15px">${mode==="hi" ? "वाणी — AI गाइड" : (mode==="en" ? "Vani — AI Guide" : "Vani / वाणी")}</h2>
         </div>
         <div style="display:flex;gap:5px;align-items:center">
-          <button type="button" class="sm ${state.aiVoice ? "ok" : ""}" id="btnAiVoice" title="Toggle voice audio" style="padding:0 8px">${state.aiVoice ? "🔊" : "🔇"}</button>
+          <button type="button" class="sm ${state.aiVoice ? "ok" : ""}" id="btnAiVoice" title="Toggle voice audio" style="padding:0 8px">${state.aiVoice ? "" : ""}</button>
           <button type="button" class="sm" id="btnAiClose" title="Close" style="padding:0 9px">✕</button>
         </div>
       </div>
@@ -12988,7 +13346,7 @@ function openAiGuideModal(keepChat=false){
       </div>
 
       <div style="display:flex;gap:6px;align-items:center">
-        ${micSupported ? `<button type="button" class="ai-mic-btn" id="btnAiMic" title="${isHi ? "बोलकर पूछें" : "Tap to Speak"}">🎙</button>` : ""}
+        ${micSupported ? `<button type="button" class="ai-mic-btn" id="btnAiMic" title="${isHi ? "बोलकर पूछें" : "Tap to Speak"}">${appIcon("ai", 19)}</button>` : ""}
         <input type="text" id="aiInput" placeholder="${isGuest ? (isHi ? "रजिस्ट्रेशन, बॉट, OTP या लॉगिन पूछें..." : (mode==="both" ? "Ask how to register, OTP, or in हिन्दी..." : "Ask how to register, link bot, or sign in...")) : (isHi ? "लाइव स्टॉक, लॉट या सवाल पूछें..." : (mode==="both" ? "Ask stock, lot, or in हिन्दी..." : "Ask stock, lot status, or help..."))}" style="margin:0;height:40px;flex:1">
         <button type="button" class="teal sm" id="btnAiSend" style="height:40px;padding:0 13px">${isHi ? "पूछें" : "Ask"}</button>
       </div>
@@ -13017,7 +13375,7 @@ function openAiGuideModal(keepChat=false){
     }
     if(micSupported && mode === "both" && !(_aiServerReady || (state.ai && state.ai.configured))){
       const curLbl = _aiMicLang === "hi-IN" ? "हिन्दी (hi-IN)" : "English (en-IN)";
-      statusNote.innerHTML = `🎙 Mic: <b>${curLbl}</b> · <button type="button" class="ai-mic-lang-link" id="btnSwapMicLang">Switch to ${_aiMicLang==="hi-IN"?"English":"हिन्दी"}</button>`;
+      statusNote.innerHTML = `Mic: <b>${curLbl}</b> · <button type="button" class="ai-mic-lang-link" id="btnSwapMicLang">Switch to ${_aiMicLang==="hi-IN"?"English":"हिन्दी"}</button>`;
       const sw = bg.querySelector("#btnSwapMicLang");
       if(sw){
         sw.onclick = () => {
@@ -13043,7 +13401,7 @@ function openAiGuideModal(keepChat=false){
     const fmt = formatAiReplyText(ans);
     const bDiv = document.createElement("div");
     bDiv.className = "ai-msg bot";
-    const srcTag = ans.source === "gemini" ? "✨ Gemini AI" : "⚡ Local";
+    const srcTag = ans.source === "gemini" ? "Gemini AI" : "Local";
     const hasAction = !!(ans.goTab || ans.authMode || ans.openInstall);
     const actionKey = ans.goTab || ans.authMode || (ans.openInstall ? "__install__" : "");
     bDiv.innerHTML = fmt.html
@@ -13052,8 +13410,8 @@ function openAiGuideModal(keepChat=false){
         <div class="ai-msg-meta">
           <span>${srcTag}</span>
           <div class="ai-msg-actions">
-            <button type="button" class="ai-mini-btn" data-aireplay="1" title="Replay voice">🔊</button>
-            ${!isGuest ? `<button type="button" class="ai-mini-btn" data-aifb="up" title="Helpful">👍</button><button type="button" class="ai-mini-btn" data-aifb="down" title="Needs improvement">👎</button>` : ""}
+            <button type="button" class="ai-mini-btn" data-aireplay="1" title="Replay voice">${appIcon("volume", 13)}</button>
+            ${!isGuest ? `<button type="button" class="ai-mini-btn" data-aifb="up" title="Helpful"></button><button type="button" class="ai-mini-btn" data-aifb="down" title="Needs improvement"></button>` : ""}
           </div>
         </div>` : "");
     chatBox.appendChild(bDiv);
@@ -13252,7 +13610,7 @@ function openAiGuideModal(keepChat=false){
         };
         rec.start();
         micBtn.classList.add("listening");
-        renderStatusNote(isHi ? "🎙 रिकॉर्डिंग चालू (रोकने के लिए दोबारा दबाएं, अधिकतम 8s)..." : "🎙 Recording... tap mic to stop (max 8s)");
+        renderStatusNote(isHi ? "रिकॉर्डिंग चालू (रोकने के लिए दोबारा दबाएं, अधिकतम 8s)..." : "Recording... tap mic to stop (max 8s)");
         _aiRecTimer = setTimeout(() => {
           if(_aiRecorder && _aiRecorder.state === "recording") _aiRecorder.stop();
         }, 8000);
@@ -13279,7 +13637,7 @@ function openAiGuideModal(keepChat=false){
       rec.interimResults = true;
       rec.maxAlternatives = 1;
       micBtn.classList.add("listening");
-      renderStatusNote(rec.lang === "hi-IN" ? "🎙 हिन्दी में बोलें... (सुन रही हूँ)" : "🎙 Listening... speak your command");
+      renderStatusNote(rec.lang === "hi-IN" ? "हिन्दी में बोलें... (सुन रही हूँ)" : "Listening... speak your command");
       rec.onresult = (ev) => {
         let interim = "";
         let finalTxt = "";
@@ -13291,7 +13649,7 @@ function openAiGuideModal(keepChat=false){
         latestTranscript = (finalTxt || interim).trim();
         if(latestTranscript){
           inp.value = latestTranscript;
-          renderStatusNote("🎙 " + latestTranscript);
+          renderStatusNote("" + latestTranscript);
         }
         if(finalTxt.trim() && !submitted){
           submitted = true;
@@ -13365,7 +13723,7 @@ function openAiGuideModal(keepChat=false){
     saveUserAiPref(state.aiLang, !state.aiVoice);
     if(!state.aiVoice) aiStopSpeak();
     const vb = bg.querySelector("#btnAiVoice");
-    vb.textContent = state.aiVoice ? "🔊" : "🔇";
+    vb.innerHTML = appIcon(state.aiVoice ? "volume" : "mute", 16);
     vb.className = "sm " + (state.aiVoice ? "ok" : "");
   };
   bg.querySelector("#btnStartDemo").onclick = () => {
@@ -13427,8 +13785,9 @@ function initAndroidBackHandler(){
       return;
     }
 
-    if(state.menuOpen){
+    if(state.menuOpen || state.profileMenuOpen){
       state.menuOpen = false;
+      state.profileMenuOpen = false;
       render();
       keepInApp();
       return;
