@@ -5,9 +5,16 @@ import json
 import secrets
 import sqlite3
 import shutil
+import threading
 import urllib.request
 import urllib.error
 from datetime import datetime
+try:
+    import requests as _requests
+    _TG_SESSION = _requests.Session()
+except Exception:
+    _requests = None
+    _TG_SESSION = None
 from flask import Flask, request, jsonify, send_from_directory, Response
 
 app = Flask(__name__)
@@ -212,7 +219,7 @@ def api_otp_request():
         )
         conn.commit()
 
-    # Auto-send OTP via Telegram Bot if configured
+    # Auto-send OTP via Telegram Bot in background so request is instant (prevents 503 worker lock)
     tg_sent = False
     tg_err = ""
     token, default_chat = _get_telegram_config()
@@ -224,10 +231,8 @@ def api_otp_request():
             f"OTP: {otp_code}\n"
             f"Valid for 10 minutes. Do not share this code."
         )
-        ok, err = _send_telegram_message(token, target_chat, msg)
-        tg_sent = ok
-        if not ok:
-            tg_err = err or "Telegram delivery failed"
+        _send_telegram_async(token, target_chat, msg)
+        tg_sent = True
 
     return jsonify({
         "ok": True,
@@ -330,9 +335,22 @@ def _get_telegram_config():
     return token, default_chat
 
 
-def _send_telegram_message(token, chat_id, text):
+def _send_telegram_message(token, chat_id, text, timeout=6):
     url = f"https://api.telegram.org/bot{token}/sendMessage"
-    payload = json.dumps({"chat_id": str(chat_id).strip(), "text": text}).encode("utf-8")
+    data = {"chat_id": str(chat_id).strip(), "text": text}
+    if _TG_SESSION is not None:
+        try:
+            resp = _TG_SESSION.post(url, json=data, timeout=timeout)
+            try:
+                body = resp.json()
+            except Exception:
+                body = {}
+            if resp.ok and body.get("ok"):
+                return True, None
+            return False, body.get("description") or f"HTTP {resp.status_code}"
+        except Exception as e:
+            return False, str(e)
+    payload = json.dumps(data).encode("utf-8")
     req = urllib.request.Request(
         url,
         data=payload,
@@ -340,7 +358,7 @@ def _send_telegram_message(token, chat_id, text):
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             body = json.loads(resp.read().decode("utf-8"))
             if body.get("ok"):
                 return True, None
@@ -355,6 +373,12 @@ def _send_telegram_message(token, chat_id, text):
         return False, str(e)
 
 
+def _send_telegram_async(token, chat_id, text):
+    def _worker():
+        _send_telegram_message(token, chat_id, text, timeout=8)
+    threading.Thread(target=_worker, daemon=True).start()
+
+
 @app.route("/api/telegram/send", methods=["POST"])
 def api_telegram_send():
     body = request.get_json(silent=True) or {}
@@ -367,10 +391,8 @@ def api_telegram_send():
     chat_id = str(body.get("chatId", "")).strip() or default_chat
     if not chat_id:
         return jsonify({"error": "No Telegram Chat ID provided for member or default group."}), 400
-    ok, err = _send_telegram_message(token, chat_id, text)
-    if not ok:
-        return jsonify({"error": err or "Failed to send Telegram message."}), 502
-    return jsonify({"ok": True, "chatId": chat_id})
+    _send_telegram_async(token, chat_id, text)
+    return jsonify({"ok": True, "queued": True, "chatId": chat_id})
 
 
 @app.route("/api/telegram/test", methods=["POST"])
