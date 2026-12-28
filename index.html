@@ -720,7 +720,8 @@ let state = {
   extraProductions: [],
   bufferStock: {},
   audit: [],
-  notifications: []
+  notifications: [],
+  loginLogs: []
 };
 
 let toastTimer = null;
@@ -925,7 +926,6 @@ function logAudit(action, shop, ref, detail){
   state.audit = state.audit.slice(0, 350);
 }
 
-const NOTIF_READ_KEY = "triveni.ppc.lastReadNotif";
 let _initialSyncDone = false;
 
 function getVisibleNotifications(){
@@ -935,21 +935,47 @@ function getVisibleNotifications(){
   return list.filter(n => !Array.isArray(n.roles) || !n.roles.length || n.roles.includes(role));
 }
 
+function isNotifReadByMe(n){
+  if(!state.user || !n) return false;
+  if(Array.isArray(n.readBy) && n.readBy.includes(state.user.id)) return true;
+  if(n.byId && n.byId === state.user.id) return true;
+  return false;
+}
+
+function getUnreadNotifications(){
+  return getVisibleNotifications().filter(n => !isNotifReadByMe(n));
+}
+
+function getHistoryNotifications(){
+  return getVisibleNotifications().filter(n => isNotifReadByMe(n));
+}
+
 function getUnreadNotifCount(){
-  const list = getVisibleNotifications();
-  if(!list.length) return 0;
-  let lastRead = "";
-  try{ lastRead = localStorage.getItem(NOTIF_READ_KEY) || ""; }catch(e){}
-  if(!lastRead) return list.length;
-  const idx = list.findIndex(n => n.id === lastRead);
-  return idx === -1 ? list.length : idx;
+  return getUnreadNotifications().length;
+}
+
+function markNotifRead(notifId){
+  if(!state.user) return;
+  const n = (state.notifications || []).find(x => x.id === notifId);
+  if(!n) return;
+  if(!Array.isArray(n.readBy)) n.readBy = [];
+  if(!n.readBy.includes(state.user.id)){
+    n.readBy.push(state.user.id);
+    saveState();
+  }
 }
 
 function markAllNotifsRead(){
-  const list = getVisibleNotifications();
-  if(list.length){
-    try{ localStorage.setItem(NOTIF_READ_KEY, list[0].id); }catch(e){}
-  }
+  if(!state.user) return;
+  let changed = false;
+  getUnreadNotifications().forEach(n => {
+    if(!Array.isArray(n.readBy)) n.readBy = [];
+    if(!n.readBy.includes(state.user.id)){
+      n.readBy.push(state.user.id);
+      changed = true;
+    }
+  });
+  if(changed) saveState();
 }
 
 function playNotifChime(){
@@ -1107,30 +1133,41 @@ function pushNotification(type, title, detail, roles, byOverride){
     at: new Date().toLocaleTimeString("en-IN", {hour:"2-digit", minute:"2-digit"}),
     date: todayISO()
   };
+  item.readBy = state.user ? [state.user.id] : [];
   state.notifications.unshift(item);
-  state.notifications = state.notifications.slice(0, 40);
-  if(state.user) markAllNotifsRead();
+  state.notifications = state.notifications.slice(0, 60);
 }
 
-function openNotificationsModal(){
-  const list = getVisibleNotifications();
+function openNotificationsModal(activeTab="active"){
+  const existing = document.querySelector(".notif-modal-bg");
+  if(existing) existing.remove();
+
+  const unread = getUnreadNotifications();
+  const history = getHistoryNotifications();
+  const showingHistory = activeTab === "history";
+  const list = showingHistory ? history : unread;
   const canSysNotif = ("Notification" in window);
   const perm = canSysNotif ? Notification.permission : "unsupported";
+
   const bg = document.createElement("div");
-  bg.className = "modal-bg no-print";
+  bg.className = "modal-bg notif-modal-bg no-print";
   bg.innerHTML = `
-    <div class="modal-box" style="max-height:82vh;display:flex;flex-direction:column">
+    <div class="modal-box" style="max-height:84vh;display:flex;flex-direction:column">
       <div class="card-hd">
-        <h2>🔔 Notifications (${list.length})</h2>
+        <h2>🔔 Notifications</h2>
         <button class="sm" id="nfX">✕</button>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:10px">
+        <button type="button" class="${!showingHistory?"teal":""} sm" style="flex:1" id="nfTabActive">New (${unread.length})</button>
+        <button type="button" class="${showingHistory?"teal":""} sm" style="flex:1" id="nfTabHistory">History (${history.length})</button>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap">
         ${canSysNotif
           ? (perm === "granted"
               ? `<span class="pill ok">✓ Device Alerts ON</span>`
               : `<button class="teal sm" id="btnEnableSysNotif">🔔 Enable Device Alerts</button>`)
-          : `<span class="muted">On iPhone: tap Share → Add to Home Screen first for Notification Center alerts.</span>`}
-        ${list.length ? `<button class="sm" id="btnMarkRead">Mark All Read</button>` : ""}
+          : `<span class="muted">Add to Home Screen for device alerts.</span>`}
+        ${(!showingHistory && unread.length) ? `<button class="sm" id="btnMarkRead">✓ Mark All Read</button>` : ""}
       </div>
       <div style="overflow-y:auto;flex:1">
         ${list.length ? `
@@ -1144,23 +1181,45 @@ function openNotificationsModal(){
                   </div>
                   <div class="item-meta">${esc(n.detail)} · ${esc(n.by)} · ${esc(n.date)} ${esc(n.at)}</div>
                 </div>
-                ${(n.type==="member_reg" && canManageMembers()) ? `<div class="item-right"><button type="button" class="ok sm" data-nf-members="1">Review →</button></div>` : ""}
+                <div class="item-right">
+                  ${(n.type==="member_reg" && canManageMembers() && !showingHistory) ? `<button type="button" class="ok sm" data-nf-review="${esc(n.id)}">Review →</button>` : ""}
+                  ${!showingHistory ? `<button type="button" class="sm" data-nf-read="${esc(n.id)}" title="Move to History">✓ Read</button>` : `<span class="pill">Read</span>`}
+                </div>
               </div>
             `).join("")}
           </div>
-        ` : `<div class="muted" style="padding:12px 0">No notifications yet.</div>`}
+        ` : `<div class="muted" style="padding:14px 0;text-align:center">${showingHistory ? "No notification history yet." : "All caught up! No new notifications."}</div>`}
       </div>
     </div>`;
   document.body.appendChild(bg);
-  markAllNotifsRead();
+
   const close = () => { bg.remove(); render(); };
   bg.querySelector("#nfX").onclick = close;
   bg.onclick = e => { if(e.target === bg) close(); };
-  bg.querySelectorAll("[data-nf-members]").forEach(b => {
-    b.onclick = () => { bg.remove(); state.tab = "members"; render(); };
+  bg.querySelector("#nfTabActive").onclick = () => openNotificationsModal("active");
+  bg.querySelector("#nfTabHistory").onclick = () => openNotificationsModal("history");
+
+  bg.querySelectorAll("[data-nf-review]").forEach(b => {
+    b.onclick = () => {
+      markNotifRead(b.dataset.nfReview);
+      bg.remove();
+      state.tab = "members";
+      render();
+    };
+  });
+  bg.querySelectorAll("[data-nf-read]").forEach(b => {
+    b.onclick = () => {
+      markNotifRead(b.dataset.nfRead);
+      openNotificationsModal("active");
+      render();
+    };
   });
   if(bg.querySelector("#btnMarkRead")){
-    bg.querySelector("#btnMarkRead").onclick = () => { markAllNotifsRead(); close(); };
+    bg.querySelector("#btnMarkRead").onclick = () => {
+      markAllNotifsRead();
+      openNotificationsModal("history");
+      render();
+    };
   }
   if(bg.querySelector("#btnEnableSysNotif")){
     bg.querySelector("#btnEnableSysNotif").onclick = () => {
@@ -1190,6 +1249,7 @@ function applyPayload(p){
   if(p.bufferStock && typeof p.bufferStock === "object") state.bufferStock = p.bufferStock;
   if(Array.isArray(p.audit)) state.audit = p.audit;
   if(Array.isArray(p.notifications)) state.notifications = p.notifications;
+  if(Array.isArray(p.loginLogs)) state.loginLogs = p.loginLogs;
   if(!state.users.some(u => u.role === "admin")){
     state.users.unshift(JSON.parse(JSON.stringify(DEFAULT_USERS[0])));
   }
@@ -1208,7 +1268,8 @@ function buildPayload(){
     extraProductions: state.extraProductions,
     bufferStock: state.bufferStock,
     audit: state.audit,
-    notifications: state.notifications
+    notifications: state.notifications,
+    loginLogs: state.loginLogs
   };
 }
 
@@ -2219,11 +2280,26 @@ function render(){
         errEl.textContent = "Account disabled.";
         return;
       }
+      const nowStr = new Date().toLocaleString("en-IN");
+      u.lastLogin = nowStr;
+      if(!Array.isArray(state.loginLogs)) state.loginLogs = [];
+      state.loginLogs.unshift({
+        id: uid(),
+        userId: u.id,
+        loginId: u.loginId,
+        name: u.name,
+        role: u.role,
+        at: nowStr,
+        date: todayISO(),
+        device: /Mobile|Android|iPhone|iPad/i.test(navigator.userAgent || "") ? "Mobile" : "Desktop"
+      });
+      state.loginLogs = state.loginLogs.slice(0, 100);
       state.user = u;
       try{ localStorage.setItem("triveni.ppc.session", u.id); }catch(e){}
       state.tab = "home";
       state.menuOpen = false;
       state.toast = null;
+      saveState();
       render();
       playAlmirahOpenAnimation(u.name);
     };
@@ -3925,7 +4001,7 @@ function renderMembersTab(el){
             <div class="item-main">
               <div class="item-title">${esc(u.name)} <span class="pill">${esc(u.role.toUpperCase())}</span> ${u.id===state.user.id?`<span class="pill teal">You</span>`:""} ${u.blocked?`<span class="pill bad">Blocked</span>`:""}</div>
               <div class="item-meta">
-                ${canSeeId ? `ID: <b>${esc(u.loginId)}</b> · ` : ""}${u.designation ? `<b>${esc(u.designation)}</b> · ` : ""}${u.plant ? `Plant: <b>${esc(u.plant)}</b> · ` : ""}${u.mobile ? `Mob: <b>${esc(u.mobile)}</b> · ` : ""}${esc(u.responsibility || "—")}${isAdmin() ? ` · Password: ${esc(u.pin)}` : ""}
+                ${canSeeId ? `ID: <b>${esc(u.loginId)}</b> · ` : ""}${u.designation ? `<b>${esc(u.designation)}</b> · ` : ""}${u.plant ? `Plant: <b>${esc(u.plant)}</b> · ` : ""}${u.mobile ? `Mob: <b>${esc(u.mobile)}</b> · ` : ""}${esc(u.responsibility || "—")}${isAdmin() ? ` · Password: ${esc(u.pin)}${u.lastLogin ? " · Last Login: " + esc(u.lastLogin) : ""}` : ""}
               </div>
             </div>
             <div class="item-right">
@@ -3962,9 +4038,34 @@ function renderMembersTab(el){
     const u = state.users.find(x => x.id === b.dataset.appmb);
     if(!u) return;
     u.pending = false;
-    logAudit("Member Approved", "Members", u.loginId, `${u.name} (${u.role})`);
+    logAudit("Member Approved", "Members", u.loginId, `${u.name} (${roleLabel(u.role)})`);
     saveState(); render();
-    showSubmitPopup("Member Approved!", `${u.name} can now sign in.`, `${u.loginId} · ${u.role.toUpperCase()}`);
+    const mob10 = cleanPhone(u.mobile).slice(-10);
+    if(mob10.length === 10){
+      const appUrl = (location.origin && location.origin !== "null") ? location.origin : "https://trivenialmirah.in";
+      const waMsg = encodeURIComponent(`Hello ${u.name}, your ${COMPANY} PPC account has been APPROVED!\n\nUser ID: ${u.loginId}\nRole: ${roleLabel(u.role)}\nSign in here: ${appUrl}`);
+      const waLink = `https://wa.me/91${mob10}?text=${waMsg}`;
+      const bg = document.createElement("div");
+      bg.className = "submit-pop-bg no-print";
+      bg.innerHTML = `
+        <div class="submit-pop-card">
+          <div class="submit-pop-icon" style="background:var(--ok-bg);border-color:#9ad9b5">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#107c41" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
+          </div>
+          <div class="submit-pop-title">Member Approved!</div>
+          <div class="submit-pop-sub">${esc(u.name)} (${esc(roleLabel(u.role))}) can now sign in.</div>
+          <div class="submit-pop-pill">ID: ${esc(u.loginId)} · +91 ${esc(mob10)}</div>
+          <a href="${waLink}" target="_blank" rel="noopener" style="text-decoration:none;display:block;margin-bottom:8px">
+            <button type="button" class="teal btn-block" style="background:#25D366;border-color:#25D366">📲 Send Approval on WhatsApp</button>
+          </a>
+          <button type="button" class="btn-block" id="btnCloseApprPop">Done</button>
+        </div>`;
+      document.body.appendChild(bg);
+      bg.querySelector("#btnCloseApprPop").onclick = () => bg.remove();
+      bg.onclick = e => { if(e.target === bg) bg.remove(); };
+    }else{
+      showSubmitPopup("Member Approved!", `${u.name} can now sign in.`, `${u.loginId} · ${roleLabel(u.role)}`);
+    }
   });
 
   el.querySelectorAll("[data-rejmb]").forEach(b => b.onclick = () => {
@@ -4501,6 +4602,29 @@ function renderAdminTab(el){
     </div>
 
     <div class="card">
+      <div class="card-hd">
+        <h2>Login Activity &amp; Info (${(state.loginLogs || []).length})</h2>
+        ${(state.loginLogs && state.loginLogs.length) ? `<button class="bad sm" id="btnClearLogs">Clear Logs</button>` : ""}
+      </div>
+      ${(state.loginLogs && state.loginLogs.length) ? `
+        <div class="item-list" style="max-height:260px;overflow-y:auto">
+          ${state.loginLogs.slice(0, 30).map(lg => `
+            <div class="item-row">
+              <div class="item-main">
+                <div class="item-title">
+                  <span>${esc(lg.name)}</span>
+                  <span class="pill teal">${esc(roleLabel(lg.role))}</span>
+                  <span class="pill">${esc(lg.device || "Web")}</span>
+                </div>
+                <div class="item-meta">ID: <b>${esc(lg.loginId)}</b> · ${esc(lg.at)}</div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      ` : `<div class="muted">No login records yet.</div>`}
+    </div>
+
+    <div class="card">
       <div class="card-hd"><h2>Backup &amp; Delete Data (Admin Only)</h2></div>
       <div class="form-grid">
         <button id="btnJsonOut">⬇ Backup JSON</button>
@@ -4591,6 +4715,14 @@ function renderAdminTab(el){
     };
     fr.readAsText(f);
   };
+  if(document.getElementById("btnClearLogs")){
+    document.getElementById("btnClearLogs").onclick = () => {
+      if(!confirm("Clear all login history logs?")) return;
+      state.loginLogs = [];
+      saveState(); render();
+      showSubmitPopup("Login Logs Cleared!", "All login activity records removed.", "Admin Control", "warn");
+    };
+  }
   document.getElementById("btnWipe").onclick = () => {
     if(!canModifyOrDelete()) return;
     if(!confirm("Delete all lots, targets, submissions, and extra records?")) return;
