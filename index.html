@@ -1361,7 +1361,7 @@ function loadState(){
   }catch(e){}
   syncFromServer(true);
   /* Poll server every 3 seconds so phones & other PCs auto-update live */
-  setInterval(() => syncFromServer(false), 3000);
+  setInterval(() => syncFromServer(false), 6000);
   document.addEventListener("visibilitychange", () => {
     if(!document.hidden) syncFromServer(false);
   });
@@ -1946,7 +1946,7 @@ function render(){
   if(!state.user){
     const authHeader = `
       <div class="app-bar">
-        <div class="bar-left">${logoSvg(30)}<div class="bar-titles"><div class="bar-screen">${esc(COMPANY)}</div><div class="bar-sub">${location.protocol==="file:" ? "⚠ Offline File Mode — Open via Server URL" : ("Connected · " + (location.host || "trivenialmirah.in"))}</div></div></div>
+        <div class="bar-left">${logoSvg(30)}<div class="bar-titles"><div class="bar-screen">${esc(COMPANY)}</div><div class="bar-sub">${location.protocol==="file:" ? "⚠ Offline File Mode" : "Production Planning &amp; Control"}</div></div></div>
       </div>`;
     const toastHtml = state.toast ? `<div class="toast ${state.toast.kind}" style="margin-bottom:10px"><span>${esc(state.toast.text)}</span><button id="btnAuthToastX">✕</button></div>` : "";
 
