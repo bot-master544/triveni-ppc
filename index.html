@@ -1915,19 +1915,9 @@ function pushNotification(type, title, detail, roles, byOverride){
   state.notifications = state.notifications.slice(0, 80);
 }
 
-function notifyGroupUpdate(type, title, detail){
-  if(location.protocol === "file:" || !state.user || !isAdmin()) return;
-  if(state.telegram && state.telegram.autoGroupUpdates === false) return;
-  fetch("/api/telegram/notify-group", {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({type: type || "update", title: String(title || "").slice(0, 120), detail: String(detail || "").slice(0, 500)})
-  }).catch(() => {});
-}
-
-function notifyAppUpdate(type, title, detail, roles=null, byOverride=null, groupDetail=null){
+function notifyAppUpdate(type, title, detail, roles=null, byOverride=null){
+  /* In-app bell notification only — Telegram Group auto-push runs strictly on code updates & PythonAnywhere server reloads */
   pushNotification(type, title, detail, roles, byOverride);
-  notifyGroupUpdate(type, title, groupDetail !== null ? groupDetail : detail);
 }
 
 function openNotificationsModal(activeTab="active"){
@@ -6349,7 +6339,7 @@ function renderAdminTab(el){
           </label>
         </div>
         <label class="switch-row" style="margin-top:10px">
-          <span style="color:var(--text);font-size:13px">Auto-push app updates &amp; Admin feature changes to Telegram Group</span>
+          <span style="color:var(--text);font-size:13px">Auto-push to Telegram Group on code update or PythonAnywhere Reload</span>
           <input type="checkbox" id="tgAutoGroup" ${(!state.telegram || state.telegram.autoGroupUpdates !== false) ? "checked" : ""}>
         </label>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
@@ -6550,7 +6540,7 @@ function renderAdminTab(el){
       const summary = changes.length ? changes.join("\n") : "Admin updated plant feature controls.";
       notifyAppUpdate("app_update", "New Feature / Settings Update", summary);
       saveState(); render();
-      showSubmitPopup("Settings Saved!", "Feature update pushed to Group & Notifications.", "Admin Control");
+      showSubmitPopup("Settings Saved!", "Plant feature controls updated.", "Admin Control");
     };
   }
   if(document.getElementById("btnAddCf")){

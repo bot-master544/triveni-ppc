@@ -49,19 +49,17 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.28-v5"
-APP_UPDATE_TITLE = "App Update — Android Back Fix, Split Member Permissions & Auto Group Push"
+APP_VERSION = "2026.12.28-v6"
+APP_UPDATE_TITLE = "App Code Updated & Reloaded"
 APP_UPDATE_NOTES = (
-    "• Fixed Android system back button: closes popups/menus & navigates back to Home (double-press Back to exit).\n"
-    "• Split Member Permissions into 3 separate controls: Member List, Member Approval (Approve/Reject & OTP), and Member Modify (Add/Edit/Delete).\n"
-    "• Added 🦉 Vani AI Guide directly on Login, Sign In, Registration & Forgot Password pages with fresh no-cache loading.\n"
-    "• System updates now auto-push reliably to the Plant Telegram Group right on server reload."
+    "• Stopped automatic Telegram Group messages when changing permissions, roles, features, form fields, or reports inside the app.\n"
+    "• Automatic Telegram Group updates now trigger ONLY when code changes or when the web app is reloaded on PythonAnywhere."
 )
 
 
 def _get_deploy_id():
     h = hashlib.sha256()
-    for fname in ("server.py", "index.html"):
+    for fname in ("server.py", "index.html", "sw.js", "manifest.json"):
         fpath = os.path.join(BASE_DIR, fname)
         if os.path.exists(fpath):
             try:
@@ -495,7 +493,7 @@ def add_headers(response):
 
 @app.route("/")
 def index():
-    _maybe_auto_announce_update()
+    _maybe_auto_announce_update(on_startup=False)
     resp = send_from_directory(BASE_DIR, "index.html")
     resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     resp.headers["Pragma"] = "no-cache"
@@ -1310,7 +1308,68 @@ def _notify_group_async(data, title, detail="", actor_name="", category="update"
     return True, None
 
 
-def _ensure_app_update_announced(data, ver, upd):
+TG_DEPLOY_META_PATH = "system/tg_auto"
+
+
+def _claim_tg_auto_slot(deploy_id, on_startup=False):
+    """Cross-worker atomic claim via SQLite BEGIN IMMEDIATE.
+    Returns ('code_update' | 'reload' | None).
+    - 'code_update': code files changed (or retry after failed push).
+    - 'reload': server reloaded on PythonAnywhere with unchanged code (deduped across workers for 45s).
+    """
+    now_ts = time.time()
+    now_str = now_ist().isoformat(timespec="seconds")
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT data, version FROM docs WHERE path = ?", (TG_DEPLOY_META_PATH,)).fetchone()
+        meta = json.loads(row[0]) if row else {}
+        ver = (row[1] + 1) if row else 1
+
+        last_tg_deploy = str(meta.get("lastTgDeployId", "") or "")
+        last_claim_ts = float(meta.get("lastClaimTs", 0) or 0)
+        last_reload_ts = float(meta.get("lastReloadTs", 0) or 0)
+        last_reload_claim_ts = float(meta.get("lastReloadClaimTs", 0) or 0)
+
+        kind = None
+        if last_tg_deploy != deploy_id:
+            cooldown = 15.0 if on_startup else 60.0
+            if (now_ts - last_claim_ts) >= cooldown:
+                kind = "code_update"
+                meta["lastClaimTs"] = now_ts
+        elif on_startup:
+            if (now_ts - last_reload_ts) >= 45.0 and (now_ts - last_reload_claim_ts) >= 45.0:
+                kind = "reload"
+                meta["lastReloadClaimTs"] = now_ts
+
+        if kind:
+            conn.execute(
+                "INSERT OR REPLACE INTO docs (path, data, version, updated_at) VALUES (?, ?, ?, ?)",
+                (TG_DEPLOY_META_PATH, json.dumps(meta, separators=(",", ":")), ver, now_str),
+            )
+        conn.commit()
+    return kind
+
+
+def _mark_tg_auto_sent(deploy_id, kind):
+    now_ts = time.time()
+    now_str = now_ist().isoformat(timespec="seconds")
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT data, version FROM docs WHERE path = ?", (TG_DEPLOY_META_PATH,)).fetchone()
+        meta = json.loads(row[0]) if row else {}
+        ver = (row[1] + 1) if row else 1
+        meta["lastTgDeployId"] = deploy_id
+        meta["lastTgSentAt"] = now_ist().strftime("%d/%m/%Y, %I:%M %p")
+        meta["lastReloadTs"] = now_ts
+        meta["lastKind"] = kind
+        conn.execute(
+            "INSERT OR REPLACE INTO docs (path, data, version, updated_at) VALUES (?, ?, ?, ?)",
+            (TG_DEPLOY_META_PATH, json.dumps(meta, separators=(",", ":")), ver, now_str),
+        )
+        conn.commit()
+
+
+def _ensure_app_update_announced(data, ver, upd, on_startup=False):
     global _last_tg_auto_attempt
     deploy_id = _get_deploy_id()
     with _app_update_lock:
@@ -1340,26 +1399,44 @@ def _ensure_app_update_announced(data, ver, upd):
             changed = True
 
         tg_cfg = data.get("telegram") if isinstance(data.get("telegram"), dict) else {}
-        need_tg = (data.get("lastTgAnnouncedVersion") != deploy_id) and (tg_cfg.get("autoGroupUpdates", True) is not False)
-        now_ts = time.time()
-        if need_tg and (now_ts - _last_tg_auto_attempt >= 60.0):
+        if tg_cfg.get("autoGroupUpdates", True) is not False:
             token, default_chat = _get_telegram_config()
             if token and default_chat:
-                _last_tg_auto_attempt = now_ts
-                msg = _format_group_msg(
-                    APP_UPDATE_TITLE,
-                    f"Version: {APP_VERSION}\n\n{APP_UPDATE_NOTES}",
-                    "System Update",
-                    "app_update",
-                )
-                ok, err = _send_telegram_message(token, default_chat, msg, timeout=8)
-                if ok:
-                    data["lastTgAnnouncedVersion"] = deploy_id
-                    data["lastTgAnnouncedAt"] = now_ist().strftime("%d/%m/%Y, %I:%M %p")
-                    changed = True
-                    print(f"[AutoUpdate] Telegram group push sent for {deploy_id}", flush=True)
-                else:
-                    print(f"[AutoUpdate] Telegram group push FAILED for {deploy_id}: {err}", flush=True)
+                kind = _claim_tg_auto_slot(deploy_id, on_startup=on_startup)
+                if kind == "code_update":
+                    _last_tg_auto_attempt = time.time()
+                    msg = _format_group_msg(
+                        APP_UPDATE_TITLE,
+                        f"Version: {APP_VERSION}\n\n{APP_UPDATE_NOTES}",
+                        "System Update",
+                        "app_update",
+                    )
+                    ok, err = _send_telegram_message(token, default_chat, msg, timeout=8)
+                    if ok:
+                        _mark_tg_auto_sent(deploy_id, kind)
+                        data["lastTgAnnouncedVersion"] = deploy_id
+                        data["lastTgAnnouncedAt"] = now_ist().strftime("%d/%m/%Y, %I:%M %p")
+                        changed = True
+                        print(f"[AutoUpdate] Telegram group code-update push sent for {deploy_id}", flush=True)
+                    else:
+                        print(f"[AutoUpdate] Telegram group code-update push FAILED for {deploy_id}: {err}", flush=True)
+                elif kind == "reload":
+                    _last_tg_auto_attempt = time.time()
+                    msg = _format_group_msg(
+                        "App Reloaded & Live",
+                        f"Web app refreshed and reloaded on server.\nVersion: {APP_VERSION}",
+                        "Server Reload",
+                        "app_update",
+                    )
+                    ok, err = _send_telegram_message(token, default_chat, msg, timeout=8)
+                    if ok:
+                        _mark_tg_auto_sent(deploy_id, kind)
+                        data["lastTgAnnouncedVersion"] = deploy_id
+                        data["lastTgAnnouncedAt"] = now_ist().strftime("%d/%m/%Y, %I:%M %p")
+                        changed = True
+                        print(f"[AutoUpdate] Telegram group reload push sent for {deploy_id}", flush=True)
+                    else:
+                        print(f"[AutoUpdate] Telegram group reload push FAILED for {deploy_id}: {err}", flush=True)
             else:
                 print("[AutoUpdate] Skipped Telegram push: bot token or group chat ID missing", flush=True)
 
@@ -1368,14 +1445,14 @@ def _ensure_app_update_announced(data, ver, upd):
     return data, ver, upd
 
 
-def _maybe_auto_announce_update():
+def _maybe_auto_announce_update(on_startup=False):
     try:
         data, ver, upd = get_doc("ppc/state")
         if not isinstance(data, dict):
             return
         deploy_id = _get_deploy_id()
-        if data.get("lastAnnouncedVersion") != deploy_id or data.get("lastTgAnnouncedVersion") != deploy_id:
-            _ensure_app_update_announced(data, ver, upd)
+        if on_startup or data.get("lastAnnouncedVersion") != deploy_id or data.get("lastTgAnnouncedVersion") != deploy_id:
+            _ensure_app_update_announced(data, ver, upd, on_startup=on_startup)
     except Exception as e:
         print(f"[AutoUpdate] Error: {e}", flush=True)
 
@@ -1551,20 +1628,12 @@ def api_telegram_test():
 
 @app.route("/api/telegram/notify-group", methods=["POST"])
 def api_telegram_notify_group():
-    data, _, _ = get_or_init_state()
-    actor = _get_current_user(data)
-    if not actor or actor.get("role") != "admin":
-        return jsonify({"error": "Only Admin feature/app updates can be sent to the Telegram group."}), 403
-    if not _tg_check_rate_limit(actor.get("id")):
-        return jsonify({"ok": False, "sent": False, "reason": "rate_limit"}), 429
-    body = request.get_json(silent=True) or {}
-    title = str(body.get("title", "")).strip()[:120]
-    detail = str(body.get("detail", "")).strip()[:500]
-    category = str(body.get("type", "update")).strip().lower()[:24]
-    if not title:
-        return jsonify({"error": "Title is required."}), 400
-    sent, err = _notify_group_async(data, title, detail, actor.get("name", ""), category, force=False)
-    return jsonify({"ok": True, "sent": bool(sent), "reason": err or ""})
+    # Automatic Telegram Group pushes are restricted strictly to code changes and PythonAnywhere reloads.
+    return jsonify({
+        "ok": True,
+        "sent": False,
+        "reason": "In-app permission, setting, and report changes do not auto-push to the Telegram Group."
+    })
 
 
 @app.route("/api/telegram/broadcast", methods=["POST"])
@@ -1605,6 +1674,7 @@ def api_telegram_broadcast():
         msg = _format_group_msg(title, detail, by_name, "app_update")
         tg_sent, err = _send_telegram_message(token, default_chat, msg, timeout=8)
         if tg_sent and mark_ver:
+            _mark_tg_auto_sent(deploy_id, "manual_broadcast")
             data["lastTgAnnouncedVersion"] = deploy_id
             data["lastTgAnnouncedAt"] = now_ist().strftime("%d/%m/%Y, %I:%M %p")
         elif not tg_sent:
@@ -2348,7 +2418,7 @@ def api_backup():
 
 
 init_db()
-_maybe_auto_announce_update()
+_maybe_auto_announce_update(on_startup=True)
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
