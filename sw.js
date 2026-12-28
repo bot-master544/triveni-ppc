@@ -1,10 +1,10 @@
-const CACHE_NAME = "triveni-ppc-shell-v1";
+const CACHE_NAME = "triveni-plant-shell-v2";
+const SHELL_ASSETS = ["/", "/manifest.json", "/icon.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(["/"]))
-      .catch(() => {})
+      .then((cache) => cache.addAll(SHELL_ASSETS).catch(() => {}))
       .then(() => self.skipWaiting())
   );
 });
@@ -12,37 +12,46 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(
+          keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
-  const url = new URL(event.request.url);
-  // Never intercept API calls or cross-origin requests
-  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  const req = event.request;
+  if (req.method !== "GET") return;
 
-  if (event.request.mode === "navigate") {
-    event.respondWith(
-      fetch(event.request)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put("/", copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match("/"))
-    );
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Never intercept API calls or uploaded media files
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/uploads/")) {
+    return;
   }
+
+  // Network-first for app shell so fresh updates load immediately when online
+  event.respondWith(
+    fetch(req)
+      .then((resp) => {
+        if (resp && resp.status === 200 && resp.type === "basic") {
+          const copy = resp.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+        }
+        return resp;
+      })
+      .catch(() => caches.match(req).then((cached) => cached || caches.match("/")))
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
-      for (const client of clientList) {
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
         if ("focus" in client) return client.focus();
       }
       if (self.clients.openWindow) return self.clients.openWindow("/");
