@@ -49,11 +49,11 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.28-v7"
-APP_UPDATE_TITLE = "AI Voice Assistant Pacing Update"
+APP_VERSION = "2026.12.28-v8"
+APP_UPDATE_TITLE = "Interactive Vector Tab Icons & Shop Switcher"
 APP_UPDATE_NOTES = (
-    "• Updated Vani AI voice assistant to pause 0.5 seconds before starting speech.\n"
-    "• Added a clean 0.5-second rest after commas (,), full stops (. / ।), and paragraph or language changes."
+    "• Upgraded all Bottom Navigation, Drawer, Header, Home Flow, and Admin Control tabs with interactive duotone vector SVG icons and micro-animations.\n"
+    "• Added a 1-tap interactive 4-Shop switcher bar (Machine Shop, Fabrication, Powder Coating, Fitting Shop) across all shop screens."
 )
 
 
@@ -2395,31 +2395,4 @@ def api_ai_feedback():
                     (query, source, rating, lang, role, now_str),
                 )
                 conn.execute(
-                    "DELETE FROM ai_feedback WHERE id NOT IN (SELECT id FROM ai_feedback ORDER BY id DESC LIMIT 200)"
-                )
-                conn.commit()
-    except Exception:
-        return jsonify({"error": "Could not save feedback."}), 500
-    return jsonify({"ok": True})
-
-
-@app.route("/api/backup", methods=["GET"])
-def api_backup():
-    data, current_v, _ = get_or_init_state()
-    actor = _get_current_user(data)
-    if not actor or actor.get("role") != "admin":
-        return jsonify({"error": "Only Admin can download full database backup."}), 403
-    today = now_ist().strftime("%Y-%m-%d")
-    return Response(
-        json.dumps(_sanitize_state(data), indent=2),
-        mimetype="application/json",
-        headers={"Content-Disposition": f"attachment; filename=triveni-ppc-backup-{today}-v{current_v}.json"},
-    )
-
-
-init_db()
-_maybe_auto_announce_update(on_startup=True)
-
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port)
+                    "DELETE FROM ai_feedback WHERE id NOT IN (SELECT id FROM ai_feedback ORDER BY id DESC LIM
