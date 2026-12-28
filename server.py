@@ -99,6 +99,13 @@ def init_db():
                 created_at TEXT NOT NULL
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS tg_links (
+                login_id TEXT PRIMARY KEY,
+                chat_id TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+        """)
         conn.commit()
 
 
@@ -198,6 +205,29 @@ def save_doc(path, payload):
 
 def clean_phone(val):
     return re.sub(r"[^0-9]", "", str(val or ""))
+
+
+def save_tg_link(login_id, chat_id):
+    lid = str(login_id or "").strip().lower()
+    cid = str(chat_id or "").strip()
+    if not lid or not _is_private_chat_id(cid):
+        return
+    now_str = datetime.now().isoformat(timespec="seconds")
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO tg_links (login_id, chat_id, updated_at) VALUES (?, ?, ?)",
+            (lid, cid, now_str),
+        )
+        conn.commit()
+
+
+def get_tg_link(login_id):
+    lid = str(login_id or "").strip().lower()
+    if not lid:
+        return ""
+    with get_conn() as conn:
+        row = conn.execute("SELECT chat_id FROM tg_links WHERE login_id = ?", (lid,)).fetchone()
+        return str(row[0]).strip() if row else ""
 
 
 def _verify_user_pin(user, pin_plain):
@@ -368,6 +398,13 @@ def api_health():
     })
 
 
+@app.route("/api/public/roles", methods=["GET"])
+def api_public_roles():
+    data, _, _ = get_or_init_state()
+    roles = data.get("roles") or DEFAULT_ROLES
+    return jsonify({"roles": roles})
+
+
 # ---------------- SERVER-SIDE AUTHENTICATION ----------------
 
 @app.route("/api/auth/me", methods=["GET"])
@@ -435,6 +472,14 @@ def api_auth_register():
     shop = str(body.get("shop", "all")).strip() or "all"
     role = str(body.get("role", "supervisor")).strip().lower() or "supervisor"
     tg_id = str(body.get("telegramChatId", "")).strip()
+    if not _is_private_chat_id(tg_id):
+        tg_id = get_tg_link(login_id)
+        if not tg_id:
+            tok, _ = _get_telegram_config()
+            if tok:
+                tg_id = _lookup_private_chat_id(tok, login_id)
+                if tg_id:
+                    save_tg_link(login_id, tg_id)
 
     if not name or len(mobile) < 10 or not login_id:
         return jsonify({"error": "Enter Full Name, 10-digit Mobile No., and User ID."}), 400
@@ -699,11 +744,12 @@ def api_otp_request():
     tg_err = ""
     token, _ = _get_telegram_config()
     target_chat = str(user.get("telegramChatId", "")).strip()
-    if token and not _is_private_chat_id(target_chat):
-        found_cid = _lookup_private_chat_id(token, login_id)
+    if not _is_private_chat_id(target_chat):
+        found_cid = get_tg_link(login_id) or (_lookup_private_chat_id(token, login_id) if token else "")
         if found_cid:
             target_chat = found_cid
             user["telegramChatId"] = found_cid
+            save_tg_link(login_id, found_cid)
             save_doc("ppc/state", data)
     if token and _is_private_chat_id(target_chat):
         msg = (
@@ -919,18 +965,29 @@ def api_telegram_webhook():
         lid = low
 
     if lid:
+        save_tg_link(lid, cid)
         data, _, _ = get_or_init_state()
+        matched_user = None
         for u in data.get("users", []):
             if str(u.get("loginId", "")).strip().lower() == lid:
                 u["telegramChatId"] = cid
+                matched_user = u
                 save_doc("ppc/state", data)
-                if token:
-                    _send_telegram_async(
-                        token,
-                        cid,
-                        f"✅ Linked! Hello {u.get('name', lid)}, your private Telegram chat is now connected to Triveni Almirah PPC for account approvals & OTPs.",
-                    )
-                return jsonify({"ok": True, "linked": lid})
+                break
+        if token:
+            if matched_user:
+                _send_telegram_async(
+                    token,
+                    cid,
+                    f"✅ Linked! Hello {matched_user.get('name', lid)}, you will receive approvals & OTPs here.",
+                )
+            else:
+                _send_telegram_async(
+                    token,
+                    cid,
+                    f"✅ Chat linked for User ID '{lid}'. Now submit your registration in the app to receive your approval message here.",
+                )
+        return jsonify({"ok": True, "linked": lid})
 
     if token and low == "/start":
         _send_telegram_async(
@@ -997,9 +1054,10 @@ def api_telegram_send():
     chat_id = str(body.get("chatId", "")).strip()
     if private_only:
         if not _is_private_chat_id(chat_id) and login_id:
-            found_cid = _lookup_private_chat_id(token, login_id)
+            found_cid = get_tg_link(login_id) or _lookup_private_chat_id(token, login_id)
             if found_cid:
                 chat_id = found_cid
+                save_tg_link(login_id, found_cid)
                 for u in data.get("users", []):
                     if str(u.get("loginId", "")).strip().lower() == login_id:
                         u["telegramChatId"] = found_cid
