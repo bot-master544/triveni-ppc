@@ -3,6 +3,7 @@ import re
 import time
 import json
 import secrets
+import uuid
 import hashlib
 import base64
 import sqlite3
@@ -32,6 +33,8 @@ app = Flask(__name__)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("DB_PATH", os.path.join(BASE_DIR, "triveni_ppc.db"))
 BACKUP_DIR = os.path.join(BASE_DIR, "backups")
+UPLOADS_COMPLAINTS_DIR = os.path.join(BASE_DIR, "uploads", "complaints")
+MAX_COMPLAINT_PHOTO_BYTES = 750 * 1024  # 750 KB cap for client-compressed JPEG
 SECRET_FILE = os.path.join(BASE_DIR, ".secret_key")
 ALLOWED_PATHS = {"ppc/state", "ppc_v8/state", "ppc_v7/state", "ppc_v6/state", "allshops/state"}
 MAX_BACKUPS = 14
@@ -50,16 +53,27 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-s2"
-APP_UPDATE_TITLE = "Admin Module & Feature Control Center"
+APP_VERSION = "2026.12.29-s3"
+APP_UPDATE_TITLE = "Plant Complaints & Maintenance Tracker"
 APP_UPDATE_NOTES = (
-    "• Added SQLite module_settings & module_audit_log tables with 10 inside-plant module switches.\n"
-    "• Added reusable @require_module guard, /api/active-modules, and Admin-only Settings → Module & Feature Control."
+    "• Added Plant Complaints & Maintenance Tracker with Before/After photo compression and side-by-side comparison.\n"
+    "• Protected all complaint routes with @require_module('plant_complaints') and added Admin Mandatory Photos sub-toggle."
 )
+
+COMPLAINT_CATEGORIES = (
+    "Machine Breakdown",
+    "Electrical",
+    "Welding/Press Fault",
+    "Plumbing/Facility",
+    "Safety/5S",
+    "Line Tooling",
+)
+COMPLAINT_PRIORITIES = ("Normal", "Urgent", "Line-Stoppage")
+COMPLAINT_STATUSES = ("Open", "In-Progress", "Closed")
 
 DEFAULT_PLANT_MODULES = [
     ("wip_stage_handover",     "WIP Stage Handover",            "Track in-plant WIP handovers between production stages",            {}),
-    ("plant_complaints",       "Plant Complaints & Photo Log",  "Log inside-plant complaints with photos and resolution tracking",   {"maxPhotos": 3, "maxSizeKb": 500}),
+    ("plant_complaints",       "Plant Complaints & Photo Log",  "Log inside-plant complaints with photos and resolution tracking",   {"requireMandatoryPhotos": True, "maxPhotos": 3, "maxSizeKb": 500}),
     ("staff_attendance",       "Staff GPS Attendance",          "GPS check-in/out attendance for plant staff with admin overrides",    {"geofenceMeters": 250, "plantLat": 0, "plantLng": 0}),
     ("staff_leave",            "Staff Leave Approval",          "Staff leave requests and Manager/Admin approval workflow",          {"requireReason": True}),
     ("staff_backup_coverage",  "Staff Backup Coverage",         "Assign backup staff coverage when a team member is on leave",       {}),
@@ -134,6 +148,7 @@ def get_conn():
 
 def init_db():
     os.makedirs(BACKUP_DIR, exist_ok=True)
+    os.makedirs(UPLOADS_COMPLAINTS_DIR, exist_ok=True)
     with get_conn() as conn:
         conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute("PRAGMA synchronous=NORMAL;")
@@ -202,6 +217,27 @@ def init_db():
             )
         """)
         seed_ts = now_ist().strftime("%d/%m/%Y, %I:%M:%S %p IST")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS plant_complaints (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                category TEXT NOT NULL,
+                department TEXT NOT NULL,
+                machine_or_station TEXT NOT NULL,
+                priority TEXT NOT NULL DEFAULT 'Normal',
+                description TEXT NOT NULL,
+                before_photo TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'Open',
+                assigned_to TEXT NOT NULL DEFAULT '',
+                raised_by TEXT NOT NULL,
+                created_at_ist TEXT NOT NULL,
+                after_photo TEXT NOT NULL DEFAULT '',
+                resolution_remarks TEXT NOT NULL DEFAULT '',
+                closed_by TEXT NOT NULL DEFAULT '',
+                closed_at_ist TEXT NOT NULL DEFAULT '',
+                created_ts INTEGER NOT NULL DEFAULT 0,
+                created_date TEXT NOT NULL DEFAULT ''
+            )
+        """)
         for m_key, _m_lbl, _m_desc, m_cfg in DEFAULT_PLANT_MODULES:
             conn.execute(
                 """
@@ -211,6 +247,23 @@ def init_db():
                 """,
                 (m_key, json.dumps(m_cfg, separators=(",", ":")), seed_ts),
             )
+        # Ensure existing Section 2 plant_complaints config gets default requireMandatoryPhotos=True if absent
+        pc_row = conn.execute(
+            "SELECT config_json FROM module_settings WHERE module_key = 'plant_complaints'"
+        ).fetchone()
+        if pc_row:
+            try:
+                pc_cfg = json.loads(pc_row[0] or "{}")
+                if not isinstance(pc_cfg, dict):
+                    pc_cfg = {}
+            except Exception:
+                pc_cfg = {}
+            if "requireMandatoryPhotos" not in pc_cfg:
+                pc_cfg["requireMandatoryPhotos"] = True
+                conn.execute(
+                    "UPDATE module_settings SET config_json = ? WHERE module_key = 'plant_complaints'",
+                    (json.dumps(pc_cfg, separators=(",", ":")),),
+                )
         conn.commit()
 
 
@@ -2545,6 +2598,33 @@ def get_module_audit_log(limit=60):
     ]
 
 
+def get_module_config(module_key):
+    key = str(module_key or "").strip()
+    if not key:
+        return {}
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT config_json FROM module_settings WHERE module_key = ?", (key,)
+        ).fetchone()
+    return _parse_module_config_json(row[0] if row else "{}")
+
+
+def _send_module_telegram_alert(title, detail, actor_name="", category="update", alert_flag_key=None):
+    """Send Telegram alert for plant modules when telegram_module_alerts is enabled."""
+    if not is_module_enabled("telegram_module_alerts"):
+        return False
+    if alert_flag_key:
+        cfg = get_module_config("telegram_module_alerts")
+        if cfg.get(alert_flag_key, True) is False:
+            return False
+    token, default_chat = _get_telegram_config()
+    if not token or not default_chat:
+        return False
+    msg = _format_group_msg(title, detail, actor_name, category)
+    _send_telegram_async(token, default_chat, msg)
+    return True
+
+
 @app.route("/api/active-modules", methods=["GET"])
 def api_active_modules():
     data, _, _ = get_or_init_state()
@@ -2552,7 +2632,10 @@ def api_active_modules():
     if not actor:
         return jsonify({"error": "Authentication required."}), 401
     flags, configs = get_active_modules_map()
-    return jsonify({"ok": True, "modules": flags, "configs": configs})
+    counts = {
+        "activeComplaints": _get_active_complaints_count() if flags.get("plant_complaints") else 0,
+    }
+    return jsonify({"ok": True, "modules": flags, "configs": configs, "counts": counts})
 
 
 @app.route("/api/admin/modules", methods=["GET"])
@@ -2680,6 +2763,479 @@ def api_admin_module_audit():
         return jsonify({"error": "Only Admin can view module audit logs."}), 403
     limit = request.args.get("limit", 60, type=int)
     return jsonify({"ok": True, "audit": get_module_audit_log(limit)})
+
+
+# ---------------- PLANT COMPLAINTS & MAINTENANCE TRACKER ----------------
+
+def _complaint_require_mandatory_photos():
+    cfg = get_module_config("plant_complaints")
+    return bool(cfg.get("requireMandatoryPhotos", True))
+
+
+def _get_active_complaints_count():
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) FROM plant_complaints WHERE status IN ('Open', 'In-Progress')"
+        ).fetchone()
+    return int(row[0]) if row else 0
+
+
+def _row_to_complaint(r):
+    return {
+        "id": r[0],
+        "category": r[1],
+        "department": r[2],
+        "machine_or_station": r[3],
+        "priority": r[4],
+        "description": r[5],
+        "before_photo": r[6] or "",
+        "status": r[7],
+        "assigned_to": r[8] or "",
+        "raised_by": r[9],
+        "created_at_ist": r[10],
+        "after_photo": r[11] or "",
+        "resolution_remarks": r[12] or "",
+        "closed_by": r[13] or "",
+        "closed_at_ist": r[14] or "",
+        "created_ts": int(r[15] or 0),
+        "created_date": r[16] or "",
+    }
+
+
+def _save_complaint_photo(data_url):
+    """Validate and save a client-compressed JPEG/PNG/WebP data URL into uploads/complaints/<uuid>.jpg."""
+    raw = str(data_url or "").strip()
+    if not raw:
+        return "", None
+    m = re.match(r"^data:image/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\s]+)$", raw, re.I)
+    if not m:
+        return None, "Invalid photo format. Upload a valid JPEG/PNG image."
+    b64_data = re.sub(r"\s+", "", m.group(2))
+    try:
+        img_bytes = base64.b64decode(b64_data, validate=True)
+    except Exception:
+        return None, "Corrupted image data. Please re-select the photo."
+    if len(img_bytes) < 64:
+        return None, "Photo file is too small or empty."
+    if len(img_bytes) > MAX_COMPLAINT_PHOTO_BYTES:
+        return None, f"Compressed photo exceeds {MAX_COMPLAINT_PHOTO_BYTES // 1024} KB limit."
+
+    if img_bytes.startswith(b"\xff\xd8\xff"):
+        ext = "jpg"
+    elif img_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        ext = "png"
+    elif img_bytes[:4] == b"RIFF" and img_bytes[8:12] == b"WEBP":
+        ext = "webp"
+    else:
+        return None, "Unsupported image content. Please upload a valid photo."
+
+    os.makedirs(UPLOADS_COMPLAINTS_DIR, exist_ok=True)
+    fname = f"{uuid.uuid4().hex}.{ext}"
+    fpath = os.path.join(UPLOADS_COMPLAINTS_DIR, fname)
+    with open(fpath, "wb") as fh:
+        fh.write(img_bytes)
+    return f"/uploads/complaints/{fname}", None
+
+
+@app.route("/uploads/complaints/<path:filename>", methods=["GET"])
+@require_module("plant_complaints")
+def serve_complaint_upload(filename):
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+    fname = str(filename or "").strip()
+    if not re.fullmatch(r"[a-f0-9]{32}\.(jpg|jpeg|png|webp)", fname):
+        return jsonify({"error": "Invalid filename."}), 400
+    full_path = os.path.join(UPLOADS_COMPLAINTS_DIR, fname)
+    if not os.path.isfile(full_path):
+        return jsonify({"error": "Photo not found."}), 404
+    resp = send_from_directory(UPLOADS_COMPLAINTS_DIR, fname)
+    if resp is not None and hasattr(resp, "headers"):
+        resp.headers["Cache-Control"] = "private, max-age=3600"
+    return resp
+
+
+@app.route("/api/complaints", methods=["GET"])
+@require_module("plant_complaints")
+def api_list_complaints():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    status_filter = str(request.args.get("status", "all")).strip()
+    dept_filter = str(request.args.get("department", "")).strip()
+    cat_filter = str(request.args.get("category", "")).strip()
+    date_from = str(request.args.get("date_from", "")).strip()
+    date_to = str(request.args.get("date_to", "")).strip()
+    q_filter = str(request.args.get("q", "")).strip().lower()
+
+    where = []
+    params = []
+    if status_filter == "active":
+        where.append("status IN ('Open', 'In-Progress')")
+    elif status_filter == "closed":
+        where.append("status = 'Closed'")
+    elif status_filter in COMPLAINT_STATUSES:
+        where.append("status = ?")
+        params.append(status_filter)
+
+    if dept_filter:
+        where.append("department = ?")
+        params.append(dept_filter)
+    if cat_filter:
+        where.append("category = ?")
+        params.append(cat_filter)
+    if date_from:
+        where.append("created_date >= ?")
+        params.append(date_from)
+    if date_to:
+        where.append("created_date <= ?")
+        params.append(date_to)
+
+    sql = (
+        "SELECT id, category, department, machine_or_station, priority, description, "
+        "before_photo, status, assigned_to, raised_by, created_at_ist, after_photo, "
+        "resolution_remarks, closed_by, closed_at_ist, created_ts, created_date "
+        "FROM plant_complaints"
+    )
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    sql += " ORDER BY id DESC LIMIT 300"
+
+    with get_conn() as conn:
+        rows = conn.execute(sql, tuple(params)).fetchall()
+        active_cnt = conn.execute(
+            "SELECT COUNT(*) FROM plant_complaints WHERE status IN ('Open', 'In-Progress')"
+        ).fetchone()[0]
+        urgent_cnt = conn.execute(
+            "SELECT COUNT(*) FROM plant_complaints WHERE status IN ('Open', 'In-Progress') AND priority IN ('Urgent', 'Line-Stoppage')"
+        ).fetchone()[0]
+        closed_cnt = conn.execute(
+            "SELECT COUNT(*) FROM plant_complaints WHERE status = 'Closed'"
+        ).fetchone()[0]
+
+    items = [_row_to_complaint(r) for r in rows]
+    if q_filter:
+        items = [
+            c for c in items
+            if q_filter in str(c["id"]).lower()
+            or q_filter in c["machine_or_station"].lower()
+            or q_filter in c["description"].lower()
+            or q_filter in c["department"].lower()
+            or q_filter in c["category"].lower()
+            or q_filter in c["assigned_to"].lower()
+            or q_filter in c["raised_by"].lower()
+            or q_filter in c["resolution_remarks"].lower()
+        ]
+
+    staff_list = [
+        {
+            "id": u.get("id", ""),
+            "name": u.get("name", ""),
+            "role": u.get("role", ""),
+            "shop": u.get("shop", "all"),
+        }
+        for u in (data.get("users") or [])
+        if isinstance(u, dict) and not u.get("blocked") and not u.get("pending")
+    ]
+    return jsonify({
+        "ok": True,
+        "complaints": items,
+        "activeCount": int(active_cnt),
+        "urgentCount": int(urgent_cnt),
+        "closedCount": int(closed_cnt),
+        "requireMandatoryPhotos": _complaint_require_mandatory_photos(),
+        "staff": staff_list,
+    })
+
+
+@app.route("/api/complaints", methods=["POST"])
+@require_module("plant_complaints")
+def api_create_complaint():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    body = request.get_json(silent=True) or {}
+    category = str(body.get("category", "")).strip()
+    department = str(body.get("department", "")).strip()[:80]
+    machine_or_station = str(body.get("machine_or_station", "")).strip()[:100]
+    priority = str(body.get("priority", "Normal")).strip()
+    description = str(body.get("description", "")).strip()[:800]
+    assigned_to = str(body.get("assigned_to", "")).strip()[:80]
+    before_photo_in = str(body.get("before_photo", "")).strip()
+
+    if category not in COMPLAINT_CATEGORIES:
+        return jsonify({"error": "Select a valid complaint category."}), 400
+    if not department:
+        return jsonify({"error": "Select or enter the Department."}), 400
+    if not machine_or_station:
+        return jsonify({"error": "Enter the Machine ID or Station."}), 400
+    if priority not in COMPLAINT_PRIORITIES:
+        return jsonify({"error": "Select a valid priority (Normal, Urgent, or Line-Stoppage)."}), 400
+    if len(description) < 3:
+        return jsonify({"error": "Enter a brief description of the issue."}), 400
+
+    require_photos = _complaint_require_mandatory_photos()
+    if require_photos and not before_photo_in:
+        return jsonify({"error": "Before photo is required by Admin settings."}), 400
+
+    photo_url, photo_err = _save_complaint_photo(before_photo_in)
+    if photo_err:
+        return jsonify({"error": photo_err}), 400
+
+    now_dt = now_ist()
+    created_at_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+    created_ts = int(now_dt.timestamp())
+    created_date = now_dt.strftime("%Y-%m-%d")
+    raised_by = str(actor.get("name") or actor.get("loginId") or "Staff").strip()
+
+    with get_conn() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO plant_complaints (
+                category, department, machine_or_station, priority, description,
+                before_photo, status, assigned_to, raised_by, created_at_ist,
+                after_photo, resolution_remarks, closed_by, closed_at_ist,
+                created_ts, created_date
+            ) VALUES (?, ?, ?, ?, ?, ?, 'Open', ?, ?, ?, '', '', '', '', ?, ?)
+            """,
+            (
+                category, department, machine_or_station, priority, description,
+                photo_url, assigned_to, raised_by, created_at_ist,
+                created_ts, created_date,
+            ),
+        )
+        new_id = cur.lastrowid
+        row = conn.execute(
+            "SELECT id, category, department, machine_or_station, priority, description, "
+            "before_photo, status, assigned_to, raised_by, created_at_ist, after_photo, "
+            "resolution_remarks, closed_by, closed_at_ist, created_ts, created_date "
+            "FROM plant_complaints WHERE id = ?",
+            (new_id,),
+        ).fetchone()
+        conn.commit()
+
+    complaint = _row_to_complaint(row)
+
+    data.setdefault("audit", []).insert(0, {
+        "id": f"cmp_{int(time.time()*1000)}",
+        "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+        "by": f"{raised_by} ({actor.get('role', '')})",
+        "action": "Complaint Raised",
+        "shop": department,
+        "ref": f"#{new_id} · {machine_or_station}",
+        "detail": f"{priority} · {category}",
+    })
+    data["audit"] = data["audit"][:350]
+    data.setdefault("notifications", []).insert(0, {
+        "id": f"nf_cmp_{int(time.time()*1000)}",
+        "type": "update",
+        "title": f"{'🚨 ' if priority == 'Line-Stoppage' else ('⚠️ ' if priority == 'Urgent' else '')}Complaint #{new_id} ({priority})",
+        "detail": f"{department} · {machine_or_station} · {category}\n{description[:140]}",
+        "roles": None,
+        "by": raised_by,
+        "byId": actor.get("id", ""),
+        "at": now_dt.strftime("%I:%M %p"),
+        "date": created_date,
+        "readBy": [actor.get("id", "")],
+    })
+    data["notifications"] = data["notifications"][:80]
+    save_doc("ppc/state", data)
+
+    tg_sent = False
+    if priority in ("Urgent", "Line-Stoppage"):
+        tg_detail = (
+            f"Ticket: #{new_id} | Priority: {priority}\n"
+            f"Category: {category}\n"
+            f"Dept: {department} | Machine/Station: {machine_or_station}\n"
+            f"Assigned: {assigned_to or 'Unassigned'}\n"
+            f"Issue: {description}"
+        )
+        tg_sent = _send_module_telegram_alert(
+            f"Plant Complaint ({priority})",
+            tg_detail,
+            actor_name=raised_by,
+            category="update",
+            alert_flag_key="notifyComplaints",
+        )
+
+    return jsonify({
+        "ok": True,
+        "complaint": complaint,
+        "activeCount": _get_active_complaints_count(),
+        "telegramSent": tg_sent,
+    }), 201
+
+
+@app.route("/api/complaints/<int:cid>", methods=["PUT", "POST"])
+@require_module("plant_complaints")
+def api_update_complaint(cid):
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    body = request.get_json(silent=True) or {}
+    new_status = body.get("status")
+    new_assigned = body.get("assigned_to")
+
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT id, category, department, machine_or_station, priority, description, "
+            "before_photo, status, assigned_to, raised_by, created_at_ist, after_photo, "
+            "resolution_remarks, closed_by, closed_at_ist, created_ts, created_date "
+            "FROM plant_complaints WHERE id = ?",
+            (cid,),
+        ).fetchone()
+        if not row:
+            return jsonify({"error": "Complaint not found."}), 404
+        cur_status = row[7]
+        if cur_status == "Closed":
+            return jsonify({"error": "Closed complaints cannot be modified here."}), 400
+
+        final_status = cur_status
+        if new_status is not None:
+            st = str(new_status).strip()
+            if st == "Closed":
+                return jsonify({"error": "Use the Close Complaint flow with resolution remarks."}), 400
+            if st not in ("Open", "In-Progress"):
+                return jsonify({"error": "Status must be Open or In-Progress."}), 400
+            final_status = st
+
+        final_assigned = row[8]
+        if new_assigned is not None:
+            final_assigned = str(new_assigned).strip()[:80]
+
+        conn.execute(
+            "UPDATE plant_complaints SET status = ?, assigned_to = ? WHERE id = ?",
+            (final_status, final_assigned, cid),
+        )
+        updated_row = conn.execute(
+            "SELECT id, category, department, machine_or_station, priority, description, "
+            "before_photo, status, assigned_to, raised_by, created_at_ist, after_photo, "
+            "resolution_remarks, closed_by, closed_at_ist, created_ts, created_date "
+            "FROM plant_complaints WHERE id = ?",
+            (cid,),
+        ).fetchone()
+        conn.commit()
+
+    return jsonify({
+        "ok": True,
+        "complaint": _row_to_complaint(updated_row),
+        "activeCount": _get_active_complaints_count(),
+    })
+
+
+@app.route("/api/complaints/<int:cid>/close", methods=["POST"])
+@require_module("plant_complaints")
+def api_close_complaint(cid):
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    body = request.get_json(silent=True) or {}
+    remarks = str(body.get("resolution_remarks", "")).strip()[:800]
+    after_photo_in = str(body.get("after_photo", "")).strip()
+
+    if len(remarks) < 2:
+        return jsonify({"error": "Enter resolution remarks to close this complaint."}), 400
+
+    require_photos = _complaint_require_mandatory_photos()
+    if require_photos and not after_photo_in:
+        return jsonify({"error": "After photo is required by Admin settings to close a complaint."}), 400
+
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT id, category, department, machine_or_station, priority, description, "
+            "before_photo, status, assigned_to, raised_by, created_at_ist, after_photo, "
+            "resolution_remarks, closed_by, closed_at_ist, created_ts, created_date "
+            "FROM plant_complaints WHERE id = ?",
+            (cid,),
+        ).fetchone()
+        if not row:
+            return jsonify({"error": "Complaint not found."}), 404
+        if row[7] == "Closed":
+            return jsonify({"error": "Complaint is already closed."}), 400
+
+    photo_url, photo_err = _save_complaint_photo(after_photo_in)
+    if photo_err:
+        return jsonify({"error": photo_err}), 400
+
+    now_dt = now_ist()
+    closed_at_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+    closed_by = str(actor.get("name") or actor.get("loginId") or "Staff").strip()
+
+    with get_conn() as conn:
+        conn.execute(
+            """
+            UPDATE plant_complaints
+            SET status = 'Closed', after_photo = ?, resolution_remarks = ?,
+                closed_by = ?, closed_at_ist = ?
+            WHERE id = ?
+            """,
+            (photo_url, remarks, closed_by, closed_at_ist, cid),
+        )
+        updated_row = conn.execute(
+            "SELECT id, category, department, machine_or_station, priority, description, "
+            "before_photo, status, assigned_to, raised_by, created_at_ist, after_photo, "
+            "resolution_remarks, closed_by, closed_at_ist, created_ts, created_date "
+            "FROM plant_complaints WHERE id = ?",
+            (cid,),
+        ).fetchone()
+        conn.commit()
+
+    complaint = _row_to_complaint(updated_row)
+
+    data.setdefault("audit", []).insert(0, {
+        "id": f"cmpc_{int(time.time()*1000)}",
+        "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+        "by": f"{closed_by} ({actor.get('role', '')})",
+        "action": "Complaint Closed",
+        "shop": complaint["department"],
+        "ref": f"#{cid} · {complaint['machine_or_station']}",
+        "detail": remarks[:120],
+    })
+    data["audit"] = data["audit"][:350]
+    data.setdefault("notifications", []).insert(0, {
+        "id": f"nf_cmpc_{int(time.time()*1000)}",
+        "type": "verify",
+        "title": f"Complaint #{cid} Closed",
+        "detail": f"{complaint['department']} · {complaint['machine_or_station']}\nResolution: {remarks[:140]}",
+        "roles": None,
+        "by": closed_by,
+        "byId": actor.get("id", ""),
+        "at": now_dt.strftime("%I:%M %p"),
+        "date": now_dt.strftime("%Y-%m-%d"),
+        "readBy": [actor.get("id", "")],
+    })
+    data["notifications"] = data["notifications"][:80]
+    save_doc("ppc/state", data)
+
+    tg_detail = (
+        f"Ticket: #{cid} | Priority: {complaint['priority']}\n"
+        f"Dept: {complaint['department']} | Machine/Station: {complaint['machine_or_station']}\n"
+        f"Category: {complaint['category']}\n"
+        f"Resolution: {remarks}"
+    )
+    tg_sent = _send_module_telegram_alert(
+        "Complaint Closed",
+        tg_detail,
+        actor_name=closed_by,
+        category="verify",
+        alert_flag_key="notifyComplaints",
+    )
+
+    return jsonify({
+        "ok": True,
+        "complaint": complaint,
+        "activeCount": _get_active_complaints_count(),
+        "telegramSent": tg_sent,
+    })
 
 
 @app.route("/api/backup", methods=["GET"])

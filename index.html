@@ -1184,6 +1184,84 @@ body.dark .mod-key{background:#0c1524;border-color:#2c3e5a;color:#94a3b8}
   font-size:12px;min-height:66px;margin-top:4px;
 }
 
+/* === ADMIN MODULE SUB-TOGGLE & PLANT COMPLAINTS TRACKER === */
+.mod-subtoggle{
+  margin-top:9px;padding:9px 11px;border-radius:10px;
+  background:var(--input);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+body.dark .mod-subtoggle{background:#0c1524;border-color:#2c3e5a}
+.home-mod-strip{
+  background:var(--card);border:1.5px solid var(--line);border-left:5px solid var(--warn);
+  border-radius:15px;padding:12px 13px;margin-bottom:12px;box-shadow:var(--shadow);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+}
+.home-mod-strip.urgent{border-left-color:var(--bad)}
+body.dark .home-mod-strip{background:linear-gradient(180deg,#132036 0%,#0f1a2c 100%);border-color:#23324a;border-left-color:var(--warn)}
+body.dark .home-mod-strip.urgent{border-left-color:var(--bad)}
+.cmp-card{
+  border:1px solid var(--line);border-left:4px solid var(--teal);
+  border-radius:14px;padding:12px 13px;background:var(--card);margin-bottom:10px;
+  box-shadow:var(--shadow);
+}
+.cmp-card.prio-urgent{border-left-color:var(--warn)}
+.cmp-card.prio-stop{border-left-color:var(--bad)}
+.cmp-card.is-closed{border-left-color:var(--ok)}
+body.dark .cmp-card{background:#0f1a2c;border-color:#23324a}
+body.dark .cmp-card.prio-urgent{border-left-color:var(--warn)}
+body.dark .cmp-card.prio-stop{border-left-color:var(--bad)}
+body.dark .cmp-card.is-closed{border-left-color:var(--ok)}
+.cmp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cmp-desc{font-size:13px;color:var(--text);margin:7px 0;line-height:1.45;white-space:pre-line}
+.cmp-elapsed{
+  font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;
+  background:var(--warn-bg);color:var(--warn);border:1px solid #f2cf8d;
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.cmp-elapsed.stop{background:var(--bad-bg);color:var(--bad);border-color:#f3bcbc}
+.cmp-thumb-row{display:flex;align-items:center;gap:10px;margin:8px 0;flex-wrap:wrap}
+.cmp-thumb{
+  width:76px;height:76px;border-radius:10px;object-fit:cover;
+  border:1.5px solid var(--line);cursor:zoom-in;display:block;background:var(--input);
+}
+.cmp-actions{
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  margin-top:9px;padding-top:9px;border-top:1px dashed var(--line);
+}
+.cmp-assign-sel{height:34px!important;font-size:12.5px!important;margin:0!important;flex:1;min-width:140px}
+.photo-drop{
+  border:1.5px dashed var(--teal);border-radius:12px;padding:12px;
+  background:var(--input);text-align:center;margin-top:4px;
+}
+body.dark .photo-drop{background:#0c1524;border-color:#2dd4bf}
+.photo-prev-img{
+  max-width:100%;max-height:210px;border-radius:10px;object-fit:contain;
+  border:1px solid var(--line);margin-top:8px;display:block;margin-left:auto;margin-right:auto;
+  cursor:zoom-in;
+}
+.ba-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+@media (max-width:460px){.ba-grid{grid-template-columns:1fr 1fr;gap:7px}}
+.ba-box{
+  border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--input);
+  text-align:center;
+}
+body.dark .ba-box{background:#0c1524;border-color:#2c3e5a}
+.ba-box img{
+  width:100%;height:150px;object-fit:cover;border-radius:8px;cursor:zoom-in;
+  display:block;margin-top:6px;background:#000;
+}
+.ba-lbl{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.photo-lightbox{
+  position:fixed;inset:0;z-index:200;background:rgba(6,12,22,.92);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:16px;animation:fadeIn .15s ease;
+}
+.photo-lightbox img{max-width:95vw;max-height:82vh;border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.5)}
+.photo-lightbox-bar{
+  width:100%;max-width:680px;display:flex;justify-content:space-between;align-items:center;
+  color:#fff;margin-bottom:10px;font-weight:700;font-size:14px;
+}
+
 </style>
 </head>
 <body>
@@ -1436,6 +1514,7 @@ const APP_ICONS = {
   members: `<circle class="ic-fill" cx="9" cy="8" r="3.5"/><circle cx="9" cy="8" r="3.5"/><path d="M3 19.5c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="16.8" cy="9.2" r="2.5"/><path d="M16.8 14.5c2.2.2 4.2 1.6 4.2 4.5"/>`,
   reports: `<rect class="ic-fill" x="4" y="13" width="3.5" height="7" rx="1"/><rect class="ic-fill" x="10.2" y="9" width="3.5" height="11" rx="1"/><rect class="ic-fill" x="16.5" y="5" width="3.5" height="15" rx="1"/><path d="M4 20h16"/><rect x="4" y="13" width="3.5" height="7" rx="1"/><rect x="10.2" y="9" width="3.5" height="11" rx="1"/><rect x="16.5" y="5" width="3.5" height="15" rx="1"/>`,
   admin: `<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle class="ic-fill" cx="9" cy="6" r="2.2"/><circle cx="9" cy="6" r="2.2"/><circle class="ic-fill" cx="15" cy="12" r="2.2"/><circle cx="15" cy="12" r="2.2"/><circle class="ic-fill" cx="10" cy="18" r="2.2"/><circle cx="10" cy="18" r="2.2"/>`,
+  complaints: `<path class="ic-fill" d="M12 3L2.5 19.5a1.2 1.2 0 0 0 1.04 1.8h16.92a1.2 1.2 0 0 0 1.04-1.8L12 3z"/><path d="M12 3L2.5 19.5a1.2 1.2 0 0 0 1.04 1.8h16.92a1.2 1.2 0 0 0 1.04-1.8L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17.2" r="0.9" fill="currentColor"/>`,
   modules: `<rect class="ic-fill" x="3" y="4" width="18" height="6.5" rx="3.25"/><rect x="3" y="4" width="18" height="6.5" rx="3.25"/><circle cx="15.5" cy="7.25" r="2" fill="currentColor"/><rect x="3" y="13.5" width="18" height="6.5" rx="3.25"/><circle cx="8.5" cy="16.75" r="2" fill="currentColor"/>`,
   features: `<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle class="ic-fill" cx="15" cy="7" r="2.6"/><circle cx="15" cy="7" r="2.6"/><circle class="ic-fill" cx="9" cy="17" r="2.6"/><circle cx="9" cy="17" r="2.6"/>`,
   roles: `<path class="ic-fill" d="M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6z"/><path d="M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6l7-3z"/><path d="M9 12l2 2 4-4"/>`,
@@ -1590,6 +1669,17 @@ let state = {
   adminModulesLoading: false,
   adminModulesErr: "",
   openModConfigKeys: {},
+  complaintsSubTab: "active",
+  complaints: [],
+  complaintsStaff: [],
+  complaintsLoaded: false,
+  complaintsLoading: false,
+  complaintsErr: "",
+  activeComplaintsCount: 0,
+  urgentComplaintsCount: 0,
+  closedComplaintsCount: 0,
+  complaintFilters: {q:"", dateFrom:"", dateTo:"", department:"", category:""},
+  complaintDraft: {category:"Machine Breakdown", department:"Machine Shop", machine:"", priority:"Normal", assignedTo:"", description:"", beforePhoto:"", beforeKb:0},
   showCreateRole: false,
   aiVoice: true,
   aiLang: "both",
@@ -2593,7 +2683,7 @@ function syncFromServer(forceFull){
 
 const DEFAULT_MODULE_CATALOG = [
   {module_key:"wip_stage_handover",     label:"WIP Stage Handover",           description:"Track in-plant WIP handovers between production stages",          defaultConfig:{}},
-  {module_key:"plant_complaints",       label:"Plant Complaints & Photo Log", description:"Log inside-plant complaints with photos and resolution tracking", defaultConfig:{maxPhotos:3,maxSizeKb:500}},
+  {module_key:"plant_complaints",       label:"Plant Complaints & Photo Log", description:"Log inside-plant complaints with photos and resolution tracking", defaultConfig:{requireMandatoryPhotos:true,maxPhotos:3,maxSizeKb:500}},
   {module_key:"staff_attendance",       label:"Staff GPS Attendance",         description:"GPS check-in/out attendance for plant staff with admin overrides",defaultConfig:{geofenceMeters:250,plantLat:0,plantLng:0}},
   {module_key:"staff_leave",            label:"Staff Leave Approval",         description:"Staff leave requests and Manager/Admin approval workflow",        defaultConfig:{requireReason:true}},
   {module_key:"staff_backup_coverage",  label:"Staff Backup Coverage",        description:"Assign backup staff coverage when a team member is on leave",     defaultConfig:{}},
@@ -2645,6 +2735,10 @@ function fetchActiveModules(){
       if(j && j.ok && j.modules && typeof j.modules === "object"){
         state.activeModules = Object.assign({}, state.activeModules, j.modules);
         if(j.configs && typeof j.configs === "object") state.moduleConfigs = j.configs;
+        if(j.counts && typeof j.counts.activeComplaints === "number"){
+          state.activeComplaintsCount = j.counts.activeComplaints;
+        }
+        if(!state.activeModules.plant_complaints) state.activeComplaintsCount = 0;
         saveCachedActiveModules();
         if(!isUserTyping()) render();
       }
@@ -2704,6 +2798,171 @@ function fetchAdminModules(silent=false){
       if(state.tab === "admin" && state.adminSubTab === "modules" && !isUserTyping()) render();
     });
 }
+
+/* Reusable Client-Side Photo Compressor (HTML5 Canvas: maxWidth 1000px, JPEG 0.7) */
+function compressImage(file, maxWidth=1000, quality=0.7){
+  return new Promise((resolve, reject) => {
+    if(!file){ reject("No file selected."); return; }
+    if(!String(file.type || "").startsWith("image/")){
+      reject("Please select a valid image file.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        try{
+          let w = img.naturalWidth || img.width || 1;
+          let h = img.naturalHeight || img.height || 1;
+          if(w > maxWidth){
+            h = Math.max(1, Math.round((h * maxWidth) / w));
+            w = maxWidth;
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL("image/jpeg", quality);
+          const b64Len = (dataUrl.split(",")[1] || "").length;
+          const approxBytes = Math.floor((b64Len * 3) / 4);
+          resolve({
+            dataUrl,
+            width: w,
+            height: h,
+            sizeKb: Math.max(1, Math.round(approxBytes / 1024))
+          });
+        }catch(err){
+          reject("Could not compress image on this device.");
+        }
+      };
+      img.onerror = () => reject("Could not decode the selected photo.");
+      img.src = reader.result;
+    };
+    reader.onerror = () => reject("Could not read the selected file.");
+    reader.readAsDataURL(file);
+  });
+}
+
+const COMPLAINT_CATEGORIES = [
+  "Machine Breakdown",
+  "Electrical",
+  "Welding/Press Fault",
+  "Plumbing/Facility",
+  "Safety/5S",
+  "Line Tooling"
+];
+const COMPLAINT_DEPARTMENTS = [
+  "Machine Shop",
+  "Fabrication",
+  "Powder Coating",
+  "Pre-Treatment",
+  "Fitting Shop",
+  "Spare Shop",
+  "Body Conveyor Line",
+  "Door Fitting Line",
+  "Locker Making Line",
+  "Maintenance / Utility",
+  "Plant Common"
+];
+const COMPLAINT_PRIORITIES = ["Normal", "Urgent", "Line-Stoppage"];
+
+function isComplaintPhotoMandatory(){
+  const cfg = (state.moduleConfigs && state.moduleConfigs.plant_complaints) || {};
+  return cfg.requireMandatoryPhotos !== false;
+}
+
+function formatElapsedTime(createdTs, status){
+  const ts = Number(createdTs || 0);
+  if(!ts) return status || "Open";
+  const diffSec = Math.max(0, Math.floor(Date.now() / 1000) - ts);
+  const mins = Math.floor(diffSec / 60);
+  const hrs = Math.floor(mins / 60);
+  const days = Math.floor(hrs / 24);
+  let dur = "";
+  if(days > 0) dur = `${days}d ${hrs % 24}h`;
+  else if(hrs > 0) dur = `${hrs}h ${mins % 60}m`;
+  else dur = `${Math.max(1, mins)}m`;
+  const prefix = status === "In-Progress" ? "In-Progress" : "Open";
+  return `${prefix} ${dur}`;
+}
+
+function openPhotoLightbox(src, title="Photo"){
+  if(!src) return;
+  const old = document.querySelector(".photo-lightbox");
+  if(old) old.remove();
+  const bg = document.createElement("div");
+  bg.className = "photo-lightbox no-print";
+  bg.innerHTML = `
+    <div class="photo-lightbox-bar">
+      <span>${esc(title)}</span>
+      <button type="button" class="sm" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.3)" id="lbClose">✕ Close</button>
+    </div>
+    <img src="${esc(src)}" alt="${esc(title)}">`;
+  document.body.appendChild(bg);
+  const close = () => bg.remove();
+  bg.querySelector("#lbClose").onclick = close;
+  bg.onclick = e => { if(e.target === bg) close(); };
+}
+
+function fetchComplaints(silent=false){
+  if(!state.user || !isModuleEnabled("plant_complaints")) return;
+  if(location.protocol === "file:"){
+    state.complaintsLoaded = true;
+    state.complaintsLoading = false;
+    return;
+  }
+  if(state.complaintsLoading) return;
+  state.complaintsLoading = true;
+  state.complaintsErr = "";
+  if(!silent && state.tab === "complaints") render();
+  fetch("/api/complaints", {cache:"no-store"})
+    .then(r => r.json().then(j => ({ok: r.ok, status: r.status, j})))
+    .then(({ok, status, j}) => {
+      state.complaintsLoading = false;
+      if(status === 403 && j && j.error === "Module disabled by Admin"){
+        state.activeModules.plant_complaints = false;
+        state.activeComplaintsCount = 0;
+        saveCachedActiveModules();
+        if(state.tab === "complaints") state.tab = "home";
+        render();
+        return;
+      }
+      if(!ok){
+        state.complaintsErr = (j && j.error) || "Could not load complaints.";
+      }else{
+        state.complaints = Array.isArray(j.complaints) ? j.complaints : [];
+        state.complaintsStaff = Array.isArray(j.staff) ? j.staff : [];
+        state.activeComplaintsCount = Number(j.activeCount || 0);
+        state.urgentComplaintsCount = Number(j.urgentCount || 0);
+        state.closedComplaintsCount = Number(j.closedCount || 0);
+        if(typeof j.requireMandatoryPhotos === "boolean"){
+          state.moduleConfigs.plant_complaints = Object.assign(
+            {},
+            state.moduleConfigs.plant_complaints || {},
+            {requireMandatoryPhotos: j.requireMandatoryPhotos}
+          );
+          saveCachedActiveModules();
+        }
+        state.complaintsLoaded = true;
+      }
+      if(state.tab === "complaints" && !isUserTyping()) render();
+    })
+    .catch(() => {
+      state.complaintsLoading = false;
+      state.complaintsErr = "Server unreachable. Check internet connection.";
+      if(state.tab === "complaints" && !isUserTyping()) render();
+    });
+}
+
+setInterval(() => {
+  if(!state.user || state.tab !== "complaints") return;
+  document.querySelectorAll("[data-elapsed-ts]").forEach(el => {
+    el.textContent = formatElapsedTime(el.dataset.elapsedTs, el.dataset.elapsedSt);
+  });
+}, 30000);
 
 function loadState(){
   loadOfflineQueue();
@@ -4096,6 +4355,7 @@ function render(){
     ["lots",    "Lot Register",        `${openProdLotsCount}/${totalLotsCount}`,"lots"],
     ["stock",   "5. Shop Stock",       "",                                     "stock"],
     ["targets", "6. Targets",          String(state.targets.length),           "targets"],
+    ...(isModuleEnabled("plant_complaints") ? [["complaints", "Complaints", state.activeComplaintsCount ? String(state.activeComplaintsCount) : "", "complaints"]] : []),
     ...(canManageMembers() ? [["members", "7. Members", String(state.users.length), "members"]] : []),
     ...(canViewReports() ? [["reports", "Reports", pendingCount ? String(pendingCount) : "", "reports"]] : []),
     ...(isAdmin() ? [["admin", "Settings (Admin)", "Admin", "admin"]] : [])
@@ -4152,7 +4412,7 @@ function render(){
             ${navItems.map(([k, lbl, bdg, ic]) => `
               <button class="menu-item ${state.tab===k?"active":""}" data-nav="${k}">
                 <span class="menu-item-l"><span class="menu-ic">${appIcon(ic, 17)}</span><span>${esc(lbl)}</span></span>
-                ${bdg ? `<span class="pill ${k==="reports"?"warn":(k==="admin"?"teal":"")}">${esc(bdg)}</span>` : ""}
+                ${bdg ? `<span class="pill ${k==="complaints"?"bad":(k==="reports"?"warn":(k==="admin"?"teal":""))}">${esc(bdg)}</span>` : ""}
               </button>
             `).join("")}
 
@@ -4279,6 +4539,7 @@ function render(){
   else if(state.tab === "lots") renderLotRegisterTab(body);
   else if(state.tab === "stock") renderStockTab(body);
   else if(state.tab === "targets") renderTargetsTab(body);
+  else if(state.tab === "complaints") renderComplaintsTab(body);
   else if(state.tab === "members") renderMembersTab(body);
   else if(state.tab === "reports") renderReportsTab(body);
   else if(state.tab === "admin") renderAdminTab(body);
@@ -4373,6 +4634,25 @@ function renderHomeTab(el){
       <div class="kpi" style="cursor:pointer" data-go="reports"><div class="kpi-hd"><small>Unverified</small><span class="kpi-ic" style="background:${pendingVer?"var(--warn-bg)":"var(--teal-soft)"};color:${pendingVer?"var(--warn)":"var(--teal-dark)"}">${appIcon("pending", 14)}</span></div><b style="color:${pendingVer?"var(--warn)":"var(--teal-dark)"}">${pendingVer}</b></div>
     </div>
 
+    ${isModuleEnabled("plant_complaints") ? `
+      <div class="home-mod-strip ${state.urgentComplaintsCount ? "urgent" : ""} no-print">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+          <span class="menu-ic" style="background:${state.activeComplaintsCount ? "var(--bad-bg)" : "var(--teal-soft)"};color:${state.activeComplaintsCount ? "var(--bad)" : "var(--teal-dark)"};border-color:transparent">${appIcon("complaints", 18)}</span>
+          <div style="min-width:0">
+            <div style="font-weight:800;font-size:13.8px;color:var(--brand);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <span>Plant Complaints &amp; Maintenance</span>
+              <span class="pill ${state.activeComplaintsCount ? "bad" : "ok"}">${state.activeComplaintsCount} Active</span>
+            </div>
+            <div class="muted">${state.urgentComplaintsCount ? `${state.urgentComplaintsCount} Urgent / Line-Stoppage attention needed` : "Report machine breakdowns, electrical, welding or facility issues"}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex:0 0 auto">
+          <button type="button" class="sm" id="btnHomeCmpActive">View Active</button>
+          <button type="button" class="teal sm" id="btnHomeCmpRaise">+ Raise</button>
+        </div>
+      </div>
+    ` : ""}
+
     <div class="card-hd" style="margin:2px 2px 8px">
       <h2>Plant Process Flow</h2>
       <div style="display:flex;gap:6px">
@@ -4454,6 +4734,20 @@ function renderHomeTab(el){
   if(document.getElementById("btnRetryQueue")){ document.getElementById("btnRetryQueue").onclick = flushOfflineQueue; }
   if(document.getElementById("btnWelcomeProfile")){
     document.getElementById("btnWelcomeProfile").onclick = () => openMyProfileModal();
+  }
+  if(document.getElementById("btnHomeCmpActive")){
+    document.getElementById("btnHomeCmpActive").onclick = () => {
+      state.complaintsSubTab = "active";
+      state.tab = "complaints";
+      render();
+    };
+  }
+  if(document.getElementById("btnHomeCmpRaise")){
+    document.getElementById("btnHomeCmpRaise").onclick = () => {
+      state.complaintsSubTab = "raise";
+      state.tab = "complaints";
+      render();
+    };
   }
   el.querySelectorAll("[data-go]").forEach(node => {
     node.onclick = () => { state.tab = node.dataset.go; render(); };
@@ -6670,6 +6964,662 @@ function openPeriodPrint(mode){
   w.document.close();
 }
 
+/* PLANT COMPLAINTS & MAINTENANCE TRACKER TAB (Guarded by plant_complaints module toggle) */
+function openCloseComplaintModal(cmp){
+  if(!cmp || !isModuleEnabled("plant_complaints")) return;
+  const reqPhotos = isComplaintPhotoMandatory();
+  let afterPhotoData = "";
+
+  const bg = document.createElement("div");
+  bg.className = "modal-bg no-print";
+  bg.innerHTML = `
+    <div class="modal-box" style="max-height:90vh;overflow-y:auto">
+      <div class="card-hd">
+        <h2>✓ Close Complaint #${cmp.id}</h2>
+        <button type="button" class="sm" id="ccX">✕</button>
+      </div>
+      <div class="item-row" style="margin-bottom:10px">
+        <div class="item-main">
+          <div class="item-title">
+            <span>${esc(cmp.machine_or_station)}</span>
+            <span class="pill ${cmp.priority==="Line-Stoppage"?"bad":(cmp.priority==="Urgent"?"warn":"")}">${esc(cmp.priority)}</span>
+          </div>
+          <div class="item-meta">${esc(cmp.department)} · ${esc(cmp.category)} · Raised by ${esc(cmp.raised_by)}</div>
+        </div>
+        ${cmp.before_photo ? `<img class="cmp-thumb" style="width:52px;height:52px" src="${esc(cmp.before_photo)}" alt="Before" id="ccBeforeThumb">` : ""}
+      </div>
+
+      <label>Resolution Remarks *
+        <textarea id="ccRemarks" placeholder="Describe what was repaired/fixed..."></textarea>
+      </label>
+
+      <label style="margin-top:10px">After Photo ${reqPhotos ? "*" : "(Optional)"}
+        <div class="photo-drop">
+          <input type="file" id="ccAfterIn" accept="image/*" capture="environment" style="display:none">
+          <input type="file" id="ccAfterGal" accept="image/*" style="display:none">
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+            <button type="button" class="teal sm" id="ccBtnCam">📷 Take After Photo</button>
+            <button type="button" class="sm" id="ccBtnGal">🖼 Choose from Gallery</button>
+          </div>
+          <div id="ccPhotoMeta" class="muted" style="margin-top:6px">${reqPhotos ? "Mandatory by Admin setting (auto-compressed ≤1000px JPEG)" : "Optional (auto-compressed ≤1000px JPEG)"}</div>
+          <div id="ccPhotoPrev"></div>
+        </div>
+      </label>
+
+      <div id="ccErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+        <button type="button" id="ccCancel">Cancel</button>
+        <button type="button" class="teal" id="ccSubmit">Confirm &amp; Close</button>
+      </div>
+    </div>`;
+  document.body.appendChild(bg);
+
+  const close = () => bg.remove();
+  bg.querySelector("#ccX").onclick = close;
+  bg.querySelector("#ccCancel").onclick = close;
+  bg.onclick = e => { if(e.target === bg) close(); };
+  if(bg.querySelector("#ccBeforeThumb")){
+    bg.querySelector("#ccBeforeThumb").onclick = () => openPhotoLightbox(cmp.before_photo, `Complaint #${cmp.id} — Before Photo`);
+  }
+
+  const camIn = bg.querySelector("#ccAfterIn");
+  const galIn = bg.querySelector("#ccAfterGal");
+  bg.querySelector("#ccBtnCam").onclick = () => camIn.click();
+  bg.querySelector("#ccBtnGal").onclick = () => galIn.click();
+
+  const handleAfterFile = (file) => {
+    if(!file) return;
+    const errEl = bg.querySelector("#ccErr");
+    const metaEl = bg.querySelector("#ccPhotoMeta");
+    errEl.textContent = "";
+    metaEl.textContent = "Compressing photo...";
+    compressImage(file, 1000, 0.7)
+      .then(res => {
+        afterPhotoData = res.dataUrl;
+        metaEl.textContent = `✓ Compressed: ${res.sizeKb} KB (${res.width}×${res.height} JPEG)`;
+        bg.querySelector("#ccPhotoPrev").innerHTML = `<img class="photo-prev-img" src="${afterPhotoData}" alt="After Preview" id="ccPrevImg">`;
+        bg.querySelector("#ccPrevImg").onclick = () => openPhotoLightbox(afterPhotoData, "After Photo Preview");
+      })
+      .catch(err => {
+        afterPhotoData = "";
+        metaEl.textContent = "";
+        errEl.textContent = String(err || "Photo compression failed.");
+      });
+  };
+  camIn.onchange = e => handleAfterFile(e.target.files && e.target.files[0]);
+  galIn.onchange = e => handleAfterFile(e.target.files && e.target.files[0]);
+
+  bg.querySelector("#ccSubmit").onclick = () => {
+    const remarks = bg.querySelector("#ccRemarks").value.trim();
+    const errEl = bg.querySelector("#ccErr");
+    if(remarks.length < 2){
+      errEl.textContent = "Enter resolution remarks before closing.";
+      return;
+    }
+    if(reqPhotos && !afterPhotoData){
+      errEl.textContent = "After photo is mandatory (Admin setting is ON).";
+      return;
+    }
+    if(location.protocol === "file:"){
+      cmp.status = "Closed";
+      cmp.after_photo = afterPhotoData;
+      cmp.resolution_remarks = remarks;
+      cmp.closed_by = state.user.name;
+      cmp.closed_at_ist = nowISTString() + " IST";
+      state.activeComplaintsCount = state.complaints.filter(x => x.status !== "Closed").length;
+      state.closedComplaintsCount = state.complaints.filter(x => x.status === "Closed").length;
+      close();
+      render();
+      showSubmitPopup("Complaint Closed!", `#${cmp.id} · ${cmp.machine_or_station}`, "Offline Mode");
+      return;
+    }
+    const btn = bg.querySelector("#ccSubmit");
+    btn.disabled = true; btn.textContent = "Closing...";
+    errEl.textContent = "";
+    fetch(`/api/complaints/${cmp.id}/close`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({resolution_remarks: remarks, after_photo: afterPhotoData})
+    })
+      .then(r => r.json().then(j => ({ok: r.ok, j})))
+      .then(({ok, j}) => {
+        if(!ok){
+          btn.disabled = false; btn.textContent = "Confirm & Close";
+          errEl.textContent = (j && j.error) || "Could not close complaint.";
+          return;
+        }
+        close();
+        fetchComplaints(true);
+        showSubmitPopup("Complaint Closed!", `#${cmp.id} · ${cmp.machine_or_station}`, j.telegramSent ? "Closed + Telegram Notified" : "Moved to Closed Tab");
+      })
+      .catch(() => {
+        btn.disabled = false; btn.textContent = "Confirm & Close";
+        errEl.textContent = "Server unreachable. Check internet connection.";
+      });
+  };
+}
+
+function openClosedComplaintDetailModal(cmp){
+  if(!cmp) return;
+  const bg = document.createElement("div");
+  bg.className = "modal-bg no-print";
+  bg.innerHTML = `
+    <div class="modal-box" style="max-width:540px;max-height:90vh;overflow-y:auto">
+      <div class="card-hd">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <h2>Complaint #${cmp.id}</h2>
+          <span class="pill ok">Closed</span>
+          <span class="pill ${cmp.priority==="Line-Stoppage"?"bad":(cmp.priority==="Urgent"?"warn":"")}">${esc(cmp.priority)}</span>
+        </div>
+        <button type="button" class="sm" id="cdX">✕</button>
+      </div>
+
+      <div class="ba-grid">
+        <div class="ba-box">
+          <div class="ba-lbl" style="color:var(--bad)">Before Photo</div>
+          ${cmp.before_photo
+            ? `<img src="${esc(cmp.before_photo)}" alt="Before Photo" id="cdBeforeImg">`
+            : `<div class="muted" style="padding:44px 6px">No Before photo attached</div>`}
+        </div>
+        <div class="ba-box">
+          <div class="ba-lbl" style="color:var(--ok)">After Photo</div>
+          ${cmp.after_photo
+            ? `<img src="${esc(cmp.after_photo)}" alt="After Photo" id="cdAfterImg">`
+            : `<div class="muted" style="padding:44px 6px">No After photo attached</div>`}
+        </div>
+      </div>
+      ${(cmp.before_photo || cmp.after_photo) ? `<div class="muted" style="text-align:center;margin-bottom:10px">Tap any photo to zoom full-screen</div>` : ""}
+
+      <div class="item-list">
+        <div class="item-row">
+          <div class="item-main">
+            <div class="item-title">${esc(cmp.machine_or_station)} <span class="pill teal">${esc(cmp.department)}</span> <span class="pill">${esc(cmp.category)}</span></div>
+            <div class="cmp-desc" style="margin-bottom:2px">${esc(cmp.description)}</div>
+            <div class="item-meta">Raised by <b>${esc(cmp.raised_by)}</b> · ${esc(cmp.created_at_ist)}${cmp.assigned_to ? ` · Assigned: <b>${esc(cmp.assigned_to)}</b>` : ""}</div>
+          </div>
+        </div>
+        <div class="item-row" style="border-left:4px solid var(--ok)">
+          <div class="item-main">
+            <div class="item-title" style="color:var(--ok)">Resolution Remarks</div>
+            <div class="cmp-desc" style="margin-bottom:2px">${esc(cmp.resolution_remarks || "—")}</div>
+            <div class="item-meta">Closed by <b>${esc(cmp.closed_by || "—")}</b> · ${esc(cmp.closed_at_ist || "—")}</div>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="teal btn-block" style="margin-top:12px" id="cdDone">Close</button>
+    </div>`;
+  document.body.appendChild(bg);
+  const close = () => bg.remove();
+  bg.querySelector("#cdX").onclick = close;
+  bg.querySelector("#cdDone").onclick = close;
+  bg.onclick = e => { if(e.target === bg) close(); };
+  if(bg.querySelector("#cdBeforeImg")){
+    bg.querySelector("#cdBeforeImg").onclick = () => openPhotoLightbox(cmp.before_photo, `Complaint #${cmp.id} — Before Photo`);
+  }
+  if(bg.querySelector("#cdAfterImg")){
+    bg.querySelector("#cdAfterImg").onclick = () => openPhotoLightbox(cmp.after_photo, `Complaint #${cmp.id} — After Photo`);
+  }
+}
+
+function renderComplaintsTab(el){
+  if(!isModuleEnabled("plant_complaints")){
+    state.tab = "home";
+    render();
+    return;
+  }
+  if(!state.complaintsLoaded && !state.complaintsLoading){
+    fetchComplaints(true);
+  }
+  const sub = state.complaintsSubTab || "active";
+  const allList = state.complaints || [];
+  const activeList = allList.filter(c => c.status === "Open" || c.status === "In-Progress");
+  const closedList = allList.filter(c => c.status === "Closed");
+  const staffPool = (state.complaintsStaff && state.complaintsStaff.length)
+    ? state.complaintsStaff
+    : (state.users || []).filter(u => !u.blocked && !u.pending).map(u => ({id:u.id, name:u.name, role:u.role, shop:u.shop}));
+  const reqPhotos = isComplaintPhotoMandatory();
+
+  let bodyHtml = "";
+
+  if(sub === "raise"){
+    const dr = state.complaintDraft || {category:"Machine Breakdown", department:"Machine Shop", machine:"", priority:"Normal", assignedTo:"", description:"", beforePhoto:"", beforeKb:0};
+    bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>Raise Plant Complaint</h2>
+            <div class="muted">Photos are auto-compressed on your phone (max 1000px JPEG)</div>
+          </div>
+          <span class="pill ${reqPhotos ? "warn" : "teal"}">${reqPhotos ? "Photos Required" : "Photos Optional"}</span>
+        </div>
+
+        <div class="form-grid">
+          <label>Category *
+            <select id="cmpCat">
+              ${COMPLAINT_CATEGORIES.map(c => `<option value="${esc(c)}"${dr.category===c?" selected":""}>${esc(c)}</option>`).join("")}
+            </select>
+          </label>
+          <label>Department *
+            <select id="cmpDept">
+              ${COMPLAINT_DEPARTMENTS.map(d => `<option value="${esc(d)}"${dr.department===d?" selected":""}>${esc(d)}</option>`).join("")}
+            </select>
+          </label>
+          <label>Machine / Station ID *
+            <input id="cmpMachine" value="${esc(dr.machine)}" placeholder="e.g. Power Press #4, Booth 1">
+          </label>
+          <label>Priority *
+            <select id="cmpPrio">
+              ${COMPLAINT_PRIORITIES.map(p => `<option value="${esc(p)}"${dr.priority===p?" selected":""}>${esc(p)}</option>`).join("")}
+            </select>
+          </label>
+          <label class="span2">Assign Maintenance Staff (Optional)
+            <select id="cmpAssign">
+              <option value="">-- Unassigned (Assign Later) --</option>
+              ${staffPool.map(st => `<option value="${esc(st.name)}"${dr.assignedTo===st.name?" selected":""}>${esc(st.name)} (${esc(roleLabel(st.role))})</option>`).join("")}
+            </select>
+          </label>
+          <label class="span2">Issue Description *
+            <textarea id="cmpDesc" placeholder="Describe the breakdown, fault, or maintenance issue clearly...">${esc(dr.description)}</textarea>
+          </label>
+          <label class="span2">Before Photo ${reqPhotos ? "*" : "(Optional)"}
+            <div class="photo-drop">
+              <input type="file" id="cmpBeforeCam" accept="image/*" capture="environment" style="display:none">
+              <input type="file" id="cmpBeforeGal" accept="image/*" style="display:none">
+              <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+                <button type="button" class="teal sm" id="btnCmpBeforeCam">📷 Take Photo</button>
+                <button type="button" class="sm" id="btnCmpBeforeGal">🖼 Gallery</button>
+                ${dr.beforePhoto ? `<button type="button" class="bad sm" id="btnCmpBeforeClear">✕ Remove</button>` : ""}
+              </div>
+              <div id="cmpBeforeMeta" class="muted" style="margin-top:6px">
+                ${dr.beforePhoto ? `✓ Photo ready (${dr.beforeKb || "~"} KB JPEG)` : (reqPhotos ? "Mandatory Before photo (auto-compressed ≤1000px)" : "Optional photo (auto-compressed ≤1000px)")}
+              </div>
+              <div id="cmpBeforePrev">
+                ${dr.beforePhoto ? `<img class="photo-prev-img" src="${dr.beforePhoto}" alt="Before Photo Preview" id="cmpBeforePrevImg">` : ""}
+              </div>
+            </div>
+          </label>
+        </div>
+        <div id="cmpRaiseErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:600"></div>
+        <button type="button" class="teal btn-block" style="margin-top:12px" id="btnSubmitComplaint">Submit Complaint</button>
+      </div>`;
+  } else if(sub === "active"){
+    bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>Active Complaints (${activeList.length})</h2>
+            <div class="muted">Open &amp; In-Progress plant issues with live elapsed timer</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="sm" id="btnRefreshCmp" title="Refresh">↻</button>
+            <button type="button" class="teal sm" id="btnQuickRaiseCmp">+ Raise</button>
+          </div>
+        </div>
+        ${state.complaintsLoading ? `<div class="muted" style="margin-bottom:8px">Loading complaints...</div>` : ""}
+        ${state.complaintsErr ? `<div class="toast err" style="margin-bottom:8px"><span>${esc(state.complaintsErr)}</span></div>` : ""}
+        ${activeList.length ? activeList.map(c => {
+          const prioCls = c.priority === "Line-Stoppage" ? "prio-stop" : (c.priority === "Urgent" ? "prio-urgent" : "");
+          const prioPill = c.priority === "Line-Stoppage" ? "bad" : (c.priority === "Urgent" ? "warn" : "");
+          const stPill = c.status === "In-Progress" ? "teal" : "warn";
+          return `
+            <div class="cmp-card ${prioCls}">
+              <div class="cmp-head">
+                <div class="item-title">
+                  <span>#${c.id} · ${esc(c.machine_or_station)}</span>
+                  <span class="pill ${prioPill}">${esc(c.priority)}</span>
+                  <span class="pill ${stPill}">${esc(c.status)}</span>
+                </div>
+                <span class="cmp-elapsed ${c.priority==="Line-Stoppage"?"stop":""}" data-elapsed-ts="${c.created_ts}" data-elapsed-st="${esc(c.status)}">${esc(formatElapsedTime(c.created_ts, c.status))}</span>
+              </div>
+              <div class="item-meta" style="margin-top:4px">
+                <b>${esc(c.department)}</b> · ${esc(c.category)} · Raised by <b>${esc(c.raised_by)}</b> (${esc(c.created_at_ist)})
+              </div>
+              <div class="cmp-desc">${esc(c.description)}</div>
+              ${c.before_photo ? `
+                <div class="cmp-thumb-row">
+                  <img class="cmp-thumb" src="${esc(c.before_photo)}" alt="Before Photo" data-zoom-src="${esc(c.before_photo)}" data-zoom-title="Complaint #${c.id} — Before Photo">
+                  <span class="muted">Before photo (tap to zoom)</span>
+                </div>
+              ` : ""}
+              <div class="cmp-actions">
+                <select class="cmp-assign-sel" data-assign-sel="${c.id}" aria-label="Assign Staff">
+                  <option value="">Unassigned</option>
+                  ${staffPool.map(st => `<option value="${esc(st.name)}"${c.assigned_to===st.name?" selected":""}>${esc(st.name)}</option>`).join("")}
+                </select>
+                <button type="button" class="sm" data-assign-btn="${c.id}">Assign</button>
+                <button type="button" class="sm ${c.status==="Open"?"primary":""}" data-status-btn="${c.id}" data-next-st="${c.status==="Open"?"In-Progress":"Open"}">
+                  ${c.status === "Open" ? "▶ Start Work" : "↺ Set Open"}
+                </button>
+                <button type="button" class="ok sm" data-close-cmp="${c.id}">✓ Close</button>
+              </div>
+            </div>`;
+        }).join("") : `<div class="muted" style="padding:12px 0;text-align:center">No active complaints right now. All clear!</div>`}
+      </div>`;
+  } else {
+    const flt = state.complaintFilters || {q:"", dateFrom:"", dateTo:"", department:"", category:""};
+    const qLow = String(flt.q || "").trim().toLowerCase();
+    const filteredClosed = closedList.filter(c => {
+      if(flt.department && c.department !== flt.department) return false;
+      if(flt.category && c.category !== flt.category) return false;
+      if(flt.dateFrom && c.created_date && c.created_date < flt.dateFrom) return false;
+      if(flt.dateTo && c.created_date && c.created_date > flt.dateTo) return false;
+      if(qLow){
+        const hay = `#${c.id} ${c.machine_or_station} ${c.description} ${c.department} ${c.category} ${c.raised_by} ${c.closed_by} ${c.resolution_remarks}`.toLowerCase();
+        if(!hay.includes(qLow)) return false;
+      }
+      return true;
+    });
+    const hasFilters = !!(flt.q || flt.dateFrom || flt.dateTo || flt.department || flt.category);
+
+    bodyHtml = `
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <h2>Closed Complaints (${filteredClosed.length}${hasFilters ? " / " + closedList.length : ""})</h2>
+            <div class="muted">Tap any closed record to view Before &amp; After photos side-by-side</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            ${hasFilters ? `<button type="button" class="sm" id="btnResetCmpFlt">Reset</button>` : ""}
+            <button type="button" class="sm" id="btnRefreshCmpClosed" title="Refresh">↻</button>
+          </div>
+        </div>
+
+        <input type="search" class="search-bar" id="fltCmpQ" value="${esc(flt.q || "")}" placeholder="🔍 Search Machine ID, Ticket #, remarks, staff...">
+        <div class="form-grid" style="margin-bottom:10px">
+          <label>Department
+            <select id="fltCmpDept">
+              <option value="">All Departments</option>
+              ${COMPLAINT_DEPARTMENTS.map(d => `<option value="${esc(d)}"${flt.department===d?" selected":""}>${esc(d)}</option>`).join("")}
+            </select>
+          </label>
+          <label>Category
+            <select id="fltCmpCat">
+              <option value="">All Categories</option>
+              ${COMPLAINT_CATEGORIES.map(cat => `<option value="${esc(cat)}"${flt.category===cat?" selected":""}>${esc(cat)}</option>`).join("")}
+            </select>
+          </label>
+          <label>From Date
+            <input type="date" id="fltCmpFrom" value="${esc(flt.dateFrom || "")}">
+          </label>
+          <label>To Date
+            <input type="date" id="fltCmpTo" value="${esc(flt.dateTo || "")}">
+          </label>
+        </div>
+
+        ${filteredClosed.length ? filteredClosed.map(c => `
+          <div class="cmp-card is-closed" style="cursor:pointer" data-view-closed="${c.id}">
+            <div class="cmp-head">
+              <div class="item-title">
+                <span>#${c.id} · ${esc(c.machine_or_station)}</span>
+                <span class="pill ok">Closed</span>
+                <span class="pill ${c.priority==="Line-Stoppage"?"bad":(c.priority==="Urgent"?"warn":"")}">${esc(c.priority)}</span>
+              </div>
+              <button type="button" class="teal sm" data-view-closed="${c.id}">📷 Before &amp; After</button>
+            </div>
+            <div class="item-meta" style="margin-top:4px">
+              <b>${esc(c.department)}</b> · ${esc(c.category)} · Date: ${esc(c.created_date || c.created_at_ist.slice(0,10))}
+            </div>
+            <div class="cmp-desc" style="margin:6px 0 4px"><b>Fix:</b> ${esc(c.resolution_remarks || "—")}</div>
+            <div class="item-meta">Closed by <b>${esc(c.closed_by || "—")}</b> · ${esc(c.closed_at_ist || "—")}</div>
+          </div>
+        `).join("") : `<div class="muted" style="padding:12px 0;text-align:center">No closed complaints match your filter.</div>`}
+      </div>`;
+  }
+
+  el.innerHTML = `
+    <div class="subtabs no-print">
+      <button type="button" class="subtab-btn ${sub==="active"?"active":""}" data-cmptab="active">
+        ${appIcon("complaints", 16)}<span>Active (${activeList.length})</span>
+      </button>
+      <button type="button" class="subtab-btn ${sub==="raise"?"active":""}" data-cmptab="raise">
+        ${appIcon("active", 16)}<span>+ Raise Complaint</span>
+      </button>
+      <button type="button" class="subtab-btn ${sub==="closed"?"active":""}" data-cmptab="closed">
+        ${appIcon("check", 16)}<span>Closed (${closedList.length})</span>
+      </button>
+    </div>
+    ${bodyHtml}`;
+
+  el.querySelectorAll("[data-cmptab]").forEach(b => {
+    b.onclick = () => {
+      state.complaintsSubTab = b.dataset.cmptab;
+      if(state.complaintsSubTab !== "raise") fetchComplaints(true);
+      render();
+    };
+  });
+  if(document.getElementById("btnRefreshCmp")) document.getElementById("btnRefreshCmp").onclick = () => fetchComplaints(false);
+  if(document.getElementById("btnRefreshCmpClosed")) document.getElementById("btnRefreshCmpClosed").onclick = () => fetchComplaints(false);
+  if(document.getElementById("btnQuickRaiseCmp")) document.getElementById("btnQuickRaiseCmp").onclick = () => { state.complaintsSubTab = "raise"; render(); };
+
+  el.querySelectorAll("[data-zoom-src]").forEach(img => {
+    img.onclick = e => {
+      e.stopPropagation();
+      openPhotoLightbox(img.dataset.zoomSrc, img.dataset.zoomTitle || "Photo");
+    };
+  });
+
+  if(sub === "raise"){
+    const dr = state.complaintDraft;
+    const catEl = document.getElementById("cmpCat");
+    const depEl = document.getElementById("cmpDept");
+    const macEl = document.getElementById("cmpMachine");
+    const priEl = document.getElementById("cmpPrio");
+    const asnEl = document.getElementById("cmpAssign");
+    const dscEl = document.getElementById("cmpDesc");
+    const camIn = document.getElementById("cmpBeforeCam");
+    const galIn = document.getElementById("cmpBeforeGal");
+    const errEl = document.getElementById("cmpRaiseErr");
+
+    const syncDraft = () => {
+      dr.category = catEl.value;
+      dr.department = depEl.value;
+      dr.machine = macEl.value;
+      dr.priority = priEl.value;
+      dr.assignedTo = asnEl.value;
+      dr.description = dscEl.value;
+    };
+    [catEl, depEl, macEl, priEl, asnEl, dscEl].forEach(node => { if(node){ node.oninput = syncDraft; node.onchange = syncDraft; } });
+
+    document.getElementById("btnCmpBeforeCam").onclick = () => camIn.click();
+    document.getElementById("btnCmpBeforeGal").onclick = () => galIn.click();
+    if(document.getElementById("btnCmpBeforeClear")){
+      document.getElementById("btnCmpBeforeClear").onclick = () => {
+        dr.beforePhoto = ""; dr.beforeKb = 0; render();
+      };
+    }
+    if(document.getElementById("cmpBeforePrevImg")){
+      document.getElementById("cmpBeforePrevImg").onclick = () => openPhotoLightbox(dr.beforePhoto, "Before Photo Preview");
+    }
+
+    const handleBeforeFile = (file) => {
+      if(!file) return;
+      errEl.textContent = "";
+      document.getElementById("cmpBeforeMeta").textContent = "Compressing photo...";
+      compressImage(file, 1000, 0.7)
+        .then(res => {
+          dr.beforePhoto = res.dataUrl;
+          dr.beforeKb = res.sizeKb;
+          render();
+        })
+        .catch(err => {
+          dr.beforePhoto = ""; dr.beforeKb = 0;
+          errEl.textContent = String(err || "Could not compress photo.");
+          document.getElementById("cmpBeforeMeta").textContent = "";
+        });
+    };
+    camIn.onchange = e => handleBeforeFile(e.target.files && e.target.files[0]);
+    galIn.onchange = e => handleBeforeFile(e.target.files && e.target.files[0]);
+
+    document.getElementById("btnSubmitComplaint").onclick = () => {
+      syncDraft();
+      errEl.textContent = "";
+      if(!dr.machine.trim()){ errEl.textContent = "Enter Machine ID or Station."; return; }
+      if(dr.description.trim().length < 3){ errEl.textContent = "Enter a brief issue description."; return; }
+      if(reqPhotos && !dr.beforePhoto){ errEl.textContent = "Before photo is mandatory (Admin setting is ON)."; return; }
+
+      if(location.protocol === "file:"){
+        const nextId = (state.complaints.reduce((mx, x) => Math.max(mx, Number(x.id || 0)), 0)) + 1;
+        state.complaints.unshift({
+          id: nextId,
+          category: dr.category,
+          department: dr.department,
+          machine_or_station: dr.machine.trim(),
+          priority: dr.priority,
+          description: dr.description.trim(),
+          before_photo: dr.beforePhoto,
+          status: "Open",
+          assigned_to: dr.assignedTo,
+          raised_by: state.user.name,
+          created_at_ist: nowISTString() + " IST",
+          created_ts: Math.floor(Date.now() / 1000),
+          created_date: todayISO(),
+          after_photo: "", resolution_remarks: "", closed_by: "", closed_at_ist: ""
+        });
+        state.activeComplaintsCount = state.complaints.filter(x => x.status !== "Closed").length;
+        state.complaintDraft = {category:"Machine Breakdown", department:"Machine Shop", machine:"", priority:"Normal", assignedTo:"", description:"", beforePhoto:"", beforeKb:0};
+        state.complaintsSubTab = "active";
+        render();
+        showSubmitPopup("Complaint Raised!", `#${nextId} · ${dr.machine.trim()}`, "Offline Mode");
+        return;
+      }
+
+      const btn = document.getElementById("btnSubmitComplaint");
+      btn.disabled = true; btn.textContent = "Submitting...";
+      fetch("/api/complaints", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          category: dr.category,
+          department: dr.department,
+          machine_or_station: dr.machine.trim(),
+          priority: dr.priority,
+          assigned_to: dr.assignedTo,
+          description: dr.description.trim(),
+          before_photo: dr.beforePhoto
+        })
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          btn.disabled = false; btn.textContent = "Submit Complaint";
+          if(!ok){
+            errEl.textContent = (j && j.error) || "Could not submit complaint.";
+            return;
+          }
+          const created = j.complaint || {};
+          state.complaintDraft = {category:"Machine Breakdown", department:"Machine Shop", machine:"", priority:"Normal", assignedTo:"", description:"", beforePhoto:"", beforeKb:0};
+          state.complaintsSubTab = "active";
+          state.complaintsLoaded = false;
+          fetchComplaints(true);
+          render();
+          showSubmitPopup(
+            "Complaint Raised!",
+            `#${created.id || ""} · ${created.machine_or_station || ""} (${created.priority || ""})`,
+            j.telegramSent ? "Logged + Telegram Alert Sent" : "Logged in Active Complaints"
+          );
+        })
+        .catch(() => {
+          btn.disabled = false; btn.textContent = "Submit Complaint";
+          errEl.textContent = "Server unreachable. Check internet connection.";
+        });
+    };
+  }
+
+  el.querySelectorAll("[data-assign-btn]").forEach(btn => {
+    btn.onclick = () => {
+      const cid = Number(btn.dataset.assignBtn);
+      const sel = el.querySelector(`[data-assign-sel="${cid}"]`);
+      const staffName = sel ? sel.value : "";
+      if(location.protocol === "file:"){
+        const c = state.complaints.find(x => x.id === cid);
+        if(c) c.assigned_to = staffName;
+        render(); return;
+      }
+      btn.disabled = true; btn.textContent = "...";
+      fetch(`/api/complaints/${cid}`, {
+        method: "PUT",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({assigned_to: staffName})
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          if(!ok){ notify("err", (j && j.error) || "Could not assign staff."); render(); return; }
+          notify("ok", staffName ? `Assigned #${cid} to ${staffName}` : `Unassigned #${cid}`);
+          fetchComplaints(true);
+        })
+        .catch(() => { btn.disabled = false; btn.textContent = "Assign"; });
+    };
+  });
+
+  el.querySelectorAll("[data-status-btn]").forEach(btn => {
+    btn.onclick = () => {
+      const cid = Number(btn.dataset.statusBtn);
+      const nextSt = btn.dataset.nextSt;
+      if(location.protocol === "file:"){
+        const c = state.complaints.find(x => x.id === cid);
+        if(c) c.status = nextSt;
+        render(); return;
+      }
+      btn.disabled = true;
+      fetch(`/api/complaints/${cid}`, {
+        method: "PUT",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({status: nextSt})
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          if(!ok){ notify("err", (j && j.error) || "Could not update status."); render(); return; }
+          notify("ok", `Complaint #${cid} marked ${nextSt}.`);
+          fetchComplaints(true);
+        })
+        .catch(() => { btn.disabled = false; });
+    };
+  });
+
+  el.querySelectorAll("[data-close-cmp]").forEach(btn => {
+    btn.onclick = () => {
+      const cid = Number(btn.dataset.closeCmp);
+      const cmp = state.complaints.find(x => x.id === cid);
+      if(cmp) openCloseComplaintModal(cmp);
+    };
+  });
+
+  if(sub === "closed"){
+    const qIn = document.getElementById("fltCmpQ");
+    const dSel = document.getElementById("fltCmpDept");
+    const cSel = document.getElementById("fltCmpCat");
+    const fIn = document.getElementById("fltCmpFrom");
+    const tIn = document.getElementById("fltCmpTo");
+    if(qIn){
+      qIn.oninput = e => {
+        state.complaintFilters.q = e.target.value;
+        const pos = e.target.selectionStart;
+        render();
+        const again = document.getElementById("fltCmpQ");
+        if(again){ again.focus(); try{ again.setSelectionRange(pos, pos); }catch(err){} }
+      };
+    }
+    if(dSel) dSel.onchange = e => { state.complaintFilters.department = e.target.value; render(); };
+    if(cSel) cSel.onchange = e => { state.complaintFilters.category = e.target.value; render(); };
+    if(fIn) fIn.onchange = e => { state.complaintFilters.dateFrom = e.target.value; render(); };
+    if(tIn) tIn.onchange = e => { state.complaintFilters.dateTo = e.target.value; render(); };
+    if(document.getElementById("btnResetCmpFlt")){
+      document.getElementById("btnResetCmpFlt").onclick = () => {
+        state.complaintFilters = {q:"", dateFrom:"", dateTo:"", department:"", category:""};
+        render();
+      };
+    }
+    el.querySelectorAll("[data-view-closed]").forEach(node => {
+      node.onclick = e => {
+        e.stopPropagation();
+        const cid = Number(node.dataset.viewClosed);
+        const cmp = state.complaints.find(x => x.id === cid);
+        if(cmp) openClosedComplaintDetailModal(cmp);
+      };
+    });
+  }
+}
+
 /* ADMIN CONTROL & SETTINGS TAB (Clean Tabbed Control Center) */
 function renderAdminTab(el){
   if(!isAdmin()) return;
@@ -6759,6 +7709,24 @@ function renderAdminTab(el){
                     </label>
                   </div>
                 </div>
+                ${m.module_key === "plant_complaints" ? (() => {
+                  let reqPh = true;
+                  try{
+                    const parsed = JSON.parse(m.config_json || "{}");
+                    if(parsed && typeof parsed.requireMandatoryPhotos === "boolean") reqPh = parsed.requireMandatoryPhotos;
+                  }catch(e){}
+                  return `
+                    <div class="mod-subtoggle">
+                      <div style="min-width:0;flex:1">
+                        <div style="font-weight:700;font-size:12.5px;color:var(--brand)">Require Mandatory Before &amp; After Photos</div>
+                        <div class="muted" style="font-size:11px">When ON, staff must attach a Before photo to raise and an After photo to close</div>
+                      </div>
+                      <label class="tgl-sw" title="Require Mandatory Before &amp; After Photos">
+                        <input type="checkbox" id="subTglMandatoryPhotos" ${reqPh ? "checked" : ""}>
+                        <span class="tgl-track"></span>
+                      </label>
+                    </div>`;
+                })() : ""}
                 <div class="mod-cfg-box ${isCfgOpen ? "" : "step-hidden"}" data-mod-cfgbox="${esc(m.module_key)}">
                   <label>Module Config JSON (${esc(m.module_key)})
                     <textarea class="mod-cfg-ta" data-mod-cfg="${esc(m.module_key)}" spellcheck="false">${esc(prettyCfg)}</textarea>
@@ -7041,6 +8009,17 @@ function renderAdminTab(el){
       if(box) box.classList.toggle("step-hidden", !state.openModConfigKeys[k]);
     };
   });
+  const subPhotoEl = document.getElementById("subTglMandatoryPhotos");
+  if(subPhotoEl){
+    subPhotoEl.onchange = () => {
+      const ta = el.querySelector('[data-mod-cfg="plant_complaints"]');
+      if(!ta) return;
+      let obj = {};
+      try{ obj = JSON.parse(ta.value.trim() || "{}"); if(!obj || typeof obj !== "object" || Array.isArray(obj)) obj = {}; }catch(e){ obj = {}; }
+      obj.requireMandatoryPhotos = !!subPhotoEl.checked;
+      ta.value = JSON.stringify(obj, null, 2);
+    };
+  }
   el.querySelectorAll("[data-mod-toggle]").forEach(cb => {
     cb.onchange = () => {
       const k = cb.dataset.modToggle;
@@ -7127,6 +8106,13 @@ function renderAdminTab(el){
           state.adminModulesLoaded = true;
           if(j.activeModules) state.activeModules = Object.assign({}, state.activeModules, j.activeModules);
           if(j.configs) state.moduleConfigs = Object.assign({}, state.moduleConfigs, j.configs);
+          if(!state.activeModules.plant_complaints){
+            state.activeComplaintsCount = 0;
+            state.urgentComplaintsCount = 0;
+          }else{
+            state.complaintsLoaded = false;
+            fetchActiveModules();
+          }
           saveCachedActiveModules();
           render();
           const ch = Number(j.changed || 0);
