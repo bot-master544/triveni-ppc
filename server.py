@@ -72,12 +72,12 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-p4"
-APP_UPDATE_TITLE = "Inside-Plant AI Voice Assistant (Module-Aware & Role-Safe)"
+APP_VERSION = "2026.12.29-p5"
+APP_UPDATE_TITLE = "Maintenance Department + Strict Complaints & Leave Role Filtering"
 APP_UPDATE_NOTES = (
-    "• Added Admin ON/OFF module toggle for AI Voice Assistant (ai_assistant) with backend 403 route protection.\n"
-    "• Upgraded Vani with live module-aware Inside-Plant Operations context (Production, Complaints, Staff Attendance, Leaves, Backup Coverage, QC, Downtime, WIP, Shift Handover & Notices) with strict role privacy.\n"
-    "• Redesigned Vani into a sleek slide-up bottom sheet with dynamic role-aware Quick-Ask chips and pulsing SVG voice controls."
+    "• Added official Maintenance department across Registration, Profile, Admin Member Management, Complaints, Attendance, Leave, Notice Board, and Shift Handover.\n"
+    "• Restricted Complaints 'Assign To' dropdown and backend validation strictly to active Maintenance department staff.\n"
+    "• Restricted Leave Approval Queue, Approve/Reject routes (HTTP 403 guard), and approver alerts strictly to Admin and Manager roles."
 )
 
 NOTICE_CATEGORIES = ("Factory Circular", "Overtime Instruction", "Safety Alert", "Holiday Notice", "General")
@@ -93,6 +93,7 @@ BACKUP_SHOPS = (
     "Body Conveyor Line",
     "Door Fitting Line",
     "Locker Making Line",
+    "Maintenance",
     "Spare Shop",
     "Packing",
 )
@@ -109,8 +110,23 @@ SHOP_DEPT_LABELS = {
     "fab": "Fabrication",
     "nc": "Powder Coating",
     "fit": "Fitting Shop",
+    "maint": "Maintenance",
     "all": "Plant Management",
 }
+STAFF_DEPARTMENTS = (
+    "Machine Shop",
+    "Fabrication",
+    "Powder Coating",
+    "Pre-Treatment",
+    "Fitting Shop",
+    "Maintenance",
+    "Spare Shop",
+    "Body Conveyor Line",
+    "Door Fitting Line",
+    "Locker Making Line",
+    "Quality / QC",
+    "Plant Management",
+)
 
 COMPLAINT_CATEGORIES = (
     "Machine Breakdown",
@@ -538,6 +554,15 @@ def init_db():
                 UNIQUE(notice_id, user_id)
             )
         """)
+        # Safe idempotent migrations for approver tracking on staff_leaves and department targeting on plant_notices
+        lv_cols = {r[1] for r in conn.execute("PRAGMA table_info(staff_leaves)").fetchall()}
+        if "approver_id" not in lv_cols:
+            conn.execute("ALTER TABLE staff_leaves ADD COLUMN approver_id TEXT NOT NULL DEFAULT ''")
+        if "approver_name" not in lv_cols:
+            conn.execute("ALTER TABLE staff_leaves ADD COLUMN approver_name TEXT NOT NULL DEFAULT ''")
+        nt_cols = {r[1] for r in conn.execute("PRAGMA table_info(plant_notices)").fetchall()}
+        if "department" not in nt_cols:
+            conn.execute("ALTER TABLE plant_notices ADD COLUMN department TEXT NOT NULL DEFAULT 'All Plant'")
         conn.commit()
 
 
@@ -1090,6 +1115,7 @@ def api_auth_register():
     login_id = re.sub(r"\s+", "", str(body.get("loginId", "")).strip().lower())
     pin = str(body.get("pin", "")).strip()
     shop = str(body.get("shop", "all")).strip() or "all"
+    department = str(body.get("department", "")).strip()[:80]
     role = str(body.get("role", "supervisor")).strip().lower() or "supervisor"
     line = str(body.get("line", "")).strip().lower()
     if line not in ("body", "door", "both"):
@@ -1136,6 +1162,7 @@ def api_auth_register():
         "telegramChatId": tg_id,
         "role": role,
         "shop": shop,
+        "department": department,
         "line": line,
         "shift": "AB",
         "responsibility": f"Self-Registered ({role})",
@@ -2179,7 +2206,7 @@ def _build_ai_plant_context(data, actor):
     actor_uid = str(actor.get("id") or "").strip()
     actor_name = str(actor.get("name") or "Staff").strip()
     actor_dept = _staff_department_label(actor)
-    is_mgr_or_admin = actor_role in ("admin", "manager") or _user_has_perm(data, actor, "approveMembers")
+    is_mgr_or_admin = _is_admin_or_manager_role(data, actor)
 
     # ---- 1. PRODUCTION (ALWAYS ACTIVE) ----
     lots = [l for l in (data.get("lots") or []) if isinstance(l, dict) and not l.get("archived")]
@@ -3305,6 +3332,43 @@ def _complaint_require_mandatory_photos():
     return bool(cfg.get("requireMandatoryPhotos", True))
 
 
+def _is_maintenance_user(user):
+    if not isinstance(user, dict) or user.get("blocked") or user.get("pending"):
+        return False
+    return _staff_department_label(user).strip().lower() == "maintenance"
+
+
+def _get_maintenance_staff_list(data):
+    """Return ONLY active, approved plant staff whose department is Maintenance (case-insensitive)."""
+    out = []
+    for u in (data.get("users") or []):
+        if not _is_maintenance_user(u):
+            continue
+        out.append({
+            "id": str(u.get("id", "")).strip(),
+            "login_id": str(u.get("loginId", "")).strip(),
+            "name": str(u.get("name", "") or u.get("loginId", "")).strip(),
+            "role": str(u.get("role", "")).strip(),
+            "designation": str(u.get("designation", "") or u.get("responsibility", "")).strip(),
+            "department": _staff_department_label(u),
+            "shop": str(u.get("shop", "all") or "all").strip(),
+        })
+    out.sort(key=lambda x: x["name"].lower())
+    return out
+
+
+def _resolve_maintenance_assignee(data, assigned_val):
+    """Validate that an assignee belongs to the Maintenance department. Returns (canonical_name, error_msg)."""
+    raw = str(assigned_val or "").strip()
+    if not raw:
+        return "", None
+    low = raw.lower()
+    for m in _get_maintenance_staff_list(data):
+        if low in (m["name"].lower(), m["id"].lower(), m["login_id"].lower()):
+            return m["name"], None
+    return None, "Complaints can only be assigned to active Maintenance department staff."
+
+
 def _get_active_complaints_count():
     with get_conn() as conn:
         row = conn.execute(
@@ -3479,16 +3543,7 @@ def api_list_complaints():
             or q_filter in c["resolution_remarks"].lower()
         ]
 
-    staff_list = [
-        {
-            "id": u.get("id", ""),
-            "name": u.get("name", ""),
-            "role": u.get("role", ""),
-            "shop": u.get("shop", "all"),
-        }
-        for u in (data.get("users") or [])
-        if isinstance(u, dict) and not u.get("blocked") and not u.get("pending")
-    ]
+    maint_staff = _get_maintenance_staff_list(data)
     return jsonify({
         "ok": True,
         "complaints": items,
@@ -3496,8 +3551,20 @@ def api_list_complaints():
         "urgentCount": int(urgent_cnt),
         "closedCount": int(closed_cnt),
         "requireMandatoryPhotos": _complaint_require_mandatory_photos(),
-        "staff": staff_list,
+        "staff": maint_staff,
+        "maintenanceStaff": maint_staff,
     })
+
+
+@app.route("/api/complaints/assignees", methods=["GET"])
+@require_module("plant_complaints")
+def api_complaint_assignees():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+    maint_staff = _get_maintenance_staff_list(data)
+    return jsonify({"ok": True, "staff": maint_staff, "maintenanceStaff": maint_staff})
 
 
 @app.route("/api/complaints", methods=["POST"])
@@ -3527,6 +3594,12 @@ def api_create_complaint():
         return jsonify({"error": "Select a valid priority (Normal, Urgent, or Line-Stoppage)."}), 400
     if len(description) < 3:
         return jsonify({"error": "Enter a brief description of the issue."}), 400
+
+    if assigned_to:
+        resolved_name, assign_err = _resolve_maintenance_assignee(data, assigned_to)
+        if assign_err:
+            return jsonify({"error": assign_err}), 400
+        assigned_to = resolved_name
 
     require_photos = _complaint_require_mandatory_photos()
     if require_photos and not before_photo_in:
@@ -3660,7 +3733,17 @@ def api_update_complaint(cid):
 
         final_assigned = row[8]
         if new_assigned is not None:
-            final_assigned = str(new_assigned).strip()[:80]
+            cand_assigned = str(new_assigned).strip()[:80]
+            if not cand_assigned:
+                final_assigned = ""
+            elif cand_assigned == str(row[8] or "").strip():
+                # Preserve existing historical assignment if unchanged
+                final_assigned = row[8]
+            else:
+                resolved_name, assign_err = _resolve_maintenance_assignee(data, cand_assigned)
+                if assign_err:
+                    return jsonify({"error": assign_err}), 400
+                final_assigned = resolved_name
 
         conn.execute(
             "UPDATE plant_complaints SET status = ?, assigned_to = ? WHERE id = ?",
@@ -4011,6 +4094,7 @@ def _evaluate_daily_attendance(data, work_date):
         records.append(rec)
 
     status_rank = {"Present": 1, "Late": 2, "Half-Day": 3, "Not Checked In": 4, "On Leave": 5, "Absent": 6, "Pending": 7}
+    dept_set.add("Maintenance")
     records.sort(key=lambda x: (status_rank.get(x["status"], 9), x["department"], x["staff_name"]))
     return cfg, records, summary, sorted(dept_set), past_cutoff
 
@@ -4458,10 +4542,59 @@ def api_attendance_export_csv():
 
 # ---------------- STAFF LEAVE APPLICATION & APPROVAL (PLANT STAFF ONLY) ----------------
 
-def _can_review_leaves(data, actor):
-    if not actor:
+def _is_admin_or_manager_role(data, user):
+    """Strictly match Admin and Manager roles (including custom names like Plant Manager / Production Manager)."""
+    if not isinstance(user, dict):
         return False
-    return actor.get("role") in ("admin", "manager") or _user_has_perm(data, actor, "approveMembers")
+    r_key = str(user.get("role", "") or "").strip().lower()
+    if r_key in ("admin", "manager", "plant_manager", "production_manager"):
+        return True
+    if "admin" in r_key or "manager" in r_key:
+        return True
+    roles = (data.get("roles") or DEFAULT_ROLES) if isinstance(data, dict) else DEFAULT_ROLES
+    r_obj = next((r for r in roles if isinstance(r, dict) and str(r.get("key", "")).strip().lower() == r_key), None)
+    if r_obj:
+        r_name = str(r_obj.get("name", "") or "").strip().lower()
+        if "admin" in r_name or "manager" in r_name:
+            return True
+    return False
+
+
+def _get_admin_manager_role_keys(data):
+    keys = {"admin", "manager"}
+    roles = (data.get("roles") or DEFAULT_ROLES) if isinstance(data, dict) else DEFAULT_ROLES
+    for r in roles:
+        if not isinstance(r, dict):
+            continue
+        rk = str(r.get("key", "") or "").strip().lower()
+        rn = str(r.get("name", "") or "").strip().lower()
+        if rk and ("admin" in rk or "manager" in rk or "admin" in rn or "manager" in rn):
+            keys.add(rk)
+    return sorted(keys)
+
+
+def _get_leave_approvers_list(data):
+    """Return ONLY active, approved users with Admin or Manager role."""
+    out = []
+    for u in (data.get("users") or []):
+        if not isinstance(u, dict) or u.get("blocked") or u.get("pending"):
+            continue
+        if not _is_admin_or_manager_role(data, u):
+            continue
+        out.append({
+            "id": str(u.get("id", "")).strip(),
+            "login_id": str(u.get("loginId", "")).strip(),
+            "name": str(u.get("name", "") or u.get("loginId", "")).strip(),
+            "role": str(u.get("role", "")).strip(),
+            "designation": str(u.get("designation", "") or u.get("responsibility", "")).strip(),
+            "department": _staff_department_label(u),
+        })
+    out.sort(key=lambda x: (0 if "manager" in x["role"].lower() else 1, x["name"].lower()))
+    return out
+
+
+def _can_review_leaves(data, actor):
+    return _is_admin_or_manager_role(data, actor)
 
 
 def _get_pending_leaves_count():
@@ -4493,7 +4626,42 @@ def _row_to_leave(r):
         "review_remarks": r[11] or "",
         "created_at_ist": r[12] or "",
         "reviewed_at_ist": r[13] or "",
+        "approver_id": (r[14] or "") if len(r) > 14 else "",
+        "approver_name": (r[15] or "") if len(r) > 15 else "",
     }
+
+
+def _send_approvers_telegram_leave_alert(data, title, detail, actor_name="", preferred_approver_id=""):
+    """Send Telegram leave request alerts ONLY to private Telegram chats of Admin/Manager approvers."""
+    if not is_module_enabled("telegram_module_alerts"):
+        return False
+    cfg = get_module_config("telegram_module_alerts")
+    if cfg.get("notifyLeave", True) is False:
+        return False
+    token, _ = _get_telegram_config()
+    if not token:
+        return False
+    approvers = [
+        u for u in (data.get("users") or [])
+        if isinstance(u, dict) and not u.get("blocked") and not u.get("pending") and _is_admin_or_manager_role(data, u)
+    ]
+    if preferred_approver_id:
+        exact = [u for u in approvers if str(u.get("id", "")).strip() == str(preferred_approver_id).strip()]
+        if exact:
+            approvers = exact
+    sent_any = False
+    seen_chats = set()
+    msg = _format_group_msg(title, detail, actor_name, "update")
+    for u in approvers:
+        chat_id = str(u.get("telegramChatId", "")).strip()
+        lid = str(u.get("loginId", "")).strip().lower()
+        if not _is_private_chat_id(chat_id) and lid:
+            chat_id = get_tg_link(lid)
+        if _is_private_chat_id(chat_id) and chat_id not in seen_chats:
+            seen_chats.add(chat_id)
+            _send_telegram_async(token, chat_id, msg)
+            sent_any = True
+    return sent_any
 
 
 def _send_applicant_telegram_leave_alert(data, staff_id, title, detail, actor_name=""):
@@ -4599,12 +4767,16 @@ def api_list_leaves():
 
     my_uid = str(actor.get("id", "")).strip()
     can_review = _can_review_leaves(data, actor)
+    view_mode = str(request.args.get("view", "") or "").strip().lower()
+    if view_mode in ("queue", "all") and not can_review:
+        return jsonify({"error": "Only Manager or Admin can approve leaves"}), 403
 
     with get_conn() as conn:
         my_rows = conn.execute(
             """
             SELECT id, staff_id, staff_name, department, leave_type, from_date, to_date,
-                   total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist
+                   total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist,
+                   approver_id, approver_name
             FROM staff_leaves
             WHERE staff_id = ?
             ORDER BY id DESC LIMIT 120
@@ -4616,7 +4788,8 @@ def api_list_leaves():
             all_rows = conn.execute(
                 """
                 SELECT id, staff_id, staff_name, department, leave_type, from_date, to_date,
-                       total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist
+                       total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist,
+                       approver_id, approver_name
                 FROM staff_leaves
                 ORDER BY CASE status WHEN 'Pending' THEN 0 ELSE 1 END, id DESC LIMIT 250
                 """
@@ -4624,18 +4797,44 @@ def api_list_leaves():
 
     my_leaves = [_row_to_leave(r) for r in my_rows]
     all_leaves = [_row_to_leave(r) for r in all_rows] if can_review else []
-    pending_leaves = [lv for lv in all_leaves if lv["status"] == "Pending"]
+    pending_leaves = [lv for lv in all_leaves if lv["status"] == "Pending"] if can_review else []
 
     return jsonify({
         "ok": True,
         "canApprove": can_review,
         "requireReason": _leave_require_reason(),
         "attendanceEnabled": is_module_enabled("staff_attendance"),
-        "pendingCount": len(pending_leaves),
+        "pendingCount": len(pending_leaves) if can_review else 0,
+        "approvers": _get_leave_approvers_list(data),
+        "departments": list(STAFF_DEPARTMENTS),
         "myLeaves": my_leaves,
         "pendingLeaves": pending_leaves,
         "allLeaves": all_leaves,
     })
+
+
+@app.route("/api/leaves/queue", methods=["GET"])
+@require_module("staff_leave")
+def api_leaves_queue():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+    if not _can_review_leaves(data, actor):
+        return jsonify({"error": "Only Manager or Admin can approve leaves"}), 403
+    with get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, staff_id, staff_name, department, leave_type, from_date, to_date,
+                   total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist,
+                   approver_id, approver_name
+            FROM staff_leaves
+            WHERE status = 'Pending'
+            ORDER BY id DESC LIMIT 250
+            """
+        ).fetchall()
+    pending_leaves = [_row_to_leave(r) for r in rows]
+    return jsonify({"ok": True, "pendingCount": len(pending_leaves), "pendingLeaves": pending_leaves})
 
 
 @app.route("/api/leaves", methods=["POST"])
@@ -4651,6 +4850,14 @@ def api_apply_leave():
     from_date = str(body.get("from_date", "")).strip()
     to_date = str(body.get("to_date", "")).strip()
     reason = str(body.get("reason", "")).strip()[:500]
+    approver_id = str(body.get("approver_id", "")).strip()[:80]
+    approver_name = ""
+    if approver_id:
+        approvers = _get_leave_approvers_list(data)
+        matched_app = next((a for a in approvers if a["id"] == approver_id), None)
+        if not matched_app:
+            return jsonify({"error": "Leave approver must be an active Admin or Manager."}), 400
+        approver_name = matched_app["name"]
 
     if leave_type not in LEAVE_TYPES:
         return jsonify({"error": f"Leave type must be one of: {', '.join(LEAVE_TYPES)}."}), 400
@@ -4704,16 +4911,18 @@ def api_apply_leave():
             """
             INSERT INTO staff_leaves (
                 staff_id, staff_name, department, leave_type, from_date, to_date,
-                total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending', '', '', ?, '')
+                total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist,
+                approver_id, approver_name
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending', '', '', ?, '', ?, ?)
             """,
-            (staff_id, staff_name, department, leave_type, from_date, to_date, total_days, reason, created_at_ist),
+            (staff_id, staff_name, department, leave_type, from_date, to_date, total_days, reason, created_at_ist, approver_id, approver_name),
         )
         new_id = cur.lastrowid
         row = conn.execute(
             """
             SELECT id, staff_id, staff_name, department, leave_type, from_date, to_date,
-                   total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist
+                   total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist,
+                   approver_id, approver_name
             FROM staff_leaves WHERE id = ?
             """,
             (new_id,),
@@ -4734,39 +4943,44 @@ def api_apply_leave():
         "detail": f"{date_lbl} ({days_lbl})",
     })
     data["audit"] = data["audit"][:350]
-    data.setdefault("notifications", []).insert(0, {
+    approver_roles = _get_admin_manager_role_keys(data)
+    lv_notif = {
         "id": f"nf_lv_{int(time.time()*1000)}",
         "type": "leave_req",
         "title": f"Leave Request #{new_id} ({leave_type})",
-        "detail": f"{staff_name} ({department}) · {date_lbl} ({days_lbl})\nReason: {reason or '—'}",
-        "roles": ["admin", "manager"],
+        "detail": f"{staff_name} ({department}) · {date_lbl} ({days_lbl}){f' · Approver: {approver_name}' if approver_name else ''}\nReason: {reason or '—'}",
+        "roles": approver_roles,
         "by": staff_name,
         "byId": staff_id,
         "at": now_dt.strftime("%I:%M %p"),
         "date": now_dt.strftime("%Y-%m-%d"),
         "readBy": [staff_id],
-    })
+    }
+    if approver_id:
+        lv_notif["targetUserId"] = approver_id
+    data.setdefault("notifications", []).insert(0, lv_notif)
     data["notifications"] = data["notifications"][:80]
     save_doc("ppc/state", data)
 
     tg_detail = (
         f"Leave #{new_id} | {leave_type} ({days_lbl})\n"
         f"Staff: {staff_name} ({department})\n"
-        f"Dates: {date_lbl}\n"
-        f"Reason: {reason or '—'}"
+        + (f"Approver: {approver_name}\n" if approver_name else "")
+        + f"Dates: {date_lbl}\n"
+        + f"Reason: {reason or '—'}"
     )
-    tg_sent = _send_module_telegram_alert(
+    tg_sent = _send_approvers_telegram_leave_alert(
+        data,
         "New Staff Leave Request",
         tg_detail,
         actor_name=staff_name,
-        category="update",
-        alert_flag_key="notifyLeave",
+        preferred_approver_id=approver_id,
     )
 
     return jsonify({
         "ok": True,
         "leave": leave_rec,
-        "pendingCount": _get_pending_leaves_count(),
+        "pendingCount": _get_pending_leaves_count() if _can_review_leaves(data, actor) else 0,
         "telegramSent": tg_sent,
     }), 201
 
@@ -4776,8 +4990,10 @@ def api_apply_leave():
 def api_review_leave(leave_id):
     data, _, _ = get_or_init_state()
     actor = _get_current_user(data)
-    if not actor or not _can_review_leaves(data, actor):
-        return jsonify({"error": "Only Manager or Admin can approve or reject staff leaves."}), 403
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+    if not _can_review_leaves(data, actor):
+        return jsonify({"error": "Only Manager or Admin can approve leaves"}), 403
 
     body = request.get_json(silent=True) or {}
     raw_dec = str(body.get("status") or body.get("decision") or "").strip().lower()
@@ -4824,7 +5040,8 @@ def api_review_leave(leave_id):
         updated_row = conn.execute(
             """
             SELECT id, staff_id, staff_name, department, leave_type, from_date, to_date,
-                   total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist
+                   total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist,
+                   approver_id, approver_name
             FROM staff_leaves WHERE id = ?
             """,
             (leave_id,),
@@ -6218,7 +6435,7 @@ def api_list_notices():
     with get_conn() as conn:
         n_rows = conn.execute(
             """
-            SELECT id, title, category, body, is_pinned, posted_by, posted_by_id, posted_at_ist, work_date
+            SELECT id, title, category, body, is_pinned, posted_by, posted_by_id, posted_at_ist, work_date, department
             FROM plant_notices
             ORDER BY is_pinned DESC, id DESC
             LIMIT 120
@@ -6260,6 +6477,7 @@ def api_list_notices():
             "posted_by_id": nr[6],
             "posted_at_ist": nr[7],
             "work_date": nr[8],
+            "department": (nr[9] or "All Plant") if len(nr) > 9 else "All Plant",
             "is_read": i_read,
             "seen_count": len(reader_ids),
             "total_staff": total_staff,
@@ -6293,6 +6511,7 @@ def api_create_notice():
     body = request.get_json(silent=True) or {}
     title = str(body.get("title", "")).strip()[:140]
     category = str(body.get("category", "Factory Circular")).strip()
+    notice_dept = str(body.get("department", "All Plant") or "All Plant").strip()[:80]
     message = str(body.get("body", "")).strip()[:2000]
     is_pinned = 1 if bool(body.get("is_pinned", False)) else 0
 
@@ -6314,10 +6533,10 @@ def api_create_notice():
         cur = conn.execute(
             """
             INSERT INTO plant_notices (
-                title, category, body, is_pinned, posted_by, posted_by_id, posted_at_ist, work_date
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                title, category, body, is_pinned, posted_by, posted_by_id, posted_at_ist, work_date, department
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (title, category, message, is_pinned, actor_name, actor_uid, ts_ist, work_date),
+            (title, category, message, is_pinned, actor_name, actor_uid, ts_ist, work_date, notice_dept),
         )
         new_id = cur.lastrowid
         # Auto-mark poster as having read their own notice

@@ -2250,6 +2250,7 @@ function ensureUserLoginIds(users){
     if(typeof u.mobile !== "string") u.mobile = String(u.mobile || "").trim();
     if(typeof u.pending !== "boolean") u.pending = false;
     if(typeof u.designation !== "string") u.designation = String(u.designation || "").trim();
+    if(typeof u.department !== "string") u.department = String(u.department || "").trim();
     if(typeof u.plant !== "string") u.plant = String(u.plant || "").trim();
     if(typeof u.avatar !== "string") u.avatar = String(u.avatar || "");
     if(typeof u.telegramChatId !== "string") u.telegramChatId = String(u.telegramChatId || "").trim();
@@ -2613,7 +2614,7 @@ function buildAutoLotRange(group, startSeq, qty, mmyy){
 let state = {
   user: null,
   authMode: "choice",
-  regDraft: {name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", line:"", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false},
+  regDraft: {name:"", mobile:"", loginId:"", shop:"all", department:"Machine Shop", role:"supervisor", line:"", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false},
   otpResetStep: 1,
   otpLoginId: "",
   pendingOtps: [],
@@ -2683,7 +2684,8 @@ let state = {
   leavesLoading: false,
   leavesErr: "",
   pendingLeavesCount: 0,
-  leaveDraft: {leaveType:"Casual", fromDate:todayISO(), toDate:todayISO(), reason:""},
+  leaveDeptFilter: "",
+  leaveDraft: {leaveType:"Casual", fromDate:todayISO(), toDate:todayISO(), approverId:"", reason:""},
   wipSubTab: "pending",
   wipData: null,
   wipLoaded: false,
@@ -2729,7 +2731,8 @@ let state = {
   ntErr: "",
   unreadNoticesCount: 0,
   ntExpandedReceipts: {},
-  ntDraft: {title:"", category:"Factory Circular", body:"", isPinned:false},
+  ntDeptFilter: "",
+  ntDraft: {title:"", category:"Factory Circular", department:"All Plant", body:"", isPinned:false},
   showCreateRole: false,
   aiVoice: true,
   aiLang: "both",
@@ -3064,10 +3067,51 @@ const canManageMembers    = () => canViewMembers() || canApproveMembers() || can
 const canAssignTargets    = () => hasPerm("assignTargets");
 const canViewReports      = () => hasPerm("viewReports");
 
+const STAFF_DEPARTMENTS = [
+  "Machine Shop",
+  "Fabrication",
+  "Powder Coating",
+  "Pre-Treatment",
+  "Fitting Shop",
+  "Maintenance",
+  "Spare Shop",
+  "Body Conveyor Line",
+  "Door Fitting Line",
+  "Locker Making Line",
+  "Quality / QC",
+  "Plant Management"
+];
+
 function shopNameByKey(sk){
   if(!sk || sk === "all") return "All Shops";
+  if(String(sk).toLowerCase() === "maint") return "Maintenance";
   const f = SHOPS.find(s => s.key === sk);
   return f ? f.name : sk;
+}
+
+function staffDepartmentLabel(u){
+  if(!u) return "Plant Management";
+  const d = String(u.department || "").trim();
+  if(d) return d;
+  const sk = String(u.shop || "all").trim().toLowerCase();
+  if(sk === "maint") return "Maintenance";
+  if(sk === "all") return "Plant Management";
+  const f = SHOPS.find(s => s.key === sk);
+  return f ? f.name : sk;
+}
+
+function isMaintenanceUser(u){
+  if(!u || u.blocked || u.pending) return false;
+  return staffDepartmentLabel(u).trim().toLowerCase() === "maintenance";
+}
+
+function isAdminOrManagerUser(u){
+  if(!u) return false;
+  const rk = String(u.role || "").trim().toLowerCase();
+  if(rk === "admin" || rk === "manager" || rk.includes("admin") || rk.includes("manager")) return true;
+  const rObj = getRoleObj(u.role);
+  const rn = rObj ? String(rObj.name || "").trim().toLowerCase() : "";
+  return rn.includes("admin") || rn.includes("manager");
 }
 function lineLabel(ln){
   if(ln === "body") return "Body Line";
@@ -3759,7 +3803,7 @@ function loadRegDraft(){
     if(!raw) return;
     const j = JSON.parse(raw);
     if(j && j.regDraft && typeof j.regDraft === "object"){
-      state.regDraft = Object.assign({name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", line:"", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false}, j.regDraft);
+      state.regDraft = Object.assign({name:"", mobile:"", loginId:"", shop:"all", department:"Machine Shop", role:"supervisor", line:"", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false}, j.regDraft);
     }
     if(j && j.authMode === "register" && !state.user){
       state.authMode = "register";
@@ -3767,7 +3811,7 @@ function loadRegDraft(){
   }catch(e){}
 }
 function clearRegDraft(){
-  state.regDraft = {name:"", mobile:"", loginId:"", shop:"all", role:"supervisor", line:"", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false};
+  state.regDraft = {name:"", mobile:"", loginId:"", shop:"all", department:"Machine Shop", role:"supervisor", line:"", pin:"", pin2:"", botLinked:false, grpJoined:false, otpSent:false, otpVerified:false, regOtp:"", uidTouched:false};
   try{ sessionStorage.removeItem(REG_DRAFT_KEY); }catch(e){}
 }
 
@@ -3828,6 +3872,8 @@ function resetSessionState(nextAuthMode="choice"){
   state.ntLoaded = false;
   state.ntLoading = false;
   state.unreadNoticesCount = 0;
+  state.leaveDeptFilter = "";
+  state.ntDeptFilter = "";
   _initialSyncDone = false;
   try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){}
 }
@@ -4104,11 +4150,12 @@ const COMPLAINT_DEPARTMENTS = [
   "Powder Coating",
   "Pre-Treatment",
   "Fitting Shop",
+  "Maintenance",
   "Spare Shop",
   "Body Conveyor Line",
   "Door Fitting Line",
   "Locker Making Line",
-  "Maintenance / Utility",
+  "Quality / QC",
   "Plant Common"
 ];
 const COMPLAINT_PRIORITIES = ["Normal", "Urgent", "Line-Stoppage"];
@@ -4309,7 +4356,40 @@ function fetchAttendance(silent=false, targetDate=null){
 const LEAVE_TYPES = ["Casual", "Sick", "Emergency", "Half-Day"];
 
 function canReviewLeaves(){
-  return !!(state.user && (isAdmin() || isMgr() || canApproveMembers()));
+  return isAdminOrManagerUser(state.user);
+}
+
+function getMaintenanceStaffOptions(){
+  if(state.complaintsLoaded && Array.isArray(state.complaintsStaff)){
+    return state.complaintsStaff.filter(s => s && s.name && String(s.department || "Maintenance").trim().toLowerCase() === "maintenance");
+  }
+  return (state.users || [])
+    .filter(u => isMaintenanceUser(u))
+    .map(u => ({
+      id: u.id,
+      name: u.name,
+      role: u.role,
+      designation: u.designation || u.responsibility || "",
+      department: staffDepartmentLabel(u)
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function getLeaveApproverOptions(){
+  const ld = state.leavesData || {};
+  if(Array.isArray(ld.approvers) && ld.approvers.length){
+    return ld.approvers;
+  }
+  return (state.users || [])
+    .filter(u => !u.blocked && !u.pending && isAdminOrManagerUser(u))
+    .map(u => ({
+      id: u.id,
+      name: u.name,
+      role: u.role,
+      designation: u.designation || u.responsibility || "",
+      department: staffDepartmentLabel(u)
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function calcLeaveDays(leaveType, fromDate, toDate){
@@ -4381,7 +4461,7 @@ const WIP_NEXT_STAGE = {
 const BACKUP_SHOPS = [
   "Machine Shop", "Fabrication", "Pre-Treatment", "Powder Coating",
   "Assembly / Fitting", "Body Conveyor Line", "Door Fitting Line",
-  "Locker Making Line", "Spare Shop", "Packing"
+  "Locker Making Line", "Maintenance", "Spare Shop", "Packing"
 ];
 const QC_DEFECT_TYPES = ["Paint Flaw", "Dent", "Welding/Alignment", "Missing Hardware", "Other"];
 
@@ -5078,6 +5158,15 @@ function openMyProfileModal(){
             <option value="AB"${(!me.shift || me.shift==="AB")?" selected":""}>Shift AB</option>
           </select>
         </label>
+        <label>Department
+          <select id="mpDept">
+            ${(() => {
+              const curD = staffDepartmentLabel(me);
+              const opts = STAFF_DEPARTMENTS.includes(curD) ? STAFF_DEPARTMENTS : [curD, ...STAFF_DEPARTMENTS];
+              return opts.map(d => `<option value="${esc(d)}"${curD===d?" selected":""}>${esc(d)}</option>`).join("");
+            })()}
+          </select>
+        </label>
         <label>Assigned Shop
           <input value="${esc(shopNameByKey(me.shop))}" readonly>
         </label>
@@ -5176,6 +5265,11 @@ function openMyProfileModal(){
     me.responsibility = desig || me.responsibility || me.role;
     me.mobile = mob;
     me.shift = shf;
+    if(bg.querySelector("#mpDept")){
+      me.department = bg.querySelector("#mpDept").value;
+      state.complaintsLoaded = false;
+      state.attendanceLoaded = false;
+    }
     if(bg.querySelector("#mpLine")) me.line = bg.querySelector("#mpLine").value;
     me.avatar = draftAvatar;
     const selLang = bg.querySelector("#mpAiLang") ? bg.querySelector("#mpAiLang").value : state.aiLang;
@@ -5449,13 +5543,18 @@ function render(){
               </div>
 
               <div class="span2 form-grid step-box step-hidden" id="regStep4">
-                <label>Shop
-                  <select id="regShop"><option value="all"${d.shop==="all"?" selected":""}>All Shops</option>${SHOPS.map(s=>`<option value="${s.key}"${d.shop===s.key?" selected":""}>${esc(s.name)}</option>`).join("")}</select>
+                <label>Department *
+                  <select id="regDept">
+                    ${STAFF_DEPARTMENTS.map(dep => `<option value="${esc(dep)}"${(d.department || "Machine Shop")===dep?" selected":""}>${esc(dep)}</option>`).join("")}
+                  </select>
                 </label>
                 <label>Role
                   <select id="regRole">
                     ${(state.roles || DEFAULT_ROLES).filter(r => r.key !== "admin").map(r => `<option value="${esc(r.key)}"${(d.role || "supervisor")===r.key?" selected":""}>${esc(r.name)}</option>`).join("")}
                   </select>
+                </label>
+                <label>Shop Access
+                  <select id="regShop"><option value="all"${d.shop==="all"?" selected":""}>All Shops</option>${SHOPS.map(s=>`<option value="${s.key}"${d.shop===s.key?" selected":""}>${esc(s.name)}</option>`).join("")}</select>
                 </label>
                 <label class="span2">Working Line (Body / Door)
                   <select id="regLine">
@@ -5488,6 +5587,7 @@ function render(){
       const nmEl   = document.getElementById("regName");
       const mobEl  = document.getElementById("regMobile");
       const uidEl  = document.getElementById("regUid");
+      const deptEl = document.getElementById("regDept");
       const shopEl = document.getElementById("regShop");
       const roleEl = document.getElementById("regRole");
       const lineEl = document.getElementById("regLine");
@@ -5531,6 +5631,7 @@ function render(){
           d.loginId = curUidVal;
         }
         d.regOtp = otpIn ? otpIn.value.trim() : "";
+        d.department = deptEl ? deptEl.value : "Machine Shop";
         d.shop = shopEl.value;
         d.role = roleEl.value;
         d.line = lineEl ? lineEl.value : "";
@@ -5695,6 +5796,7 @@ function render(){
       };
       mobEl.oninput = syncRegSteps;
       uidEl.oninput = () => { d.uidTouched = true; syncRegSteps(); };
+      if(deptEl) deptEl.onchange = syncRegSteps;
       shopEl.onchange = syncRegSteps;
       roleEl.onchange = syncRegSteps;
       if(lineEl) lineEl.onchange = syncRegSteps;
@@ -5738,7 +5840,7 @@ function render(){
           fetch("/api/auth/register", {
             method: "POST",
             headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({name, mobile, loginId, pin, role, shop, line: d.line || "", joinedGroup: d.grpJoined})
+            body: JSON.stringify({name, mobile, loginId, pin, role, shop, department: d.department || "Machine Shop", line: d.line || "", joinedGroup: d.grpJoined})
           })
             .then(r => r.json().then(j => ({ok: r.ok, j})))
             .then(({ok, j}) => {
@@ -5763,7 +5865,7 @@ function render(){
           return;
         }
         state.users.push({
-          id: uid(), loginId, name, mobile, telegramChatId: "", pin, role, shop, line: d.line || "", shift: "AB",
+          id: uid(), loginId, name, mobile, telegramChatId: "", pin, role, shop, department: d.department || "Machine Shop", line: d.line || "", shift: "AB",
           responsibility: "Self-Registered (" + role + ")",
           blocked: false, pending: true
         });
@@ -8209,7 +8311,7 @@ function renderMembersTab(el){
             <div class="item-row">
               <div class="item-main">
                 <div class="item-title">${esc(u.name)} <span class="pill warn">${esc(u.role.toUpperCase())}</span></div>
-                <div class="item-meta">ID: <b>${esc(u.loginId)}</b> · Mobile: <b>${esc(u.mobile || "—")}</b> · Shop: ${esc(u.shop)}</div>
+                <div class="item-meta">ID: <b>${esc(u.loginId)}</b> · Dept: <b>${esc(staffDepartmentLabel(u))}</b> · Mobile: <b>${esc(u.mobile || "—")}</b> · Shop: ${esc(shopNameByKey(u.shop))}</div>
               </div>
               <div class="item-right">
                 <button class="ok sm" data-appmb="${esc(u.id)}">Approve</button>
@@ -8230,6 +8332,7 @@ function renderMembersTab(el){
           <label>Login User ID *<input id="mbLoginId" autocapitalize="none" spellcheck="false" placeholder="e.g. rahul01"></label>
           <label>Password * (4+ chars)<input id="mbPin" placeholder="Set password"></label>
           <label>Role<select id="mbRole">${roles.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join("")}</select></label>
+          <label>Department<select id="mbDept">${STAFF_DEPARTMENTS.map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join("")}</select></label>
           <label>Shop<select id="mbShop"><option value="all">All Shops</option>${SHOPS.map(s=>`<option value="${s.key}">${esc(s.name)}</option>`).join("")}</select></label>
           <label>Working Line<select id="mbLine"><option value="">Not Assigned (Select on Login)</option><option value="body">Body Line</option><option value="door">Door Line</option><option value="both">Both Lines</option></select></label>
           <label>Telegram Chat ID<input id="mbTgId" inputmode="numeric" placeholder="Optional"></label>
@@ -8250,7 +8353,7 @@ function renderMembersTab(el){
             <div class="item-row">
               ${avatarHtml(u, "sm")}
               <div class="item-main">
-                <div class="item-title">${esc(u.name)} <span class="pill">${esc(u.role.toUpperCase())}</span> ${u.id===state.user.id?`<span class="pill teal">You</span>`:""} ${u.blocked?`<span class="pill bad">Blocked</span>`:""}</div>
+                <div class="item-title">${esc(u.name)} <span class="pill">${esc(u.role.toUpperCase())}</span> <span class="pill ${isMaintenanceUser(u)?"warn":"teal"}">${esc(staffDepartmentLabel(u))}</span> ${u.id===state.user.id?`<span class="pill teal">You</span>`:""} ${u.blocked?`<span class="pill bad">Blocked</span>`:""}</div>
                 <div class="item-meta">
                   ${canSeeId ? `ID: <b>${esc(u.loginId)}</b> · ` : ""}Shop: <b>${esc(shopNameByKey(u.shop))}</b> · <b>${esc(lineLabel(u.line))}</b> · ${u.designation ? `<b>${esc(u.designation)}</b> · ` : ""}${u.plant ? `Plant: <b>${esc(u.plant)}</b> · ` : ""}${u.mobile ? `Mob: <b>${esc(u.mobile)}</b> · ` : ""}${esc(u.responsibility || "—")}${isAdmin() && u.lastLogin ? ` · Last Login: ${esc(u.lastLogin)}` : ""}
                 </div>
@@ -8381,11 +8484,15 @@ function renderMembersTab(el){
       if(state.users.some(x => String(x.loginId || "").toLowerCase() === loginId)){
         notify("err", `User ID '${loginId}' is already in use.`); render(); return;
       }
+      const department = (document.getElementById("mbDept") ? document.getElementById("mbDept").value : "Machine Shop");
       const telegramChatId = (document.getElementById("mbTgId") ? document.getElementById("mbTgId").value.trim() : "");
       const line = document.getElementById("mbLine") ? document.getElementById("mbLine").value : "";
-      state.users.push({id:uid(), loginId, name, mobile, telegramChatId, pin, role, shop, line, shift:"AB", responsibility: responsibility || role, blocked:false, pending:false});
-      logAudit("Member Added", "Members", loginId, `${name} (${role})`);
-      pushNotification("member", "New Member Added", `${name} (${roleLabel(role)}) · ${shopNameByKey(shop)} · ${lineLabel(line)}`);
+      state.users.push({id:uid(), loginId, name, mobile, telegramChatId, pin, role, department, shop, line, shift:"AB", responsibility: responsibility || role, blocked:false, pending:false});
+      state.complaintsLoaded = false;
+      state.attendanceLoaded = false;
+      state.leavesLoaded = false;
+      logAudit("Member Added", "Members", loginId, `${name} (${role}) · ${department}`);
+      pushNotification("member", "New Member Added", `${name} (${roleLabel(role)}) · ${department} · ${shopNameByKey(shop)}`);
       saveState(); render();
       showSubmitPopup("Member Added!", `${name} (${role.toUpperCase()})`, `Login ID: ${loginId}`);
     };
@@ -8431,6 +8538,15 @@ function renderMembersTab(el){
               <option value="1"${u.blocked?" selected":""}>Blocked</option>
             </select>
           </label>
+          <label>Department
+            <select id="umDept">
+              ${(() => {
+                const curD = staffDepartmentLabel(u);
+                const opts = STAFF_DEPARTMENTS.includes(curD) ? STAFF_DEPARTMENTS : [curD, ...STAFF_DEPARTMENTS];
+                return opts.map(d => `<option value="${esc(d)}"${curD===d?" selected":""}>${esc(d)}</option>`).join("");
+              })()}
+            </select>
+          </label>
           <label>Shop
             <select id="umShop"><option value="all"${(!u.shop||u.shop==="all")?" selected":""}>All Shops</option>${SHOPS.map(s=>`<option value="${s.key}"${u.shop===s.key?" selected":""}>${esc(s.name)}</option>`).join("")}</select>
           </label>
@@ -8469,11 +8585,15 @@ function renderMembersTab(el){
       u.pin = pn;
       u.role = bg.querySelector("#umRole").value;
       u.blocked = bg.querySelector("#umBlk").value === "1";
+      if(bg.querySelector("#umDept")) u.department = bg.querySelector("#umDept").value;
       if(bg.querySelector("#umShop")) u.shop = bg.querySelector("#umShop").value;
       if(bg.querySelector("#umLine")) u.line = bg.querySelector("#umLine").value;
       u.telegramChatId = (bg.querySelector("#umTgId") ? bg.querySelector("#umTgId").value.trim() : "");
       u.responsibility = bg.querySelector("#umResp").value.trim();
-      pushNotification("member", "Member Updated", `${nm} (${roleLabel(u.role)}) · ${shopNameByKey(u.shop)} · ${lineLabel(u.line)}`);
+      state.complaintsLoaded = false;
+      state.attendanceLoaded = false;
+      state.leavesLoaded = false;
+      pushNotification("member", "Member Updated", `${nm} (${roleLabel(u.role)}) · ${staffDepartmentLabel(u)} · ${shopNameByKey(u.shop)}`);
       close();
       saveState(); render();
       showSubmitPopup("Member Updated!", `${nm} (${u.role.toUpperCase()})`, `ID: ${lid}`);
@@ -8935,9 +9055,8 @@ function openClosedComplaintDetailModal(cmp){
 function openComplaintDetailSheet(cmp){
   if(!cmp) return;
   const isClosed = cmp.status === "Closed";
-  const staffOpts = (state.complaintsStaff && state.complaintsStaff.length)
-    ? state.complaintsStaff
-    : (state.users || []).filter(u => !u.blocked && !u.pending).map(u => ({name: u.name, role: u.role}));
+  const staffOpts = getMaintenanceStaffOptions();
+  const hasCurInMaint = !!(cmp.assigned_to && staffOpts.some(s => s.name === cmp.assigned_to));
   const prioCls = cmp.priority === "Line-Stoppage" ? "bad" : (cmp.priority === "Urgent" ? "warn" : "teal");
   const stCls = isClosed ? "ok" : (cmp.status === "In-Progress" ? "warn" : "bad");
 
@@ -8975,10 +9094,13 @@ function openComplaintDetailSheet(cmp){
       <div class="detail-block"><small>Issue Description</small><p>${esc(cmp.description)}</p></div>
       ${isClosed ? `<div class="detail-block"><small>Resolution Remarks</small><p style="color:var(--ok)">${esc(cmp.resolution_remarks || "—")}</p></div>` : `
         <div class="form-grid" style="margin-bottom:10px">
-          <label>Assigned Staff
+          <label>Assign To (Maintenance Staff)
             <select id="shCmpAssign">
               <option value="">-- Unassigned --</option>
-              ${staffOpts.map(s => `<option value="${esc(s.name)}"${cmp.assigned_to===s.name?" selected":""}>${esc(s.name)}</option>`).join("")}
+              ${(cmp.assigned_to && !hasCurInMaint) ? `<option value="${esc(cmp.assigned_to)}" selected disabled>${esc(cmp.assigned_to)} (Previous Assignee)</option>` : ""}
+              ${staffOpts.length
+                ? staffOpts.map(s => `<option value="${esc(s.name)}"${cmp.assigned_to===s.name?" selected":""}>${esc(s.name)}${s.designation || s.role ? ` (${esc(s.designation || roleLabel(s.role))})` : ""}</option>`).join("")
+                : `<option value="" disabled>No Maintenance staff available (assign department in Admin → Members)</option>`}
             </select>
           </label>
           <label>Workflow Status
@@ -9010,8 +9132,8 @@ function openComplaintDetailSheet(cmp){
             .then(r => r.json().then(j => ({ok: r.ok, j})))
             .then(({ok, j}) => {
               if(ok){ cmp.assigned_to = val; fetchComplaints(true); notify("ok", val ? `Assigned to ${val}` : "Unassigned"); }
-              else notify("err", (j && j.error) || "Update failed");
-            }).catch(() => notify("err", "Server unreachable"));
+              else { asSel.value = cmp.assigned_to || ""; notify("err", (j && j.error) || "Update failed"); }
+            }).catch(() => { asSel.value = cmp.assigned_to || ""; notify("err", "Server unreachable"); });
         };
       }
       const stSel = bg.querySelector("#shCmpStatus");
@@ -9040,9 +9162,8 @@ function openComplaintDetailSheet(cmp){
 function openRaiseComplaintSheet(){
   const reqPhoto = isComplaintPhotoMandatory();
   const dr = state.complaintDraft;
-  const staffOpts = (state.complaintsStaff && state.complaintsStaff.length)
-    ? state.complaintsStaff
-    : (state.users || []).filter(u => !u.blocked && !u.pending).map(u => ({name: u.name, role: u.role}));
+  const staffOpts = getMaintenanceStaffOptions();
+  if(dr.assignedTo && !staffOpts.some(s => s.name === dr.assignedTo)) dr.assignedTo = "";
 
   openSlideSheet({
     title: "Raise Complaint",
@@ -9067,10 +9188,12 @@ function openRaiseComplaintSheet(){
             ${COMPLAINT_PRIORITIES.map(p => `<option value="${esc(p)}"${dr.priority===p?" selected":""}>${esc(p)}</option>`).join("")}
           </select>
         </label>
-        <label class="span2">Assign To (Optional)
+        <label class="span2">Assign To — Maintenance Staff (Optional)
           <select id="cmpAssign">
             <option value="">-- Unassigned --</option>
-            ${staffOpts.map(s => `<option value="${esc(s.name)}"${dr.assignedTo===s.name?" selected":""}>${esc(s.name)}</option>`).join("")}
+            ${staffOpts.length
+              ? staffOpts.map(s => `<option value="${esc(s.name)}"${dr.assignedTo===s.name?" selected":""}>${esc(s.name)}${s.designation || s.role ? ` (${esc(s.designation || roleLabel(s.role))})` : ""}</option>`).join("")
+              : `<option value="" disabled>No Maintenance staff available (assign department in Admin → Members)</option>`}
           </select>
         </label>
         <label class="span2">Issue Description *
@@ -9471,7 +9594,7 @@ function renderAttendanceTab(el){
   const cfg = ad.config || {geofenceMeters:150, cutoffTimeIst:"10:30", enforceGeofence:true, coordsConfigured:false};
   const summary = ad.summary || {totalStaff:0, onDuty:0, present:0, late:0, halfDay:0, onLeave:0, absent:0, notCheckedIn:0};
   const records = Array.isArray(ad.records) ? ad.records : [];
-  const depts = Array.isArray(ad.departments) ? ad.departments : [];
+  const depts = Array.from(new Set([...(Array.isArray(ad.departments) ? ad.departments : []), "Maintenance"])).sort();
   const myRec = ad.myRecord || null;
   const isTodayView = (state.attendanceDate || todayISO()) === todayISO();
   const checkedIn = !!(myRec && myRec.check_in_ist);
@@ -9629,6 +9752,8 @@ function openApplyLeaveSheet(){
   const ld = state.leavesData || {};
   const reqReason = ld.requireReason !== false;
   const dr = state.leaveDraft;
+  const approvers = getLeaveApproverOptions();
+  if(dr.approverId && !approvers.some(a => a.id === dr.approverId)) dr.approverId = "";
   let showNote = reqReason || !!(dr.reason && dr.reason.trim());
 
   openSlideSheet({
@@ -9646,6 +9771,14 @@ function openApplyLeaveSheet(){
         </label>
         <label id="lvToWrap" style="${dr.leaveType==="Half-Day" ? "display:none" : ""}">To Date *
           <input type="date" id="lvTo" value="${esc(dr.toDate || dr.fromDate || todayISO())}">
+        </label>
+        <label class="span2">Approver / Send To (Manager / Admin)
+          <select id="lvApprover">
+            <option value="">Any Manager / Admin</option>
+            ${approvers.length
+              ? approvers.map(a => `<option value="${esc(a.id)}"${dr.approverId===a.id?" selected":""}>${esc(a.name)} (${esc(roleLabel(a.role))})</option>`).join("")
+              : `<option value="" disabled>No Manager/Admin approvers found</option>`}
+          </select>
         </label>
       </div>
       ${!reqReason ? `<button type="button" class="note-toggle-btn" id="lvNoteTgl">${appIcon("note", 14)}<span>${showNote ? "Hide note" : "Add note"}</span></button>` : ""}
@@ -9679,6 +9812,8 @@ function openApplyLeaveSheet(){
         }
       };
       toIn.onchange = e => { dr.toDate = e.target.value; };
+      const apSel = bg.querySelector("#lvApprover");
+      if(apSel) apSel.onchange = e => { dr.approverId = e.target.value; };
       rIn.oninput = e => { dr.reason = e.target.value; };
 
       const ntBtn = bg.querySelector("#lvNoteTgl");
@@ -9703,6 +9838,7 @@ function openApplyLeaveSheet(){
           body: JSON.stringify({
             leave_type: dr.leaveType, from_date: dr.fromDate,
             to_date: dr.leaveType === "Half-Day" ? dr.fromDate : dr.toDate,
+            approver_id: dr.approverId || "",
             reason: dr.reason.trim()
           })
         })
@@ -9716,7 +9852,7 @@ function openApplyLeaveSheet(){
               errEl.textContent = (j && j.error) || "Could not submit leave.";
               return;
             }
-            state.leaveDraft = {leaveType:"Casual", fromDate:todayISO(), toDate:todayISO(), reason:""};
+            state.leaveDraft = {leaveType:"Casual", fromDate:todayISO(), toDate:todayISO(), approverId:"", reason:""};
             close();
             state.leavesSubTab = "history";
             state.leavesLoaded = false;
@@ -9749,7 +9885,7 @@ function openLeaveDetailSheet(lv){
         <div class="detail-kv"><small>Dates</small><b>${esc(lv.from_date === lv.to_date ? lv.from_date : `${lv.from_date} → ${lv.to_date}`)}</b></div>
         <div class="detail-kv"><small>Duration</small><b>${esc(daysLbl)}</b></div>
         <div class="detail-kv"><small>Applied At (IST)</small><b>${esc(lv.created_at_ist)}</b></div>
-        <div class="detail-kv"><small>Reviewed By</small><b>${esc(lv.reviewed_by || "Pending")}</b></div>
+        <div class="detail-kv"><small>${lv.reviewed_by ? "Reviewed By" : "Approver"}</small><b>${esc(lv.reviewed_by || lv.approver_name || "Manager / Admin")}</b></div>
       </div>
       <div class="detail-block"><small>Reason</small><p>${esc(lv.reason || "No reason provided")}</p></div>
       ${lv.review_remarks ? `<div class="detail-block"><small>Review Remarks (${esc(lv.reviewed_at_ist || "")})</small><p>${esc(lv.review_remarks)}</p></div>` : ""}
@@ -9821,7 +9957,11 @@ function renderLeavesTab(el){
   if(sub === "apply") sub = "history";
   if((sub === "queue" || sub === "all") && !canReview) sub = "history";
 
-  const list = sub === "queue" ? pendingLeaves : (sub === "all" ? allLeaves : myLeaves);
+  const rawList = sub === "queue" ? pendingLeaves : (sub === "all" ? allLeaves : myLeaves);
+  const lvDeptOpts = Array.from(new Set([...STAFF_DEPARTMENTS, ...allLeaves.map(x => x.department).filter(Boolean)]));
+  const list = (canReview && sub !== "history" && state.leaveDeptFilter)
+    ? rawList.filter(lv => String(lv.department || "").toLowerCase() === state.leaveDeptFilter.toLowerCase())
+    : rawList;
 
   el.innerHTML = `
     <div class="tab-hdr no-print">
@@ -9834,6 +9974,14 @@ function renderLeavesTab(el){
         <button type="button" class="btn-new-corner" id="btnNewLeave">${appIcon("plus", 15)}<span>New</span></button>
       </div>
     </div>
+    ${(canReview && sub !== "history") ? `
+      <div style="margin-bottom:10px">
+        <select id="lvDeptFilt" style="margin:0;height:38px">
+          <option value="">All Departments</option>
+          ${lvDeptOpts.map(d => `<option value="${esc(d)}"${state.leaveDeptFilter===d?" selected":""}>${esc(d)}</option>`).join("")}
+        </select>
+      </div>
+    ` : ""}
 
     ${state.leavesLoading ? `<div class="muted" style="margin:6px 2px">Loading leaves...</div>` : ""}
     ${state.leavesErr ? `<div class="toast err" style="margin-bottom:8px"><span>${esc(state.leavesErr)}</span></div>` : ""}
@@ -9865,6 +10013,7 @@ function renderLeavesTab(el){
     b.onclick = () => { state.leavesSubTab = b.dataset.lvtab; render(); };
   });
   if(document.getElementById("btnNewLeave")) document.getElementById("btnNewLeave").onclick = () => openApplyLeaveSheet();
+  if(document.getElementById("lvDeptFilt")) document.getElementById("lvDeptFilt").onchange = e => { state.leaveDeptFilter = e.target.value; render(); };
   el.querySelectorAll("[data-open-lv]").forEach(card => {
     card.onclick = () => {
       const lv = list.find(x => String(x.id) === String(card.dataset.openLv));
@@ -11061,9 +11210,15 @@ function openPostNoticeSheet(){
     subtitle: "Broadcast circular with staff Seen/Read tracking",
     bodyHtml: `
       <div class="form-grid">
-        <label class="span2">Category *
+        <label>Category *
           <select id="ntCat">
             ${NOTICE_CATEGORIES.map(c => `<option value="${esc(c)}"${dr.category===c?" selected":""}>${esc(c)}</option>`).join("")}
+          </select>
+        </label>
+        <label>Department
+          <select id="ntDept">
+            <option value="All Plant"${(!dr.department || dr.department==="All Plant")?" selected":""}>All Plant</option>
+            ${STAFF_DEPARTMENTS.map(d => `<option value="${esc(d)}"${dr.department===d?" selected":""}>${esc(d)}</option>`).join("")}
           </select>
         </label>
         <label class="span2">Notice Title *
@@ -11087,6 +11242,7 @@ function openPostNoticeSheet(){
     onMount: (bg, close) => {
       bg.querySelector("#ntCancel").onclick = close;
       bg.querySelector("#ntCat").onchange = e => { dr.category = e.target.value; };
+      if(bg.querySelector("#ntDept")) bg.querySelector("#ntDept").onchange = e => { dr.department = e.target.value; };
       bg.querySelector("#ntTitle").oninput = e => { dr.title = e.target.value; };
       bg.querySelector("#ntBody").oninput = e => { dr.body = e.target.value; };
       bg.querySelector("#ntPin").onchange = e => { dr.isPinned = e.target.checked; };
@@ -11103,6 +11259,7 @@ function openPostNoticeSheet(){
           method: "POST", headers: {"Content-Type": "application/json"},
           body: JSON.stringify({
             title: dr.title.trim(), category: dr.category,
+            department: dr.department || "All Plant",
             body: dr.body.trim(), is_pinned: !!dr.isPinned
           })
         })
@@ -11116,7 +11273,7 @@ function openPostNoticeSheet(){
               errEl.textContent = (j && j.error) || "Could not publish notice.";
               return;
             }
-            state.ntDraft = {title:"", category:"Factory Circular", body:"", isPinned:false};
+            state.ntDraft = {title:"", category:"Factory Circular", department:"All Plant", body:"", isPinned:false};
             close();
             state.ntLoaded = false;
             fetchPlantNotices(true);
@@ -11215,7 +11372,10 @@ function renderNoticeBoardTab(el){
   if(!state.ntLoaded && !state.ntLoading) fetchPlantNotices(true);
   const nd = state.ntData || {};
   const canPost = canReviewLeaves();
-  const notices = Array.isArray(nd.notices) ? nd.notices : [];
+  const allNotices = Array.isArray(nd.notices) ? nd.notices : [];
+  const notices = state.ntDeptFilter
+    ? allNotices.filter(n => String(n.department || "All Plant").toLowerCase() === state.ntDeptFilter.toLowerCase())
+    : allNotices;
 
   el.innerHTML = `
     <div class="tab-hdr no-print">
@@ -11226,6 +11386,13 @@ function renderNoticeBoardTab(el){
       <div class="tab-hdr-r">
         ${canPost ? `<button type="button" class="btn-new-corner" id="btnNewNotice">${appIcon("plus", 15)}<span>New</span></button>` : ""}
       </div>
+    </div>
+    <div style="margin-bottom:10px">
+      <select id="ntDeptFilt" style="margin:0;height:38px">
+        <option value="">All Departments</option>
+        <option value="All Plant"${state.ntDeptFilter==="All Plant"?" selected":""}>All Plant</option>
+        ${STAFF_DEPARTMENTS.map(d => `<option value="${esc(d)}"${state.ntDeptFilter===d?" selected":""}>${esc(d)}</option>`).join("")}
+      </select>
     </div>
 
     ${state.ntLoading ? `<div class="muted" style="margin:6px 2px">Loading notices...</div>` : ""}
@@ -11245,7 +11412,7 @@ function renderNoticeBoardTab(el){
                   <span class="pill ${pillCls}">${esc(pillTxt)}</span>
                 </div>
                 <div class="lc2-row2">
-                  <span>${esc(n.category)}</span><span>•</span><span>${esc(shortTimeLabel(n.posted_at_ist, n.work_date))}</span>
+                  <span>${esc(n.category)}</span>${n.department && n.department !== "All Plant" ? `<span>•</span><span>${esc(n.department)}</span>` : ""}<span>•</span><span>${esc(shortTimeLabel(n.posted_at_ist, n.work_date))}</span>
                 </div>
               </div>
               <span class="lc2-chev">${appIcon("chevronRight", 16)}</span>
@@ -11256,6 +11423,9 @@ function renderNoticeBoardTab(el){
 
   if(document.getElementById("btnNewNotice")){
     document.getElementById("btnNewNotice").onclick = () => openPostNoticeSheet();
+  }
+  if(document.getElementById("ntDeptFilt")){
+    document.getElementById("ntDeptFilt").onchange = e => { state.ntDeptFilter = e.target.value; render(); };
   }
   el.querySelectorAll("[data-open-nt]").forEach(card => {
     card.onclick = () => {
