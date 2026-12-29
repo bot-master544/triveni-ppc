@@ -35,8 +35,8 @@
   --radius:14px;
   --shadow:0 2px 10px rgba(12,35,60,.05);
 }
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:hidden;max-width:100%}
+*,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;width:100%;max-width:100%;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
 body{padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
 
 /* Sleek Mobile-First App Header (iOS Safe-Area Ready) */
@@ -2177,6 +2177,283 @@ body:not(.dark) .toast-float.ok{background:#065f46;color:#ecfdf5}
 body:not(.dark) .toast-float.err{background:#9f1239;color:#fff1f2}
 body:not(.dark) .toast-float.warn{background:#92400e;color:#fffbeb}
 
+/* ============================================================================
+   MOBILE VIEWPORT OVERFLOW HARDENING (320px – 430px iOS & Android)
+   ============================================================================ */
+#shell,main.wrap,#pageBody{
+  width:100%;
+  max-width:100%;
+  overflow-x:clip;
+}
+.wrap{
+  width:100%;
+  max-width:760px;
+  margin:0 auto;
+  padding:12px 12px 16px;
+}
+.app-bar{
+  width:100%;
+  max-width:100%;
+  left:0;
+  right:0;
+}
+.bar-left,.bar-titles,.bar-screen{min-width:0}
+.bar-screen{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Fixed Bottom Navigation Bar — Zero Horizontal Overflow on 320px+ */
+.bottom-nav,
+.bottom-nav.cols-3{
+  position:fixed!important;
+  left:0!important;
+  right:0!important;
+  bottom:0!important;
+  width:100%!important;
+  max-width:100%!important;
+  display:grid!important;
+  grid-template-columns:repeat(auto-fit,minmax(0,1fr))!important;
+  padding:5px 4px calc(6px + env(safe-area-inset-bottom,0px))!important;
+  gap:2px!important;
+  overflow:hidden;
+}
+.bnav-btn{
+  min-width:0!important;
+  width:100%!important;
+  max-width:100%!important;
+  overflow:hidden!important;
+  padding:4px 2px!important;
+  font-size:11px!important;
+  line-height:1.15!important;
+}
+.bnav-btn > span:not(.bn-ic-pill):not(.bn-dot){
+  display:block;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  text-align:center;
+}
+.bnav-btn .bn-ic-pill{
+  max-width:100%;
+  width:38px;
+  height:26px;
+}
+.bnav-btn .bn-dot{
+  top:2px;
+  right:max(4px,calc(50% - 19px));
+}
+
+/* Sub-Tabs, Filter Pills & Quick-Action Strips */
+.subtabs,
+.tab-hdr-l,
+.ai-chips-row{
+  max-width:100%;
+  min-width:0;
+  overflow-x:auto;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+}
+.subtabs::-webkit-scrollbar,
+.tab-hdr-l::-webkit-scrollbar,
+.ai-chips-row::-webkit-scrollbar{display:none}
+.tab-hdr{
+  width:100%;
+  max-width:100%;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.tab-hdr-r{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px;
+  max-width:100%;
+  min-width:0;
+}
+.shop-tabs{
+  width:100%;
+  max-width:100%;
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:6px;
+}
+.shop-tab-btn{
+  min-width:0;
+  max-width:100%;
+  overflow:hidden;
+  padding:8px 4px;
+}
+.shop-tab-btn > span:not(.ui-ic){
+  display:block;
+  width:100%;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.prod-wip-row{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px;
+  max-width:100%;
+}
+
+/* Home Screen Cards, Attendance Bar, KPI Grid & Plant Flow */
+.att-bar-single{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.att-bar-l{
+  min-width:0;
+  flex:1 1 170px;
+}
+.att-bar-title,.att-bar-sub{
+  overflow-wrap:anywhere;
+  white-space:normal;
+}
+.cmd-grid{
+  width:100%!important;
+  max-width:100%!important;
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:8px!important;
+  margin-bottom:10px;
+}
+.cmd-card{
+  min-width:0!important;
+  width:100%;
+  max-width:100%;
+  padding:12px!important;
+  overflow:hidden;
+}
+.cmd-card.span2{grid-column:span 2!important}
+.cmd-card-row{
+  min-width:0;
+  max-width:100%;
+  display:flex;
+  align-items:center;
+  gap:9px;
+}
+.cmd-card-meta{
+  min-width:0!important;
+  flex:1 1 0%;
+}
+.cmd-card-lbl,
+.cmd-card-val,
+.cmd-card-sub{
+  min-width:0;
+  max-width:100%;
+  overflow-wrap:anywhere;
+  word-break:break-word;
+  white-space:normal;
+}
+.home-flow-card{
+  width:100%;
+  max-width:100%;
+  overflow:hidden;
+}
+.home-flow-row{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.home-flow-l{
+  min-width:0;
+  flex:1 1 145px;
+}
+.home-flow-l > div{min-width:0;flex:1}
+.home-flow-r{
+  max-width:100%;
+  min-width:0;
+  flex:0 1 auto;
+}
+
+/* Grids, Lists, Inputs & Pills — Prevent Intrinsic Min-Width Blowout on iOS */
+.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.form-grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.more-grid{grid-template-columns:repeat(3,minmax(0,1fr));width:100%;max-width:100%}
+.more-tile{min-width:0;max-width:100%;overflow:hidden;overflow-wrap:anywhere}
+.more-exports{grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+.kpis{grid-template-columns:repeat(3,minmax(0,1fr));width:100%;max-width:100%}
+.kpi,.card,.card-hd,.item-row,.item-main,.lc2-card,.lc2-main,.detail-kv,.detail-block,.toast,.install-banner{
+  min-width:0;
+  max-width:100%;
+}
+.item-main{min-width:0!important;flex:1 1 140px}
+input,select,textarea{min-width:0;max-width:100%}
+.pill{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+
+@media (max-width:540px){
+  .form-grid,.form-grid3{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:400px){
+  .detail-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:375px){
+  .wrap{padding:10px 10px 16px}
+  .cmd-grid{gap:7px!important}
+  .cmd-card{padding:10px!important}
+  .cmd-card-row{gap:7px}
+  .cmd-card .mod-badge{width:30px;height:30px;border-radius:8px}
+  .cmd-card-lbl{font-size:10px}
+  .cmd-card-val{font-size:14px}
+  .cmd-card-sub{font-size:10.5px}
+  .bnav-btn{font-size:10.5px!important}
+}
+
+/* === PRIVACY-FIRST FACIAL VERIFICATION MODAL (OVAL GUIDE) === */
+.face-profile-card{
+  background:var(--input);border:1px solid var(--line-strong);border-radius:12px;
+  padding:11px 12px;margin-bottom:12px;
+}
+.face-profile-top{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;
+}
+.face-cam-stage{
+  position:relative;width:100%;max-width:320px;aspect-ratio:3 / 4;margin:6px auto 10px;
+  border-radius:16px;overflow:hidden;background:#071424;border:1.5px solid var(--line-strong);
+  display:flex;align-items:center;justify-content:center;
+}
+.face-cam-video{
+  width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block;background:#071424;
+}
+.face-oval-mask{
+  position:absolute;inset:0;pointer-events:none;
+  display:flex;align-items:center;justify-content:center;
+}
+.face-oval-ring{
+  width:64%;height:68%;border-radius:50%;
+  border:2.5px dashed #2dd4bf;
+  box-shadow:0 0 0 9999px rgba(7,20,36,.52);
+  transition:border-color .2s ease,border-style .2s ease,box-shadow .2s ease;
+}
+.face-oval-ring.locked{
+  border-style:solid;border-color:#10b981;
+  box-shadow:0 0 0 9999px rgba(7,20,36,.44),0 0 24px rgba(16,185,129,.45);
+}
+.face-oval-ring.err{
+  border-color:#fb7185;
+}
+.face-status-bar{
+  text-align:center;font-size:12.5px;font-weight:700;color:var(--teal-dark);
+  padding:6px 10px;border-radius:10px;background:var(--input);border:1px solid var(--line);
+  margin-bottom:8px;
+}
+.face-status-bar.ok{color:var(--ok);border-color:rgba(16,185,129,.45);background:var(--ok-bg)}
+.face-status-bar.err{color:var(--bad);border-color:rgba(251,113,133,.45);background:var(--bad-bg)}
+
 @media print{
   html,body{background:#fff!important;color:#111!important}
   .card,.home-flow-card,.cmd-card{background:#fff!important;color:#111!important;border-color:#bbb!important;box-shadow:none!important}
@@ -2494,7 +2771,8 @@ const APP_ICONS = {
   filter: `<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>`,
   error: `<circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><circle cx="12" cy="16" r="0.8"/>`,
   note: `<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="14 3 14 9 20 9"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>`,
-  send: `<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>`
+  send: `<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>`,
+  face: `<path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="9.5" cy="10.5" r="0.9"/><circle cx="14.5" cy="10.5" r="0.9"/><path d="M9.5 15a3.5 3.5 0 0 0 5 0"/>`
 };
 
 function appIcon(name, size=20, cls=""){
@@ -2674,6 +2952,13 @@ let state = {
   attendanceErr: "",
   attendanceOnDutyCount: 0,
   attendanceTotalStaff: 0,
+  myAttendanceStatus: "",
+  myFaceProfile: null,
+  faceRequests: [],
+  faceRequestsLoaded: false,
+  faceRequestsLoading: false,
+  faceRequestsErr: "",
+  pendingFaceUpdatesCount: 0,
   attendanceGpsBusy: false,
   attendanceGpsMsg: "",
   attendanceGpsErr: "",
@@ -3112,6 +3397,20 @@ function isAdminOrManagerUser(u){
   const rObj = getRoleObj(u.role);
   const rn = rObj ? String(rObj.name || "").trim().toLowerCase() : "";
   return rn.includes("admin") || rn.includes("manager");
+}
+
+function isAttendanceViewerUser(u){
+  if(!u) return false;
+  if(isAdminOrManagerUser(u)) return true;
+  const rk = String(u.role || "").trim().toLowerCase();
+  if(rk === "incharge" || rk.includes("incharge") || rk.includes("in-charge") || rk.includes("in charge")) return true;
+  const rObj = getRoleObj(u.role);
+  const rn = rObj ? String(rObj.name || "").trim().toLowerCase() : "";
+  return rn.includes("incharge") || rn.includes("in-charge") || rn.includes("in charge");
+}
+
+function canViewAllAttendance(){
+  return isAttendanceViewerUser(state.user);
 }
 function lineLabel(ln){
   if(ln === "body") return "Body Line";
@@ -3555,7 +3854,7 @@ function openNotificationsModal(activeTab="active"){
               <div class="item-row">
                 <div class="item-main">
                   <div class="item-title">
-                    <span class="pill ${n.type==="member_reg"||n.type==="leave_req"?"bad":(n.type==="app_update"?"ok":(n.type==="verify"?"ok":(n.type==="target"?"warn":"teal")))}">${n.type==="member_reg"?"Approval":(n.type==="leave_req"?"Leave":(n.type==="app_update"?"App Update":(n.type==="verify"?"Verified":(n.type==="lot"?"Lot":(n.type==="member"?"Member":(n.type==="target"?"Target":(n.type==="update"?"Update":"Report")))))))}</span>
+                    <span class="pill ${n.type==="member_reg"||n.type==="leave_req"||n.type==="face_req"?"bad":(n.type==="app_update"?"ok":(n.type==="verify"?"ok":(n.type==="target"?"warn":"teal")))}">${n.type==="member_reg"?"Approval":(n.type==="leave_req"?"Leave":(n.type==="face_req"?"Face ID":(n.type==="app_update"?"App Update":(n.type==="verify"?"Verified":(n.type==="lot"?"Lot":(n.type==="member"?"Member":(n.type==="target"?"Target":(n.type==="update"?"Update":"Report"))))))))}</span>
                     <span>${esc(n.title)}</span>
                   </div>
                   <div class="item-meta" style="white-space:pre-line">${esc(n.detail)}
@@ -3564,6 +3863,7 @@ ${esc(n.by)} · ${esc(n.date)} ${esc(n.at)}</div>
                 <div class="item-right">
                   ${(n.type==="member_reg" && canApproveMembers() && !showingHistory) ? `<button type="button" class="ok sm" data-nf-review="${esc(n.id)}">Review →</button>` : ""}
                   ${(n.type==="leave_req" && canReviewLeaves() && isModuleEnabled("staff_leave") && !showingHistory) ? `<button type="button" class="ok sm" data-nf-leave="${esc(n.id)}">Review →</button>` : ""}
+                  ${(n.type==="face_req" && canReviewLeaves() && isModuleEnabled("staff_attendance") && !showingHistory) ? `<button type="button" class="ok sm" data-nf-face="${esc(n.id)}">Review →</button>` : ""}
                   ${!showingHistory ? `<button type="button" class="sm" data-nf-read="${esc(n.id)}" title="Move to History">✓ Read</button>` : `<button type="button" class="bad sm" data-nf-del="${esc(n.id)}" title="Delete from History">✕</button>`}
                 </div>
               </div>
@@ -3594,6 +3894,16 @@ ${esc(n.by)} · ${esc(n.date)} ${esc(n.at)}</div>
       bg.remove();
       state.leavesSubTab = "queue";
       state.tab = "leaves";
+      render();
+    };
+  });
+  bg.querySelectorAll("[data-nf-face]").forEach(b => {
+    b.onclick = () => {
+      markNotifRead(b.dataset.nfFace);
+      bg.remove();
+      state.attendanceSubTab = "face_requests";
+      state.faceRequestsLoaded = false;
+      state.tab = "attendance";
       render();
     };
   });
@@ -3841,6 +4151,13 @@ function resetSessionState(nextAuthMode="choice"){
   state.attendanceLoading = false;
   state.attendanceOnDutyCount = 0;
   state.attendanceTotalStaff = 0;
+  state.myAttendanceStatus = "";
+  state.myFaceProfile = null;
+  state.faceRequests = [];
+  state.faceRequestsLoaded = false;
+  state.faceRequestsLoading = false;
+  state.faceRequestsErr = "";
+  state.pendingFaceUpdatesCount = 0;
   state.attendanceGpsBusy = false;
   state.attendanceGpsMsg = "";
   state.attendanceGpsErr = "";
@@ -3947,7 +4264,7 @@ function syncFromServer(forceFull){
 const DEFAULT_MODULE_CATALOG = [
   {module_key:"wip_stage_handover",     label:"WIP Stage Handover",           description:"Track in-plant WIP handovers between production stages",          defaultConfig:{}},
   {module_key:"plant_complaints",       label:"Plant Complaints & Photo Log", description:"Log inside-plant complaints with photos and resolution tracking", defaultConfig:{requireMandatoryPhotos:true,maxPhotos:3,maxSizeKb:500}},
-  {module_key:"staff_attendance",       label:"Staff GPS Attendance",         description:"GPS check-in/out attendance for plant staff with admin overrides",defaultConfig:{plantLat:0,plantLng:0,geofenceMeters:150,cutoffTimeIst:"10:30",enforceGeofence:true}},
+  {module_key:"staff_attendance",       label:"Staff GPS Attendance",         description:"GPS check-in/out attendance for plant staff with admin overrides",defaultConfig:{plantLat:0,plantLng:0,geofenceMeters:150,cutoffTimeIst:"10:30",enforceGeofence:true,requireFacialVerification:true,faceMatchTolerance:0.55}},
   {module_key:"staff_leave",            label:"Staff Leave Approval",         description:"Staff leave requests and Manager/Admin approval workflow",        defaultConfig:{requireReason:true}},
   {module_key:"staff_backup_coverage",  label:"Staff Backup Coverage",        description:"Assign backup staff coverage when a team member is on leave",     defaultConfig:{}},
   {module_key:"qc_rework",              label:"QC Inspection & Rework",       description:"In-process quality inspection logs and rework tracking",          defaultConfig:{}},
@@ -4002,9 +4319,19 @@ function fetchActiveModules(){
         if(j.counts && typeof j.counts.activeComplaints === "number"){
           state.activeComplaintsCount = j.counts.activeComplaints;
         }
-        if(j.counts && typeof j.counts.onDutyToday === "number"){
-          state.attendanceOnDutyCount = j.counts.onDutyToday;
-          state.attendanceTotalStaff = Number(j.counts.totalStaff || 0);
+        if(j.counts){
+          if(typeof j.counts.myAttendanceStatus === "string") state.myAttendanceStatus = j.counts.myAttendanceStatus;
+          if(typeof j.counts.pendingFaceUpdates === "number") state.pendingFaceUpdatesCount = j.counts.pendingFaceUpdates;
+          if(typeof j.counts.myFaceStatus === "string"){
+            state.myFaceProfile = Object.assign({}, state.myFaceProfile || {}, {face_status: j.counts.myFaceStatus, has_active_face: j.counts.myFaceStatus !== "not_registered"});
+          }
+          if(canViewAllAttendance() && typeof j.counts.onDutyToday === "number"){
+            state.attendanceOnDutyCount = j.counts.onDutyToday;
+            state.attendanceTotalStaff = Number(j.counts.totalStaff || 0);
+          } else if(!canViewAllAttendance()){
+            state.attendanceOnDutyCount = 0;
+            state.attendanceTotalStaff = 0;
+          }
         }
         if(j.counts && typeof j.counts.pendingLeaves === "number"){
           state.pendingLeavesCount = j.counts.pendingLeaves;
@@ -4338,9 +4665,17 @@ function fetchAttendance(silent=false, targetDate=null){
       }else{
         state.attendanceData = j;
         state.attendanceLoaded = true;
-        if(dStr === todayISO() && j.summary){
-          state.attendanceOnDutyCount = Number(j.summary.onDuty || 0);
-          state.attendanceTotalStaff = Number(j.summary.totalStaff || 0);
+        if(j.myFaceProfile) state.myFaceProfile = j.myFaceProfile;
+        if(typeof j.pendingFaceCount === "number") state.pendingFaceUpdatesCount = j.pendingFaceCount;
+        if(dStr === todayISO()){
+          if(j.myRecord && j.myRecord.status) state.myAttendanceStatus = j.myRecord.status;
+          if(j.canViewAll && j.summary){
+            state.attendanceOnDutyCount = Number(j.summary.onDuty || 0);
+            state.attendanceTotalStaff = Number(j.summary.totalStaff || 0);
+          } else if(!canViewAllAttendance()){
+            state.attendanceOnDutyCount = 0;
+            state.attendanceTotalStaff = 0;
+          }
         }
       }
       if(state.tab === "attendance" && !isUserTyping()) render();
@@ -4350,6 +4685,295 @@ function fetchAttendance(silent=false, targetDate=null){
       state.attendanceErr = "Server unreachable. Check internet connection.";
       if(state.tab === "attendance" && !isUserTyping()) render();
     });
+}
+
+/* Privacy-First Client-Side Facial Verification Helpers (@vladmandic/face-api CDN — Zero Image Storage) */
+const FACE_API_SCRIPTS = [
+  "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js",
+  "https://unpkg.com/@vladmandic/face-api@1.7.15/dist/face-api.js"
+];
+const FACE_API_MODEL_URLS = [
+  "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model",
+  "https://unpkg.com/@vladmandic/face-api@1.7.15/model"
+];
+let _faceApiScriptPromise = null;
+let _faceModelsPromise = null;
+
+function isFaceVerificationRequired(){
+  const cfg = (state.attendanceData && state.attendanceData.config) || (state.moduleConfigs && state.moduleConfigs.staff_attendance) || {};
+  return cfg.requireFacialVerification !== false;
+}
+
+function loadFaceApiScript(){
+  if(window.faceapi) return Promise.resolve(window.faceapi);
+  if(_faceApiScriptPromise) return _faceApiScriptPromise;
+  _faceApiScriptPromise = new Promise((resolve, reject) => {
+    let idx = 0;
+    const tryNext = () => {
+      if(window.faceapi){ resolve(window.faceapi); return; }
+      if(idx >= FACE_API_SCRIPTS.length){
+        _faceApiScriptPromise = null;
+        reject("Could not load face verification library. Check internet connection.");
+        return;
+      }
+      const s = document.createElement("script");
+      s.src = FACE_API_SCRIPTS[idx++];
+      s.async = true;
+      s.crossOrigin = "anonymous";
+      s.onload = () => window.faceapi ? resolve(window.faceapi) : tryNext();
+      s.onerror = () => { s.remove(); tryNext(); };
+      document.head.appendChild(s);
+    };
+    tryNext();
+  });
+  return _faceApiScriptPromise;
+}
+
+function ensureFaceApiModelsLoaded(){
+  if(_faceModelsPromise) return _faceModelsPromise;
+  _faceModelsPromise = loadFaceApiScript().then(async faceapi => {
+    let lastErr = null;
+    for(const url of FACE_API_MODEL_URLS){
+      try{
+        await Promise.all([
+          faceapi.nets.tinyFaceDetector.isLoaded ? Promise.resolve() : faceapi.nets.tinyFaceDetector.loadFromUri(url),
+          faceapi.nets.faceLandmark68TinyNet.isLoaded ? Promise.resolve() : faceapi.nets.faceLandmark68TinyNet.loadFromUri(url),
+          faceapi.nets.faceRecognitionNet.isLoaded ? Promise.resolve() : faceapi.nets.faceRecognitionNet.loadFromUri(url)
+        ]);
+        return faceapi;
+      }catch(e){
+        lastErr = e;
+      }
+    }
+    _faceModelsPromise = null;
+    throw (lastErr && lastErr.message) ? `Face model load failed: ${lastErr.message}` : "Could not load face models from CDN. Check internet connection.";
+  }).catch(err => {
+    _faceModelsPromise = null;
+    throw err;
+  });
+  return _faceModelsPromise;
+}
+
+function fetchMyFaceProfile(cb){
+  if(!state.user || location.protocol === "file:"){
+    if(cb) cb(state.myFaceProfile || {face_status:"not_registered", has_active_face:false});
+    return;
+  }
+  fetch("/api/face/profile", {cache:"no-store"})
+    .then(r => r.ok ? r.json() : null)
+    .then(j => {
+      if(j && j.ok && j.profile){
+        state.myFaceProfile = j.profile;
+        if(cb) cb(j.profile, j);
+      } else if(cb){
+        cb(state.myFaceProfile || {face_status:"not_registered", has_active_face:false});
+      }
+    })
+    .catch(() => {
+      if(cb) cb(state.myFaceProfile || {face_status:"not_registered", has_active_face:false});
+    });
+}
+
+function fetchFaceUpdateRequests(silent=false){
+  if(!state.user || !canReviewLeaves()) return;
+  if(location.protocol === "file:"){ state.faceRequestsLoaded = true; state.faceRequestsLoading = false; return; }
+  if(state.faceRequestsLoading) return;
+  state.faceRequestsLoading = true;
+  state.faceRequestsErr = "";
+  if(!silent && state.tab === "attendance") render();
+  fetch("/api/face/requests", {cache:"no-store"})
+    .then(r => r.json().then(j => ({ok: r.ok, j})))
+    .then(({ok, j}) => {
+      state.faceRequestsLoading = false;
+      if(!ok){
+        state.faceRequestsErr = (j && j.error) || "Could not load face update requests.";
+      } else {
+        state.faceRequests = Array.isArray(j.requests) ? j.requests : [];
+        state.pendingFaceUpdatesCount = state.faceRequests.length;
+        state.faceRequestsLoaded = true;
+      }
+      if(state.tab === "attendance" && !isUserTyping()) render();
+    })
+    .catch(() => {
+      state.faceRequestsLoading = false;
+      state.faceRequestsErr = "Server unreachable. Check internet connection.";
+      if(state.tab === "attendance" && !isUserTyping()) render();
+    });
+}
+
+function openFaceScanModal(opts){
+  const title = opts.title || "Facial Verification";
+  const subtitle = opts.subtitle || "Zero image stored — live 128-number scan only";
+  const actionLabel = opts.actionLabel || "Scan & Verify";
+  const onDescriptor = opts.onDescriptor;
+  const onCancel = opts.onCancel;
+
+  const old = document.querySelector(".face-scan-bg");
+  if(old) old.remove();
+
+  let stream = null;
+  let closed = false;
+  let busy = false;
+  let detectTimer = null;
+  let modelsReady = false;
+
+  const stopCamera = () => {
+    if(detectTimer){ clearInterval(detectTimer); detectTimer = null; }
+    if(stream){
+      try{ stream.getTracks().forEach(t => t.stop()); }catch(e){}
+      stream = null;
+    }
+    const v = bg.querySelector("#faceCamVideo");
+    if(v){
+      try{ v.pause(); }catch(e){}
+      v.srcObject = null;
+    }
+  };
+
+  const bg = document.createElement("div");
+  bg.className = "modal-bg face-scan-bg no-print";
+  bg.style.zIndex = "140";
+  bg.innerHTML = `
+    <div class="modal-box" style="max-width:410px">
+      <div class="card-hd" style="margin-bottom:6px">
+        <h2 style="display:flex;align-items:center;gap:7px">${appIcon("face", 19)}<span>${esc(title)}</span></h2>
+        <button type="button" class="sm" id="btnFaceX" aria-label="Close">✕</button>
+      </div>
+      <div class="muted" style="margin-bottom:8px">${esc(subtitle)}</div>
+
+      <div class="face-cam-stage">
+        <video id="faceCamVideo" class="face-cam-video" autoplay playsinline muted></video>
+        <div class="face-oval-mask">
+          <div id="faceOvalRing" class="face-oval-ring"></div>
+        </div>
+      </div>
+
+      <div id="faceStatusBar" class="face-status-bar">Starting front camera &amp; loading face engine...</div>
+
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button type="button" style="flex:1" id="btnFaceCancel">Cancel</button>
+        <button type="button" class="teal" style="flex:2" id="btnFaceCapture" disabled>${esc(actionLabel)}</button>
+      </div>
+    </div>`;
+  document.body.appendChild(bg);
+
+  const videoEl = bg.querySelector("#faceCamVideo");
+  const ringEl = bg.querySelector("#faceOvalRing");
+  const statusEl = bg.querySelector("#faceStatusBar");
+  const capBtn = bg.querySelector("#btnFaceCapture");
+
+  const setStatus = (msg, tone="") => {
+    statusEl.textContent = msg;
+    statusEl.className = "face-status-bar" + (tone ? " " + tone : "");
+    ringEl.classList.toggle("locked", tone === "ok");
+    ringEl.classList.toggle("err", tone === "err");
+  };
+
+  const closeModal = (cancelled=false) => {
+    if(closed) return;
+    closed = true;
+    stopCamera();
+    bg.remove();
+    if(cancelled && typeof onCancel === "function") onCancel();
+  };
+
+  bg.querySelector("#btnFaceX").onclick = () => closeModal(true);
+  bg.querySelector("#btnFaceCancel").onclick = () => closeModal(true);
+
+  const startCameraAndModels = async () => {
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      setStatus("Camera unavailable. Open the app over HTTPS on a device with a front camera.", "err");
+      return;
+    }
+    try{
+      const camPromise = navigator.mediaDevices.getUserMedia({
+        video: {facingMode: "user", width: {ideal: 480}, height: {ideal: 640}},
+        audio: false
+      });
+      const modPromise = ensureFaceApiModelsLoaded();
+      stream = await camPromise;
+      if(closed){ stopCamera(); return; }
+      videoEl.srcObject = stream;
+      await videoEl.play().catch(() => {});
+      setStatus("Loading lightweight face models...");
+      const faceapi = await modPromise;
+      if(closed){ stopCamera(); return; }
+      modelsReady = true;
+      capBtn.disabled = false;
+      setStatus("Position face inside oval");
+
+      const detOpts = new faceapi.TinyFaceDetectorOptions({inputSize: 224, scoreThreshold: 0.5});
+      detectTimer = setInterval(async () => {
+        if(closed || busy || !modelsReady || !videoEl || videoEl.readyState < 2) return;
+        try{
+          const det = await faceapi.detectSingleFace(videoEl, detOpts);
+          if(closed || busy) return;
+          if(det){
+            setStatus("Face detected — tap " + actionLabel, "ok");
+          } else {
+            setStatus("Position face inside oval");
+          }
+        }catch(e){}
+      }, 650);
+    }catch(err){
+      stopCamera();
+      let msg = "Could not start front camera.";
+      if(err && err.name === "NotAllowedError"){
+        msg = "Camera permission denied. Allow Camera access in phone browser settings and try again.";
+      } else if(err && err.name === "NotFoundError"){
+        msg = "No front camera found on this device.";
+      } else if(err && err.name === "NotReadableError"){
+        msg = "Camera is busy in another app. Close other camera apps and retry.";
+      } else if(typeof err === "string"){
+        msg = err;
+      }
+      setStatus(msg, "err");
+    }
+  };
+
+  capBtn.onclick = async () => {
+    if(busy || closed || !modelsReady || !window.faceapi) return;
+    busy = true;
+    capBtn.disabled = true;
+    capBtn.innerHTML = btnSpinnerHtml("Scanning...");
+    setStatus("Hold still — extracting 128-float face vector...");
+    try{
+      const faceapi = window.faceapi;
+      const detOpts = new faceapi.TinyFaceDetectorOptions({inputSize: 224, scoreThreshold: 0.45});
+      const res = await faceapi
+        .detectSingleFace(videoEl, detOpts)
+        .withFaceLandmarks(true)
+        .withFaceDescriptor();
+      if(closed) return;
+      if(!res || !res.descriptor || res.descriptor.length !== 128){
+        busy = false;
+        capBtn.disabled = false;
+        capBtn.textContent = actionLabel;
+        setStatus("No clear face detected — face the light inside the oval and retry.", "err");
+        haptic("error");
+        return;
+      }
+      const vector = Array.from(res.descriptor, v => Number(Number(v).toFixed(6)));
+      stopCamera();
+      setStatus("Scan complete — camera closed. Verifying...", "ok");
+      if(typeof onDescriptor === "function"){
+        onDescriptor(vector, () => closeModal(false), errMsg => {
+          closeModal(false);
+          if(errMsg) notify("err", errMsg);
+        });
+      } else {
+        closeModal(false);
+      }
+    }catch(e){
+      busy = false;
+      capBtn.disabled = false;
+      capBtn.textContent = actionLabel;
+      setStatus("Could not analyze face. Try again in clear lighting.", "err");
+      haptic("error");
+    }
+  };
+
+  startCameraAndModels();
 }
 
 /* Staff Leave Application & Approval Helpers */
@@ -5132,6 +5756,21 @@ function openMyProfileModal(){
         </div>
       </div>
 
+      <div class="face-profile-card" id="mpFaceCard">
+        <div class="face-profile-top">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0">
+            ${modIconBadge("face", "cyan", 19)}
+            <div style="min-width:0">
+              <div style="font-weight:800;font-size:13.5px;color:var(--brand)">Facial Verification</div>
+              <div class="muted" style="font-size:11px">Zero images stored · 128-number vector only</div>
+            </div>
+          </div>
+          <span class="pill" id="mpFaceBadge">Checking...</span>
+        </div>
+        <div id="mpFaceMeta" class="muted" style="font-size:11.5px;margin-bottom:8px">Loading facial verification status...</div>
+        <div id="mpFaceActions" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      </div>
+
       <div class="form-grid">
         <label>Login User ID
           <input value="${esc(me.loginId)}" readonly>
@@ -5217,6 +5856,79 @@ function openMyProfileModal(){
   bg.querySelector("#mpCancel").onclick = close;
   bg.onclick = e => { if(e.target === bg) close(); };
   bg.querySelector("#mpGoPwd").onclick = () => { close(); openChangePasswordModal(); };
+
+  const renderProfileFaceCard = (prof) => {
+    const p = prof || {face_status:"not_registered", has_active_face:false};
+    const badgeEl = bg.querySelector("#mpFaceBadge");
+    const metaEl = bg.querySelector("#mpFaceMeta");
+    const actEl = bg.querySelector("#mpFaceActions");
+    if(!badgeEl || !metaEl || !actEl) return;
+
+    const st = p.face_status || "not_registered";
+    if(st === "active"){
+      badgeEl.className = "pill ok";
+      badgeEl.textContent = "Active";
+      metaEl.textContent = p.face_updated_at_ist
+        ? `Active face data saved (${p.face_updated_by || "Self"} · ${shortTimeLabel(p.face_updated_at_ist)}).`
+        : "Active face vector registered for attendance verification.";
+      actEl.innerHTML = `<button type="button" class="sm" id="btnMpFaceUpdate">${appIcon("face", 15)}<span>Request Face Update</span></button>`;
+    } else if(st === "update_pending"){
+      badgeEl.className = "pill warn";
+      badgeEl.textContent = "Update Pending Manager Approval";
+      metaEl.textContent = `Requested ${p.pending_requested_at_ist ? shortTimeLabel(p.pending_requested_at_ist) : "recently"}. Your existing active face stays active for attendance until approved.`;
+      actEl.innerHTML = `<button type="button" class="sm" id="btnMpFaceUpdate">${appIcon("face", 15)}<span>Re-Scan Pending Update</span></button>`;
+    } else {
+      badgeEl.className = "pill bad";
+      badgeEl.textContent = "Not Registered";
+      metaEl.textContent = "Register once with your front camera to verify GPS attendance. No photo is ever saved.";
+      actEl.innerHTML = `<button type="button" class="teal sm" id="btnMpFaceRegister">${appIcon("face", 15)}<span>Register Face</span></button>`;
+    }
+
+    const triggerFaceEnroll = (isUpdate) => {
+      if(location.protocol === "file:"){ notify("warn", "Requires server connection."); return; }
+      openFaceScanModal({
+        title: isUpdate ? "Request Face Update" : "Register Your Face",
+        subtitle: isUpdate
+          ? "New scan will wait for Manager/Admin approval. Old face stays active until approved."
+          : "Live front-camera scan extracts 128 numbers only — zero photo stored.",
+        actionLabel: isUpdate ? "Submit Update Scan" : "Save Face Vector",
+        onDescriptor: (vector, doneClose, failClose) => {
+          fetch("/api/face/register", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({descriptor: vector})
+          })
+            .then(r => r.json().then(j => ({ok: r.ok, j})))
+            .then(({ok, j}) => {
+              if(!ok){
+                failClose((j && j.error) || "Could not save facial vector.");
+                return;
+              }
+              state.myFaceProfile = j.profile || null;
+              state.attendanceLoaded = false;
+              state.faceRequestsLoaded = false;
+              doneClose();
+              renderProfileFaceCard(state.myFaceProfile);
+              fetchActiveModules();
+              haptic("success");
+              if(j.mode === "update_pending"){
+                notify("ok", "Face update submitted for Manager approval");
+              } else {
+                notify("ok", "Face registered! Ready for attendance verification");
+              }
+            })
+            .catch(() => failClose("Server unreachable. Check internet connection."));
+        }
+      });
+    };
+
+    const regBtn = actEl.querySelector("#btnMpFaceRegister");
+    if(regBtn) regBtn.onclick = () => triggerFaceEnroll(false);
+    const updBtn = actEl.querySelector("#btnMpFaceUpdate");
+    if(updBtn) updBtn.onclick = () => triggerFaceEnroll(true);
+  };
+  renderProfileFaceCard(state.myFaceProfile);
+  fetchMyFaceProfile(prof => renderProfileFaceCard(prof));
 
   const refreshAvatarPreview = () => {
     const nmNow = bg.querySelector("#mpName").value.trim() || me.name;
@@ -6161,7 +6873,7 @@ function render(){
 
   // Build 3-column More App Drawer tiles (strictly respects Admin ON/OFF toggles)
   const moreModuleTiles = [
-    ...(attEnabled ? [{key:"attendance", label:"Attendance", icon:"attendance", accent:"emerald", badge: state.attendanceTotalStaff ? `${state.attendanceOnDutyCount}/${state.attendanceTotalStaff}` : "", bCls:"ok"}] : []),
+    ...(attEnabled ? [{key:"attendance", label:"Attendance", icon:"attendance", accent:"emerald", badge: (canViewAllAttendance() && state.attendanceTotalStaff) ? `${state.attendanceOnDutyCount}/${state.attendanceTotalStaff}` : "", bCls:"ok"}] : []),
     ...(isModuleEnabled("staff_leave") ? [{key:"leaves", label:"Leave", icon:"leave", accent:"violet", badge: (canReviewLeaves() && state.pendingLeavesCount) ? String(state.pendingLeavesCount) : "", bCls:"warn"}] : []),
     ...(isModuleEnabled("staff_backup_coverage") ? [{key:"backup", label:"Backup", icon:"backup", accent:"cyan", badge: state.needsBackupCount ? String(state.needsBackupCount) : "", bCls:""}] : []),
     ...(isModuleEnabled("qc_rework") ? [{key:"qc", label:"QC Rework", icon:"qc", accent:"rose", badge: state.pendingQcCount ? String(state.pendingQcCount) : "", bCls:"warn"}] : []),
@@ -6440,28 +7152,36 @@ function renderHomeTab(el){
   const effTargetB = targetBody > 0 ? targetBody : totLotB;
   const effTargetD = targetDoor > 0 ? targetDoor : totLotD;
   const achPct = effTargetB > 0 ? Math.min(100, Math.round((fitAv.madeBody / effTargetB) * 100)) : 0;
-  const totalActiveStaff = state.attendanceTotalStaff || (state.users || []).filter(u => !u.blocked && !u.pending).length;
+  const canSeeAllAtt = canViewAllAttendance();
+  const totalActiveStaff = canSeeAllAtt ? (state.attendanceTotalStaff || (state.users || []).filter(u => !u.blocked && !u.pending).length) : 0;
+  const myAtt = (state.attendanceData && state.attendanceData.myRecord) || null;
+  const myAttIsIn = !!(myAtt && myAtt.check_in_ist);
+  const myAttIsOut = !!(myAtt && myAtt.check_out_ist);
+  const myAttStat = (myAtt && myAtt.status) || state.myAttendanceStatus || "Not Punched In";
+  const myAttFriendly = (myAttStat === "Not Checked In") ? "Not Punched In" : myAttStat;
 
   // Block 1: Single-Row Attendance Bar (ONLY if staff_attendance is ON)
   let attBarHtml = "";
   if(isModuleEnabled("staff_attendance")){
-    const myAtt = (state.attendanceData && state.attendanceData.myRecord) || null;
-    const isIn = !!(myAtt && myAtt.check_in_ist);
-    const isOut = !!(myAtt && myAtt.check_out_ist);
-    const attStatusTxt = isOut
+    const attStatusTxt = myAttIsOut
       ? `Checked Out · ${myAtt.status}`
-      : (isIn ? `Checked In · ${myAtt.status}` : "Not Checked In Today");
-    const attBtnLabel = isOut ? "View Log" : (isIn ? "Check Out" : "Check In");
+      : (myAttIsIn ? `Checked In · ${myAtt.status}` : "Not Punched In Today");
+    const attSubTxt = canSeeAllAtt
+      ? `On-Duty Today: ${state.attendanceOnDutyCount} / ${totalActiveStaff} Plant Staff`
+      : (myAttIsIn
+          ? `In: ${shortTimeLabel(myAtt.check_in_ist)}${myAttIsOut ? " → Out: " + shortTimeLabel(myAtt.check_out_ist) : " • Personal Log"}`
+          : `Status: ${myAttFriendly} • Tap Check In`);
+    const attBtnLabel = myAttIsOut ? "My Log" : (myAttIsIn ? "Check Out" : "Check In");
     attBarHtml = `
       <div class="att-bar-single no-print">
         <div class="att-bar-l">
           ${modIconBadge("attendance", "emerald", 20)}
-          <div style="min-width:0">
+          <div style="min-width:0;flex:1">
             <div class="att-bar-title">${esc(attStatusTxt)}</div>
-            <div class="att-bar-sub">On-Duty Today: ${state.attendanceOnDutyCount} / ${totalActiveStaff} Plant Staff</div>
+            <div class="att-bar-sub">${esc(attSubTxt)}</div>
           </div>
         </div>
-        <button type="button" class="${isOut ? "sm" : "teal sm"}" id="btnHomeAttPunch" style="height:34px;padding:0 13px;flex:0 0 auto">${esc(attBtnLabel)}</button>
+        <button type="button" class="${myAttIsOut ? "sm" : "teal sm"}" id="btnHomeAttPunch" style="height:34px;padding:0 13px;flex:0 0 auto">${esc(attBtnLabel)}</button>
       </div>`;
   }
 
@@ -6483,6 +7203,23 @@ function renderHomeTab(el){
       <div class="progress-bar" style="margin-top:0"><div class="progress-fill" style="width:${achPct}%"></div></div>
     </div>
   `);
+
+  if(isModuleEnabled("staff_attendance")){
+    const myOk = ["Present", "Half-Day"].includes(myAttFriendly);
+    const myWarn = myAttFriendly === "Late" || myAttFriendly === "Not Punched In";
+    kpiCards.push(`
+      <div class="cmd-card" data-go="attendance">
+        <div class="cmd-card-row">
+          ${modIconBadge("attendance", "emerald", 20)}
+          <div class="cmd-card-meta">
+            <div class="cmd-card-lbl">${canSeeAllAtt ? "Attendance" : "My Attendance"}</div>
+            <div class="cmd-card-val" style="color:${canSeeAllAtt ? "var(--brand)" : (myOk ? "var(--ok)" : (myWarn ? "var(--warn)" : "var(--bad)"))}">${canSeeAllAtt ? `${state.attendanceOnDutyCount} / ${totalActiveStaff}` : esc(myAttFriendly)}</div>
+            <div class="cmd-card-sub">${canSeeAllAtt ? "Staff on-duty today" : "Personal punch & history"}</div>
+          </div>
+        </div>
+      </div>
+    `);
+  }
 
   if(isModuleEnabled("plant_complaints")){
     const hasUrg = state.urgentComplaintsCount > 0;
@@ -9652,6 +10389,7 @@ function openAttendanceDetailSheet(r){
         <div class="detail-kv"><small>Check-Out (IST)</small><b>${esc(r.check_out_ist || "—")}</b></div>
         <div class="detail-kv"><small>In GPS Coords</small><b>${esc(inCoords)}</b></div>
         <div class="detail-kv"><small>Out GPS Coords</small><b>${esc(outCoords)}</b></div>
+        <div class="detail-kv"><small>Face Verification</small><b>${r.face_verified ? "Verified (Live Scan)" : "Not Scanned"}</b></div>
       </div>
       ${r.is_override ? `
         <div class="detail-block">
@@ -9674,89 +10412,191 @@ function openAttendanceDetailSheet(r){
 function renderAttendanceTab(el){
   if(!isModuleEnabled("staff_attendance")){ state.tab = "home"; render(); return; }
   if(!state.attendanceLoaded && !state.attendanceLoading) fetchAttendance(true, state.attendanceDate);
-  const sub = state.attendanceSubTab === "directory" ? "directory" : "punch";
   const ad = state.attendanceData || {};
-  const cfg = ad.config || {geofenceMeters:150, cutoffTimeIst:"10:30", enforceGeofence:true, coordsConfigured:false};
-  const summary = ad.summary || {totalStaff:0, onDuty:0, present:0, late:0, halfDay:0, onLeave:0, absent:0, notCheckedIn:0};
-  const records = Array.isArray(ad.records) ? ad.records : [];
-  const depts = Array.from(new Set([...(Array.isArray(ad.departments) ? ad.departments : []), "Maintenance"])).sort();
+  const canSeeAll = canViewAllAttendance() && ad.canViewAll !== false;
+  const canReviewFace = canReviewLeaves();
+  const validSubs = canSeeAll
+    ? ["punch", "absent", "directory", ...(canReviewFace ? ["face_requests"] : [])]
+    : ["my"];
+  const sub = validSubs.includes(state.attendanceSubTab) ? state.attendanceSubTab : (canSeeAll ? "punch" : "my");
+  if(sub === "face_requests" && canReviewFace && !state.faceRequestsLoaded && !state.faceRequestsLoading){
+    fetchFaceUpdateRequests(true);
+  }
+  const cfg = ad.config || {geofenceMeters:150, cutoffTimeIst:"10:30", enforceGeofence:true, requireFacialVerification:true, faceMatchTolerance:0.55, coordsConfigured:false};
+  const faceReqOn = cfg.requireFacialVerification !== false;
+  const myFace = ad.myFaceProfile || state.myFaceProfile || {face_status:"not_registered", has_active_face:false};
+  const needsFaceReg = faceReqOn && !myFace.has_active_face;
+  const pendingFaceCnt = canReviewFace ? (state.faceRequestsLoaded ? state.faceRequests.length : Number(ad.pendingFaceCount || state.pendingFaceUpdatesCount || 0)) : 0;
+
+  const summary = (canSeeAll && ad.summary) ? ad.summary : {totalStaff:0, onDuty:0, present:0, late:0, halfDay:0, onLeave:0, absent:0, notCheckedIn:0};
+  const records = canSeeAll && Array.isArray(ad.records) ? ad.records : [];
+  const depts = canSeeAll ? Array.from(new Set([...(Array.isArray(ad.departments) ? ad.departments : []), "Maintenance"])).sort() : [];
   const myRec = ad.myRecord || null;
+  const myHistory = Array.isArray(ad.myHistory) ? ad.myHistory : [];
   const isTodayView = (state.attendanceDate || todayISO()) === todayISO();
   const checkedIn = !!(myRec && myRec.check_in_ist);
   const checkedOut = !!(myRec && myRec.check_out_ist);
 
-  const filtered = state.attendanceDeptFilter
-    ? records.filter(r => r.department === state.attendanceDeptFilter)
-    : records;
-  const displayList = sub === "punch"
-    ? filtered.filter(r => ["Present","Late","Half-Day"].includes(r.status))
-    : filtered;
+  const filtered = canSeeAll
+    ? (state.attendanceDeptFilter ? records.filter(r => r.department === state.attendanceDeptFilter) : records)
+    : [];
+  const displayList = !canSeeAll ? [] : (
+    sub === "punch"
+      ? filtered.filter(r => ["Present","Late","Half-Day"].includes(r.status))
+      : (sub === "absent"
+          ? filtered.filter(r => ["Absent","On Leave","Not Checked In"].includes(r.status))
+          : filtered)
+  );
+  const myStatusLabel = myRec ? (myRec.status === "Not Checked In" ? "Not Punched In" : myRec.status) : "Not Punched In";
 
   el.innerHTML = `
     <div class="att-bar-single no-print" style="margin-bottom:10px">
       <div class="att-bar-l">
         ${modIconBadge("attendance", "emerald", 20)}
-        <div style="min-width:0">
+        <div style="min-width:0;flex:1">
           <div class="att-bar-title">${checkedOut ? `Checked Out (${myRec.status})` : (checkedIn ? `Checked In (${myRec.status})` : "Ready to Check In")}</div>
-          <div class="att-bar-sub">${checkedIn ? esc(shortTimeLabel(myRec.check_in_ist)) + (checkedOut ? " → " + esc(shortTimeLabel(myRec.check_out_ist)) : " • Tap to Check Out") : `Radius ${cfg.geofenceMeters} m • Cutoff ${cfg.cutoffTimeIst} IST`}</div>
+          <div class="att-bar-sub">${checkedIn ? esc(shortTimeLabel(myRec.check_in_ist)) + (checkedOut ? " → " + esc(shortTimeLabel(myRec.check_out_ist)) : " • Tap to Check Out") + (myRec.face_verified ? " • Face Verified" : "") : `Radius ${cfg.geofenceMeters} m • Cutoff ${cfg.cutoffTimeIst} IST${faceReqOn ? " • Face Scan ON" : ""}`}</div>
         </div>
       </div>
       ${isTodayView ? (
-        !checkedIn
-          ? `<button type="button" class="teal sm" id="btnGpsCheckIn" style="height:36px;padding:0 14px" ${state.attendanceGpsBusy?"disabled":""}>${state.attendanceGpsBusy ? btnSpinnerHtml("Locating...") : "Check In"}</button>`
-          : (!checkedOut
-              ? `<button type="button" class="primary sm" id="btnGpsCheckOut" style="height:36px;padding:0 14px" ${state.attendanceGpsBusy?"disabled":""}>${state.attendanceGpsBusy ? btnSpinnerHtml("Locating...") : "Check Out"}</button>`
-              : `<span class="pill ok">Done</span>`)
+        needsFaceReg
+          ? `<button type="button" class="teal sm" id="btnRegisterFaceFirst" style="height:36px;padding:0 12px">${appIcon("face", 15)}<span>Register Face in Profile First</span></button>`
+          : (!checkedIn
+              ? `<button type="button" class="teal sm" id="btnGpsCheckIn" style="height:36px;padding:0 14px" ${state.attendanceGpsBusy?"disabled":""}>${state.attendanceGpsBusy ? btnSpinnerHtml("Locating...") : (faceReqOn ? "Verify & Check In" : "Check In")}</button>`
+              : (!checkedOut
+                  ? `<button type="button" class="primary sm" id="btnGpsCheckOut" style="height:36px;padding:0 14px" ${state.attendanceGpsBusy?"disabled":""}>${state.attendanceGpsBusy ? btnSpinnerHtml("Locating...") : (faceReqOn ? "Verify & Check Out" : "Check Out")}</button>`
+                  : `<span class="pill ok">Done</span>`))
       ) : `<button type="button" class="sm" id="btnAttBackToday">Today</button>`}
     </div>
 
+    ${needsFaceReg ? `
+      <div class="toast warn no-print" style="margin-bottom:10px">
+        <span>Facial verification is active. Register your face once in Profile before punching attendance (zero photo saved).</span>
+      </div>
+    ` : ""}
+    ${myFace.face_status === "update_pending" ? `
+      <div class="toast warn no-print" style="margin-bottom:10px">
+        <span>Face Update Pending Manager Approval — your existing saved face remains active for attendance.</span>
+      </div>
+    ` : ""}
     ${(!cfg.coordsConfigured && cfg.enforceGeofence) ? `<div class="toast warn" style="margin-bottom:10px"><span>Plant GPS coordinates not set in Admin Settings.</span></div>` : ""}
     ${state.attendanceGpsErr ? `<div class="toast err" style="margin-bottom:10px"><span>${esc(state.attendanceGpsErr)}</span></div>` : ""}
-
-    <div class="tab-hdr no-print">
-      <div class="tab-hdr-l">
-        <button type="button" class="seg-pill ${sub==="punch"?"active":""}" data-atttab="punch">On-Duty (${summary.onDuty})</button>
-        <button type="button" class="seg-pill ${sub==="directory"?"active":""}" data-atttab="directory">All Staff (${summary.totalStaff})</button>
-      </div>
-      <div class="tab-hdr-r">
-        <button type="button" class="sm" id="btnAttCsv" title="Monthly CSV">${appIcon("download", 15)}<span>CSV</span></button>
-        ${isAdmin() ? `<button type="button" class="btn-new-corner" id="btnOpenAttOv">${appIcon("plus", 15)}<span>Override</span></button>` : ""}
-      </div>
-    </div>
-
-    <div class="form-grid" style="margin-bottom:10px">
-      <input type="date" id="attDatePicker" value="${esc(state.attendanceDate || todayISO())}" style="margin:0;height:38px">
-      <select id="attDeptSel" style="margin:0;height:38px">
-        <option value="">All Departments</option>
-        ${depts.map(d => `<option value="${esc(d)}"${state.attendanceDeptFilter===d?" selected":""}>${esc(d)}</option>`).join("")}
-      </select>
-    </div>
-
     ${state.attendanceLoading ? `<div class="muted" style="margin:6px 2px">Loading attendance...</div>` : ""}
     ${state.attendanceErr ? `<div class="toast err" style="margin-bottom:8px"><span>${esc(state.attendanceErr)}</span></div>` : ""}
 
-    ${displayList.length ? `
-      <div class="lc2-list">
-        ${displayList.map(r => {
-          const pCls = attendanceStatusPillClass(r.status);
-          const accCls = r.status === "Present" ? "accent-ok" : (r.status === "Late" ? "accent-warn" : (r.status === "Absent" ? "accent-bad" : "accent-teal"));
-          const tInfo = r.check_in_ist ? shortTimeLabel(r.check_in_ist) : (r.auto_absent ? "Missed cutoff" : "No punch");
-          return `
-            <div class="lc2-card ${accCls}" data-open-att="${esc(r.user_id)}">
-              <div class="lc2-main">
-                <div class="lc2-row1">
-                  <div class="lc2-title">${esc(r.staff_name)}</div>
-                  <span class="pill ${pCls}">${esc(r.status)}</span>
+    ${canSeeAll ? `
+      <div class="tab-hdr no-print">
+        <div class="tab-hdr-l">
+          <button type="button" class="seg-pill ${sub==="punch"?"active":""}" data-atttab="punch">On-Duty (${summary.onDuty})</button>
+          <button type="button" class="seg-pill ${sub==="absent"?"active":""}" data-atttab="absent">Absent/Leave (${summary.absent + summary.onLeave})</button>
+          <button type="button" class="seg-pill ${sub==="directory"?"active":""}" data-atttab="directory">All (${summary.totalStaff})</button>
+          ${canReviewFace ? `<button type="button" class="seg-pill ${sub==="face_requests"?"active":""}" data-atttab="face_requests">Face Requests (${pendingFaceCnt})</button>` : ""}
+        </div>
+        <div class="tab-hdr-r">
+          <button type="button" class="sm" id="btnAttCsv" title="Monthly CSV">${appIcon("download", 15)}<span>CSV</span></button>
+          ${isAdmin() ? `<button type="button" class="btn-new-corner" id="btnOpenAttOv">${appIcon("plus", 15)}<span>Override</span></button>` : ""}
+        </div>
+      </div>
+
+      ${sub === "face_requests" && canReviewFace ? `
+        ${state.faceRequestsLoading ? `<div class="muted" style="margin:6px 2px">Loading face update requests...</div>` : ""}
+        ${state.faceRequestsErr ? `<div class="toast err" style="margin-bottom:8px"><span>${esc(state.faceRequestsErr)}</span></div>` : ""}
+        ${(state.faceRequests && state.faceRequests.length) ? `
+          <div class="lc2-list">
+            ${state.faceRequests.map(fq => `
+              <div class="ops-card st-warn">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
+                  <div style="min-width:0;flex:1">
+                    <div class="item-title">${esc(fq.staff_name)} <span class="pill teal">${esc(fq.department)}</span></div>
+                    <div class="item-meta">Requested: <b>${esc(fq.pending_requested_at_ist || "—")}</b> · Zero image stored (128-float vector update)</div>
+                  </div>
+                  <span class="pill warn">Pending</span>
                 </div>
-                <div class="lc2-row2">
-                  <span>${esc(r.department)}</span><span>•</span><span>${esc(tInfo)}</span>
+                <div class="lv-actions">
+                  <button type="button" class="ok sm" style="flex:1" data-face-app="${esc(fq.user_id)}">Approve Update</button>
+                  <button type="button" class="bad sm" style="flex:1" data-face-rej="${esc(fq.user_id)}">Reject</button>
                 </div>
               </div>
-              <span class="lc2-chev">${appIcon("chevronRight", 16)}</span>
-            </div>`;
-        }).join("")}
+            `).join("")}
+          </div>
+        ` : emptyStateHtml("face", "No pending face update requests", "Staff face re-registration requests will appear here for Manager/Admin approval")}
+      ` : `
+        <div class="form-grid" style="margin-bottom:10px">
+          <input type="date" id="attDatePicker" value="${esc(state.attendanceDate || todayISO())}" style="margin:0;height:38px">
+          <select id="attDeptSel" style="margin:0;height:38px">
+            <option value="">All Departments</option>
+            ${depts.map(d => `<option value="${esc(d)}"${state.attendanceDeptFilter===d?" selected":""}>${esc(d)}</option>`).join("")}
+          </select>
+        </div>
+
+        ${displayList.length ? `
+          <div class="lc2-list">
+            ${displayList.map(r => {
+              const pCls = attendanceStatusPillClass(r.status);
+              const accCls = r.status === "Present" ? "accent-ok" : (r.status === "Late" ? "accent-warn" : (r.status === "Absent" ? "accent-bad" : "accent-teal"));
+              const tInfo = r.check_in_ist ? shortTimeLabel(r.check_in_ist) : (r.auto_absent ? "Missed cutoff" : "No punch");
+              return `
+                <div class="lc2-card ${accCls}" data-open-att="${esc(r.user_id)}">
+                  <div class="lc2-main">
+                    <div class="lc2-row1">
+                      <div class="lc2-title">${esc(r.staff_name)}</div>
+                      <span class="pill ${pCls}">${esc(r.status)}</span>
+                    </div>
+                    <div class="lc2-row2">
+                      <span>${esc(r.department)}</span><span>•</span><span>${esc(tInfo)}</span>${r.face_verified ? `<span>•</span><span style="color:var(--ok);font-weight:700">Face OK</span>` : ""}
+                    </div>
+                  </div>
+                  <span class="lc2-chev">${appIcon("chevronRight", 16)}</span>
+                </div>`;
+            }).join("")}
+          </div>
+        ` : emptyStateHtml("attendance", sub === "punch" ? "No staff checked in yet" : (sub === "absent" ? "No absent or on-leave staff" : "No staff records found"), "Tap Check In to log GPS attendance")}
+      `}
+    ` : `
+      <div class="card">
+        <div class="card-hd" style="margin-bottom:8px">
+          <h2>My Attendance (${esc(fmtShortDate(state.attendanceDate || todayISO()))})</h2>
+          <span class="pill ${attendanceStatusPillClass(myRec ? myRec.status : "")}">${esc(myStatusLabel)}</span>
+        </div>
+        <div class="detail-grid" style="margin-bottom:8px">
+          <div class="detail-kv"><small>Check-In (IST)</small><b>${esc((myRec && myRec.check_in_ist) || "—")}</b></div>
+          <div class="detail-kv"><small>Check-Out (IST)</small><b>${esc((myRec && myRec.check_out_ist) || "—")}</b></div>
+          <div class="detail-kv"><small>Department</small><b>${esc((myRec && myRec.department) || staffDepartmentLabel(state.user))}</b></div>
+          <div class="detail-kv"><small>Shift</small><b>Shift ${esc((myRec && myRec.shift) || (state.user && state.user.shift) || "AB")}</b></div>
+        </div>
+        <label style="margin-top:4px">Check My Record by Date
+          <input type="date" id="attDatePicker" value="${esc(state.attendanceDate || todayISO())}" style="height:38px">
+        </label>
       </div>
-    ` : emptyStateHtml("attendance", sub === "punch" ? "No staff checked in yet" : "No staff records found", "Tap Check In to log GPS attendance")}`;
+
+      <div class="card">
+        <div class="card-hd" style="margin-bottom:8px">
+          <h2>My Attendance History (${myHistory.length})</h2>
+        </div>
+        ${myHistory.length ? `
+          <div class="lc2-list">
+            ${myHistory.map((h, idx) => {
+              const pCls = attendanceStatusPillClass(h.status);
+              const accCls = h.status === "Present" ? "accent-ok" : (h.status === "Late" ? "accent-warn" : (h.status === "Absent" ? "accent-bad" : "accent-teal"));
+              const tLine = h.check_in_ist ? `${shortTimeLabel(h.check_in_ist)}${h.check_out_ist ? " → " + shortTimeLabel(h.check_out_ist) : ""}` : (h.override_remark || "Recorded");
+              return `
+                <div class="lc2-card ${accCls}" data-open-my-att="${idx}">
+                  <div class="lc2-main">
+                    <div class="lc2-row1">
+                      <div class="lc2-title">${esc(h.work_date)}</div>
+                      <span class="pill ${pCls}">${esc(h.status)}</span>
+                    </div>
+                    <div class="lc2-row2">
+                      <span>${esc(tLine)}</span>
+                    </div>
+                  </div>
+                  <span class="lc2-chev">${appIcon("chevronRight", 16)}</span>
+                </div>`;
+            }).join("")}
+          </div>
+        ` : emptyStateHtml("attendance", "No personal attendance history yet", "Tap Check In above to log today's GPS attendance")}
+      </div>
+    `}`;
 
   el.querySelectorAll("[data-atttab]").forEach(b => {
     b.onclick = () => { state.attendanceSubTab = b.dataset.atttab; render(); };
@@ -9786,25 +10626,82 @@ function renderAttendanceTab(el){
     render();
   };
 
-  const doGpsPunch = action => {
-    if(state.attendanceGpsBusy) return;
-    if(location.protocol === "file:"){ notify("warn", "GPS check-in requires server connection."); return; }
-    state.attendanceGpsBusy = true;
-    state.attendanceGpsErr = "";
-    render();
-    requestHighAccuracyGps()
-      .then(pos => fetch("/api/attendance/punch", {
-        method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({action, lat: pos.lat, lng: pos.lng, accuracy: pos.accuracy})
-      }).then(r => r.json().then(j => ({ok: r.ok, status: r.status, j}))))
+  if(document.getElementById("btnRegisterFaceFirst")){
+    document.getElementById("btnRegisterFaceFirst").onclick = () => openMyProfileModal();
+  }
+
+  el.querySelectorAll("[data-face-app]").forEach(btn => {
+    btn.onclick = () => {
+      const targetUid = btn.dataset.faceApp;
+      btn.disabled = true; btn.innerHTML = btnSpinnerHtml("Approving...");
+      fetch(`/api/face/requests/${encodeURIComponent(targetUid)}/review`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({decision: "approve"})
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          if(!ok){
+            btn.disabled = false; btn.textContent = "Approve Update";
+            notify("err", (j && j.error) || "Could not approve request.");
+            return;
+          }
+          state.faceRequestsLoaded = false;
+          fetchFaceUpdateRequests(true);
+          fetchActiveModules();
+          haptic("success");
+          notify("ok", "Face profile update approved");
+        })
+        .catch(() => { btn.disabled = false; btn.textContent = "Approve Update"; notify("err", "Server unreachable."); });
+    };
+  });
+
+  el.querySelectorAll("[data-face-rej]").forEach(btn => {
+    btn.onclick = () => {
+      const targetUid = btn.dataset.faceRej;
+      const remark = prompt("Reason for rejecting face update (optional):", "");
+      if(remark === null) return;
+      btn.disabled = true; btn.innerHTML = btnSpinnerHtml("Rejecting...");
+      fetch(`/api/face/requests/${encodeURIComponent(targetUid)}/review`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({decision: "reject", remark: remark.trim()})
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          if(!ok){
+            btn.disabled = false; btn.textContent = "Reject";
+            notify("err", (j && j.error) || "Could not reject request.");
+            return;
+          }
+          state.faceRequestsLoaded = false;
+          fetchFaceUpdateRequests(true);
+          fetchActiveModules();
+          notify("warn", "Face update rejected — old face stays active");
+        })
+        .catch(() => { btn.disabled = false; btn.textContent = "Reject"; notify("err", "Server unreachable."); });
+    };
+  });
+
+  const submitAttendancePunch = (action, pos, faceDescriptor, onDone) => {
+    const payload = {action, lat: pos.lat, lng: pos.lng, accuracy: pos.accuracy};
+    if(Array.isArray(faceDescriptor)) payload.faceDescriptor = faceDescriptor;
+    fetch("/api/attendance/punch", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(payload)
+    })
+      .then(r => r.json().then(j => ({ok: r.ok, status: r.status, j})))
       .then(({ok, status, j}) => {
         state.attendanceGpsBusy = false;
+        if(onDone) onDone();
         if(status === 403 && j && j.error === "Module disabled by Admin"){
           state.activeModules.staff_attendance = false; saveCachedActiveModules(); state.tab = "home"; render(); return;
         }
         if(!ok){
           state.attendanceGpsErr = (j && j.error) || "Could not record attendance.";
-          haptic("error"); render(); return;
+          haptic("error"); render();
+          if(j && j.needsFaceRegister) openMyProfileModal();
+          return;
         }
         state.attendanceGpsErr = "";
         state.attendanceDate = todayISO();
@@ -9813,7 +10710,46 @@ function renderAttendanceTab(el){
         fetchActiveModules();
         haptic("success");
         render();
-        notify("ok", action === "in" ? "Checked In via GPS" : "Checked Out via GPS");
+        const suffix = (j && j.faceVerified) ? " (GPS + Face Verified)" : " via GPS";
+        notify("ok", (action === "in" ? "Checked In" : "Checked Out") + suffix);
+      })
+      .catch(() => {
+        state.attendanceGpsBusy = false;
+        if(onDone) onDone();
+        state.attendanceGpsErr = "Server unreachable. Check internet connection.";
+        haptic("error"); render();
+      });
+  };
+
+  const doGpsPunch = action => {
+    if(state.attendanceGpsBusy) return;
+    if(location.protocol === "file:"){ notify("warn", "GPS check-in requires server connection."); return; }
+    if(needsFaceReg){
+      notify("warn", "Register your face in Profile first.");
+      openMyProfileModal();
+      return;
+    }
+    state.attendanceGpsBusy = true;
+    state.attendanceGpsErr = "";
+    render();
+    requestHighAccuracyGps()
+      .then(pos => {
+        if(!faceReqOn){
+          submitAttendancePunch(action, pos, null, null);
+          return;
+        }
+        openFaceScanModal({
+          title: action === "in" ? "Verify Face — Check In" : "Verify Face — Check Out",
+          subtitle: "GPS locked. Position your face inside the oval to verify (no photo saved).",
+          actionLabel: action === "in" ? "Verify & Check In" : "Verify & Check Out",
+          onDescriptor: (vector, doneClose, failClose) => {
+            submitAttendancePunch(action, pos, vector, doneClose);
+          },
+          onCancel: () => {
+            state.attendanceGpsBusy = false;
+            render();
+          }
+        });
       })
       .catch(err => {
         state.attendanceGpsBusy = false;
@@ -9827,6 +10763,12 @@ function renderAttendanceTab(el){
   el.querySelectorAll("[data-open-att]").forEach(card => {
     card.onclick = () => {
       const r = records.find(x => x.user_id === card.dataset.openAtt);
+      if(r) openAttendanceDetailSheet(r);
+    };
+  });
+  el.querySelectorAll("[data-open-my-att]").forEach(card => {
+    card.onclick = () => {
+      const r = myHistory[Number(card.dataset.openMyAtt)];
       if(r) openAttendanceDetailSheet(r);
     };
   });
@@ -11626,11 +12568,23 @@ function renderAdminTab(el){
             const radM = Number(cfg.geofenceMeters || 150);
             const cutoff = String(cfg.cutoffTimeIst || "10:30");
             const enforce = cfg.enforceGeofence !== false;
+            const reqFace = cfg.requireFacialVerification !== false;
+            const faceTol = Number(cfg.faceMatchTolerance || 0.55);
             advInner = `
-              <div class="mod-subtoggle" style="margin-top:0;margin-bottom:9px">
+              <div class="mod-subtoggle" style="margin-top:0;margin-bottom:8px">
                 <span style="font-weight:700;font-size:12.5px;color:var(--brand)">Enforce GPS Geofence</span>
                 <label class="tgl-sw">
                   <input type="checkbox" id="attCfgEnforce" ${enforce ? "checked" : ""}>
+                  <span class="tgl-track"></span>
+                </label>
+              </div>
+              <div class="mod-subtoggle" style="margin-top:0;margin-bottom:9px">
+                <div>
+                  <div style="font-weight:700;font-size:12.5px;color:var(--brand)">Require Facial Verification for Attendance</div>
+                  <div class="muted" style="font-size:11px">Zero images stored · Turning OFF preserves saved face vectors</div>
+                </div>
+                <label class="tgl-sw">
+                  <input type="checkbox" id="attCfgFaceReq" ${reqFace ? "checked" : ""}>
                   <span class="tgl-track"></span>
                 </label>
               </div>
@@ -11646,6 +12600,9 @@ function renderAdminTab(el){
                 </label>
                 <label>Cutoff Time (IST)
                   <input type="time" id="attCfgCutoff" value="${esc(cutoff)}">
+                </label>
+                <label class="span2">Face Match Tolerance (0.35 strict – 0.70 lenient, default 0.55)
+                  <input type="number" step="0.01" min="0.30" max="0.80" id="attCfgFaceTol" value="${esc(faceTol)}">
                 </label>
               </div>
               <div style="display:flex;align-items:center;gap:8px;margin-top:9px;margin-bottom:8px;flex-wrap:wrap">
@@ -11983,14 +12940,21 @@ function renderAdminTab(el){
     const radEl = document.getElementById("attCfgRadius");
     const cutEl = document.getElementById("attCfgCutoff");
     const enfEl = document.getElementById("attCfgEnforce");
+    const faceReqEl = document.getElementById("attCfgFaceReq");
+    const faceTolEl = document.getElementById("attCfgFaceTol");
     if(latEl) obj.plantLat = Number(latEl.value || 0);
     if(lngEl) obj.plantLng = Number(lngEl.value || 0);
     if(radEl) obj.geofenceMeters = Math.max(10, Math.round(Number(radEl.value || 150)));
     if(cutEl && cutEl.value) obj.cutoffTimeIst = cutEl.value;
     if(enfEl) obj.enforceGeofence = !!enfEl.checked;
+    if(faceReqEl) obj.requireFacialVerification = !!faceReqEl.checked;
+    if(faceTolEl){
+      const tv = Number(faceTolEl.value || 0.55);
+      obj.faceMatchTolerance = Number(Math.max(0.30, Math.min(0.80, isFinite(tv) ? tv : 0.55)).toFixed(2));
+    }
     ta.value = JSON.stringify(obj, null, 2);
   };
-  ["attCfgLat", "attCfgLng", "attCfgRadius", "attCfgCutoff", "attCfgEnforce"].forEach(id => {
+  ["attCfgLat", "attCfgLng", "attCfgRadius", "attCfgCutoff", "attCfgEnforce", "attCfgFaceReq", "attCfgFaceTol"].forEach(id => {
     const node = document.getElementById(id);
     if(node){ node.oninput = syncAttCfgToJson; node.onchange = syncAttCfgToJson; }
   });
@@ -13566,7 +14530,7 @@ function getAiAnswer(query){
       partsEn.push(`Complaints: ${state.activeComplaintsCount} active (${state.urgentComplaintsCount} urgent).`);
       partsHi.push(`कंप्लेंट: ${state.activeComplaintsCount} एक्टिव (${state.urgentComplaintsCount} अर्जेंट)।`);
     }
-    if(isModuleEnabled("staff_attendance") && canReviewLeaves()){
+    if(isModuleEnabled("staff_attendance") && canViewAllAttendance()){
       partsEn.push(`Staff on duty: ${state.attendanceOnDutyCount}/${state.attendanceTotalStaff || 0}.`);
       partsHi.push(`ड्यूटी पर स्टाफ: ${state.attendanceOnDutyCount}/${state.attendanceTotalStaff || 0}।`);
     }
@@ -13608,7 +14572,7 @@ function getAiAnswer(query){
         goTab: null, labelEn: "", labelHi: ""
       };
     }
-    if(canReviewLeaves()){
+    if(canViewAllAttendance()){
       return {
         confident: false, source: "local",
         textEn: `Staff on duty today: ${state.attendanceOnDutyCount}/${state.attendanceTotalStaff || 0}. Open Attendance for full absent and on-leave list.`,
@@ -13800,7 +14764,7 @@ function getContextAiChips(mode){
     chips.push({q: isHi ? "अर्जेंट और ओपन कंप्लेंट बताओ" : "Urgent Complaints", lbl: isHi ? "अर्जेंट कंप्लेंट" : "Urgent Complaints"});
   }
   if(isModuleEnabled("staff_attendance")){
-    if(canReviewLeaves()){
+    if(canViewAllAttendance()){
       chips.push({q: isHi ? "आज कौन-कौन एब्सेंट या लीव पर है?" : "Who is Absent today?", lbl: isHi ? "कौन एब्सेंट है?" : "Who is Absent?"});
     } else {
       chips.push({q: isHi ? "मेरी आज की अटेंडेंस स्टेटस बताओ" : "My Attendance status today", lbl: isHi ? "मेरी अटेंडेंस" : "My Attendance"});
