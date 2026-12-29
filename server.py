@@ -72,12 +72,11 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-p9"
-APP_UPDATE_TITLE = "Privacy-First Facial Verification Attendance + Manager Approval Queue"
+APP_VERSION = "2026.12.29-p10"
+APP_UPDATE_TITLE = "Admin & Manager Face Approval Queue Everywhere"
 APP_UPDATE_NOTES = (
-    "• Added client-side 128-float facial verification for GPS attendance with zero face image storage.\n"
-    "• Added Staff Profile face registration and Manager/Admin approval queue for face profile updates.\n"
-    "• Added Admin toggle for Require Facial Verification and Match Tolerance inside GPS Attendance settings."
+    "• Explicitly enabled Face Update Approval for both Admin and Manager across Home alert banner, Members tab, Notifications, and Attendance tab.\n"
+    "• Updated all Face Update status labels and notifications to reflect Admin / Manager approval."
 )
 
 NOTICE_CATEGORIES = ("Factory Circular", "Overtime Instruction", "Safety Alert", "Holiday Notice", "General")
@@ -3369,7 +3368,7 @@ def api_active_modules():
     if flags.get("plant_complaints"):
         cmp_active, cmp_urgent = _get_complaints_quick_counts()
     pending_face_updates = 0
-    if _is_admin_or_manager_role(data, actor):
+    if _can_review_face_updates(data, actor):
         pending_face_updates = _get_pending_face_updates_count()
     my_face_prof = _get_user_face_profile(actor.get("id", ""))
     counts = {
@@ -4480,6 +4479,15 @@ def _get_user_active_face_vector(user_id):
     return None if err else vec
 
 
+def _can_review_face_updates(data, actor):
+    """Explicitly allow both Admin and Manager roles to review and approve/reject face profile updates."""
+    if not isinstance(actor, dict):
+        return False
+    if str(actor.get("role", "") or "").strip().lower() == "admin":
+        return True
+    return _is_admin_or_manager_role(data, actor)
+
+
 def _get_pending_face_updates_count():
     with get_conn() as conn:
         row = conn.execute(
@@ -4501,7 +4509,7 @@ def api_face_profile():
         "profile": prof,
         "requireFacialVerification": cfg["requireFacialVerification"],
         "faceMatchTolerance": cfg["faceMatchTolerance"],
-        "canReviewFaceUpdates": _is_admin_or_manager_role(data, actor),
+        "canReviewFaceUpdates": _can_review_face_updates(data, actor),
     })
 
 
@@ -4631,8 +4639,8 @@ def api_face_requests():
     actor = _get_current_user(data)
     if not actor:
         return jsonify({"error": "Authentication required."}), 401
-    if not _is_admin_or_manager_role(data, actor):
-        return jsonify({"error": "Only Manager or Admin can review face update requests"}), 403
+    if not _can_review_face_updates(data, actor):
+        return jsonify({"error": "Only Admin or Manager can review face update requests"}), 403
 
     staff_by_uid = {s["user_id"]: s for s in _get_plant_staff_list(data)}
     with get_conn() as conn:
@@ -4667,8 +4675,8 @@ def api_face_review_request(target_user_id):
     actor = _get_current_user(data)
     if not actor:
         return jsonify({"error": "Authentication required."}), 401
-    if not _is_admin_or_manager_role(data, actor):
-        return jsonify({"error": "Only Manager or Admin can review face update requests"}), 403
+    if not _can_review_face_updates(data, actor):
+        return jsonify({"error": "Only Admin or Manager can review face update requests"}), 403
 
     body = request.get_json(silent=True) or {}
     raw_dec = str(body.get("decision") or body.get("status") or "").strip().lower()
@@ -4803,7 +4811,7 @@ def api_attendance_today():
     my_rec = next((r for r in records if r["user_id"] == my_uid), None)
     my_history = _get_my_attendance_history(my_uid, 30)
     my_face_prof = _get_user_face_profile(my_uid)
-    can_review_face = _is_admin_or_manager_role(data, actor)
+    can_review_face = _can_review_face_updates(data, actor)
     pending_face_cnt = _get_pending_face_updates_count() if can_review_face else 0
 
     if not can_view_all:

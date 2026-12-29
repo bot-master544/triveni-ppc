@@ -3863,7 +3863,7 @@ ${esc(n.by)} · ${esc(n.date)} ${esc(n.at)}</div>
                 <div class="item-right">
                   ${(n.type==="member_reg" && canApproveMembers() && !showingHistory) ? `<button type="button" class="ok sm" data-nf-review="${esc(n.id)}">Review →</button>` : ""}
                   ${(n.type==="leave_req" && canReviewLeaves() && isModuleEnabled("staff_leave") && !showingHistory) ? `<button type="button" class="ok sm" data-nf-leave="${esc(n.id)}">Review →</button>` : ""}
-                  ${(n.type==="face_req" && canReviewLeaves() && isModuleEnabled("staff_attendance") && !showingHistory) ? `<button type="button" class="ok sm" data-nf-face="${esc(n.id)}">Review →</button>` : ""}
+                  ${(n.type==="face_req" && canReviewFaceUpdates() && !showingHistory) ? `<button type="button" class="ok sm" data-nf-face="${esc(n.id)}">Review →</button>` : ""}
                   ${!showingHistory ? `<button type="button" class="sm" data-nf-read="${esc(n.id)}" title="Move to History">✓ Read</button>` : `<button type="button" class="bad sm" data-nf-del="${esc(n.id)}" title="Delete from History">✕</button>`}
                 </div>
               </div>
@@ -3901,9 +3901,13 @@ ${esc(n.by)} · ${esc(n.date)} ${esc(n.at)}</div>
     b.onclick = () => {
       markNotifRead(b.dataset.nfFace);
       bg.remove();
-      state.attendanceSubTab = "face_requests";
       state.faceRequestsLoaded = false;
-      state.tab = "attendance";
+      if(isModuleEnabled("staff_attendance")){
+        state.attendanceSubTab = "face_requests";
+        state.tab = "attendance";
+      } else {
+        state.tab = "members";
+      }
       render();
     };
   });
@@ -4775,12 +4779,12 @@ function fetchMyFaceProfile(cb){
 }
 
 function fetchFaceUpdateRequests(silent=false){
-  if(!state.user || !canReviewLeaves()) return;
+  if(!state.user || !canReviewFaceUpdates()) return;
   if(location.protocol === "file:"){ state.faceRequestsLoaded = true; state.faceRequestsLoading = false; return; }
   if(state.faceRequestsLoading) return;
   state.faceRequestsLoading = true;
   state.faceRequestsErr = "";
-  if(!silent && state.tab === "attendance") render();
+  if(!silent && (state.tab === "attendance" || state.tab === "members")) render();
   fetch("/api/face/requests", {cache:"no-store"})
     .then(r => r.json().then(j => ({ok: r.ok, j})))
     .then(({ok, j}) => {
@@ -4792,12 +4796,12 @@ function fetchFaceUpdateRequests(silent=false){
         state.pendingFaceUpdatesCount = state.faceRequests.length;
         state.faceRequestsLoaded = true;
       }
-      if(state.tab === "attendance" && !isUserTyping()) render();
+      if((state.tab === "attendance" || state.tab === "members") && !isUserTyping()) render();
     })
     .catch(() => {
       state.faceRequestsLoading = false;
       state.faceRequestsErr = "Server unreachable. Check internet connection.";
-      if(state.tab === "attendance" && !isUserTyping()) render();
+      if((state.tab === "attendance" || state.tab === "members") && !isUserTyping()) render();
     });
 }
 
@@ -4981,6 +4985,10 @@ const LEAVE_TYPES = ["Casual", "Sick", "Emergency", "Half-Day"];
 
 function canReviewLeaves(){
   return isAdminOrManagerUser(state.user);
+}
+
+function canReviewFaceUpdates(){
+  return isAdmin() || isAdminOrManagerUser(state.user);
 }
 
 function getMaintenanceStaffOptions(){
@@ -5874,8 +5882,8 @@ function openMyProfileModal(){
       actEl.innerHTML = `<button type="button" class="sm" id="btnMpFaceUpdate">${appIcon("face", 15)}<span>Request Face Update</span></button>`;
     } else if(st === "update_pending"){
       badgeEl.className = "pill warn";
-      badgeEl.textContent = "Update Pending Manager Approval";
-      metaEl.textContent = `Requested ${p.pending_requested_at_ist ? shortTimeLabel(p.pending_requested_at_ist) : "recently"}. Your existing active face stays active for attendance until approved.`;
+      badgeEl.textContent = "Update Pending Admin / Manager Approval";
+      metaEl.textContent = `Requested ${p.pending_requested_at_ist ? shortTimeLabel(p.pending_requested_at_ist) : "recently"}. Your existing active face stays active for attendance until approved by Admin or Manager.`;
       actEl.innerHTML = `<button type="button" class="sm" id="btnMpFaceUpdate">${appIcon("face", 15)}<span>Re-Scan Pending Update</span></button>`;
     } else {
       badgeEl.className = "pill bad";
@@ -5912,7 +5920,7 @@ function openMyProfileModal(){
               fetchActiveModules();
               haptic("success");
               if(j.mode === "update_pending"){
-                notify("ok", "Face update submitted for Manager approval");
+                notify("ok", "Face update submitted for Admin / Manager approval");
               } else {
                 notify("ok", "Face registered! Ready for attendance verification");
               }
@@ -7367,6 +7375,12 @@ function renderHomeTab(el){
         <span class="pill warn">Review</span>
       </div>
     ` : ""}
+    ${(canReviewFaceUpdates() && state.pendingFaceUpdatesCount > 0) ? `
+      <div class="toast warn no-print" style="cursor:pointer" id="btnHomeFaceQueue">
+        <span>${state.pendingFaceUpdatesCount} pending face update approval(s)</span>
+        <span class="pill warn">Review</span>
+      </div>
+    ` : ""}
     ${(state.offlineQueue && state.offlineQueue.length) ? `
       <div class="toast warn no-print">
         <span>${state.offlineQueue.length} offline report(s) waiting to sync</span>
@@ -7435,6 +7449,18 @@ function renderHomeTab(el){
   }
   if(document.getElementById("btnHomeCmpActive")){
     document.getElementById("btnHomeCmpActive").onclick = () => { state.complaintsSubTab = "active"; state.tab = "complaints"; render(); };
+  }
+  if(document.getElementById("btnHomeFaceQueue")){
+    document.getElementById("btnHomeFaceQueue").onclick = () => {
+      state.faceRequestsLoaded = false;
+      if(isModuleEnabled("staff_attendance")){
+        state.attendanceSubTab = "face_requests";
+        state.tab = "attendance";
+      } else {
+        state.tab = "members";
+      }
+      render();
+    };
   }
   if(document.getElementById("btnHomeAttPunch")){
     document.getElementById("btnHomeAttPunch").onclick = () => { state.attendanceSubTab = "punch"; state.tab = "attendance"; render(); };
@@ -9005,6 +9031,11 @@ function renderMembersTab(el){
   const roles = (isAdmin() ? allRolesSorted : allRolesSorted.filter(r => r.key !== "admin")).map(r => [r.key, `${r.name} (L${r.level})`]);
 
   const pendingUsers = state.users.filter(u => u.pending);
+  const canFaceRev = canReviewFaceUpdates();
+  if(canFaceRev && !state.faceRequestsLoaded && !state.faceRequestsLoading){
+    fetchFaceUpdateRequests(true);
+  }
+  const faceReqs = Array.isArray(state.faceRequests) ? state.faceRequests : [];
   /* Hide Admin account row from non-admin users so Admin info stays private */
   const visibleUsers = (isAdmin() ? state.users : state.users.filter(u => u.role !== "admin")).filter(u => !u.pending);
 
@@ -9060,6 +9091,33 @@ function renderMembersTab(el){
       </div>
     ` : ""}
 
+    ${canFaceRev ? `
+      <div class="card" style="border-left:4px solid var(--teal)">
+        <div class="card-hd">
+          <h2 style="display:flex;align-items:center;gap:6px">${appIcon("face", 17)}<span>Face Update Requests (${faceReqs.length})</span></h2>
+          <button type="button" class="sm" id="btnRefreshFaceReqs">↻ Refresh</button>
+        </div>
+        ${state.faceRequestsLoading ? `<div class="muted">Loading face update requests...</div>` : ""}
+        ${state.faceRequestsErr ? `<div class="toast err" style="margin-bottom:8px"><span>${esc(state.faceRequestsErr)}</span></div>` : ""}
+        ${faceReqs.length ? `
+          <div class="item-list">
+            ${faceReqs.map(fq => `
+              <div class="item-row">
+                <div class="item-main">
+                  <div class="item-title">${esc(fq.staff_name)} <span class="pill teal">${esc(fq.department)}</span></div>
+                  <div class="item-meta">Requested: <b>${esc(fq.pending_requested_at_ist || "—")}</b> · Zero photo stored (128-float vector update)</div>
+                </div>
+                <div class="item-right">
+                  <button type="button" class="ok sm" data-mb-face-app="${esc(fq.user_id)}">Approve</button>
+                  <button type="button" class="bad sm" data-mb-face-rej="${esc(fq.user_id)}">Reject</button>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        ` : `<div class="muted">No pending face update requests right now.</div>`}
+      </div>
+    ` : ""}
+
     ${canModifyMembers() ? `
       <div class="card">
         <div class="card-hd"><h2>Add Member</h2></div>
@@ -9106,6 +9164,62 @@ function renderMembersTab(el){
         </div>
       </div>
     ` : ""}`;
+
+  if(canFaceRev){
+    const rfBtn = document.getElementById("btnRefreshFaceReqs");
+    if(rfBtn) rfBtn.onclick = () => { state.faceRequestsLoaded = false; fetchFaceUpdateRequests(false); };
+    el.querySelectorAll("[data-mb-face-app]").forEach(btn => {
+      btn.onclick = () => {
+        const targetUid = btn.dataset.mbFaceApp;
+        btn.disabled = true; btn.innerHTML = btnSpinnerHtml("Approving...");
+        fetch(`/api/face/requests/${encodeURIComponent(targetUid)}/review`, {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({decision: "approve"})
+        })
+          .then(r => r.json().then(j => ({ok: r.ok, j})))
+          .then(({ok, j}) => {
+            if(!ok){
+              btn.disabled = false; btn.textContent = "Approve";
+              notify("err", (j && j.error) || "Could not approve face update.");
+              return;
+            }
+            state.faceRequestsLoaded = false;
+            fetchFaceUpdateRequests(true);
+            fetchActiveModules();
+            haptic("success");
+            notify("ok", "Face profile update approved");
+          })
+          .catch(() => { btn.disabled = false; btn.textContent = "Approve"; notify("err", "Server unreachable."); });
+      };
+    });
+    el.querySelectorAll("[data-mb-face-rej]").forEach(btn => {
+      btn.onclick = () => {
+        const targetUid = btn.dataset.mbFaceRej;
+        const remark = prompt("Reason for rejecting face update (optional):", "");
+        if(remark === null) return;
+        btn.disabled = true; btn.innerHTML = btnSpinnerHtml("Rejecting...");
+        fetch(`/api/face/requests/${encodeURIComponent(targetUid)}/review`, {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({decision: "reject", remark: remark.trim()})
+        })
+          .then(r => r.json().then(j => ({ok: r.ok, j})))
+          .then(({ok, j}) => {
+            if(!ok){
+              btn.disabled = false; btn.textContent = "Reject";
+              notify("err", (j && j.error) || "Could not reject face update.");
+              return;
+            }
+            state.faceRequestsLoaded = false;
+            fetchFaceUpdateRequests(true);
+            fetchActiveModules();
+            notify("warn", "Face update rejected — old face stays active");
+          })
+          .catch(() => { btn.disabled = false; btn.textContent = "Reject"; notify("err", "Server unreachable."); });
+      };
+    });
+  }
 
   if(canApproveMembers() && document.getElementById("btnRefreshOtps")){
     const loadPendingOtps = (manual) => {
@@ -10414,7 +10528,7 @@ function renderAttendanceTab(el){
   if(!state.attendanceLoaded && !state.attendanceLoading) fetchAttendance(true, state.attendanceDate);
   const ad = state.attendanceData || {};
   const canSeeAll = canViewAllAttendance() && ad.canViewAll !== false;
-  const canReviewFace = canReviewLeaves();
+  const canReviewFace = canReviewFaceUpdates();
   const validSubs = canSeeAll
     ? ["punch", "absent", "directory", ...(canReviewFace ? ["face_requests"] : [])]
     : ["my"];
@@ -10476,7 +10590,7 @@ function renderAttendanceTab(el){
     ` : ""}
     ${myFace.face_status === "update_pending" ? `
       <div class="toast warn no-print" style="margin-bottom:10px">
-        <span>Face Update Pending Manager Approval — your existing saved face remains active for attendance.</span>
+        <span>Face Update Pending Admin / Manager Approval — your existing saved face remains active for attendance.</span>
       </div>
     ` : ""}
     ${(!cfg.coordsConfigured && cfg.enforceGeofence) ? `<div class="toast warn" style="margin-bottom:10px"><span>Plant GPS coordinates not set in Admin Settings.</span></div>` : ""}
