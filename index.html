@@ -1504,7 +1504,7 @@ input[readonly]{background:rgba(15,35,58,.75)!important;color:#94adc7!important}
 input::placeholder,textarea::placeholder{color:#7f9ab8!important;opacity:1}
 select option{background:#0c233c;color:#f1f5f9}
 
-button:not(.teal):not(.primary):not(.ok):not(.bad):not(.top-icon-btn):not(.bnav-btn):not(.link-btn):not(.more-tile):not(.prof-item):not(.ai-lang-btn):not(.shop-tab-btn):not(.subtab-btn):not(.bnav-btn){
+button:not(.teal):not(.primary):not(.ok):not(.bad):not(.top-icon-btn):not(.bnav-btn):not(.link-btn):not(.more-tile):not(.prof-item):not(.ai-lang-btn):not(.shop-tab-btn):not(.subtab-btn){
   background:var(--card-elev);
   border:1px solid var(--line-strong);
   color:var(--text);
@@ -1751,7 +1751,7 @@ table.mx-tbl td.mx-lot,table.mx-tbl td.mx-mod{color:#f8fafc}
 .prod-wip-pill{
   display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;
   border-radius:999px;background:var(--badge-cyan-bg);border:1px solid rgba(34,211,238,.35);
-  color:#22d3ee;font-size:12px;font-weight:700;cursor:pointer;
+  color:var(--badge-cyan-fg);font-size:12px;font-weight:700;cursor:pointer;
 }
 .prod-wip-pill.active{background:#0891b2;border-color:#22d3ee;color:#fff}
 
@@ -2677,7 +2677,7 @@ let state = {
   attendanceGpsMsg: "",
   attendanceGpsErr: "",
   attendanceOverrideDraft: {userId:"", status:"Present", workDate:todayISO(), checkIn:"", checkOut:"", remark:""},
-  leavesSubTab: "apply",
+  leavesSubTab: "history",
   leavesData: null,
   leavesLoaded: false,
   leavesLoading: false,
@@ -2706,7 +2706,7 @@ let state = {
   qcErr: "",
   pendingQcCount: 0,
   qcDraft: {defectType:"Paint Flaw", department:"Powder Coating", model:"", qty:1, remarks:"", photo:"", photoKb:0},
-  dtSubTab: "log",
+  dtSubTab: "open",
   dtData: null,
   dtLoaded: false,
   dtLoading: false,
@@ -3168,8 +3168,7 @@ function openMandatoryLineModal(){
   bg.querySelector("#btnLineLogout").onclick = () => {
     bg.remove();
     if(location.protocol !== "file:") fetch("/api/auth/logout", {method:"POST"}).catch(()=>{});
-    state.user = null; state.authMode = "choice";
-    try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){}
+    resetSessionState("choice");
     render();
   };
 
@@ -3642,7 +3641,7 @@ function buildPayload(){
 }
 
 function isUserTyping(){
-  if(document.querySelector(".modal-bg")) return true;
+  if(document.querySelector(".modal-bg, .sheet-bg, .ai-modal-bg, .photo-lightbox")) return true;
   const a = document.activeElement;
   if(!a) return false;
   const tag = (a.tagName || "").toUpperCase();
@@ -3772,6 +3771,67 @@ function clearRegDraft(){
   try{ sessionStorage.removeItem(REG_DRAFT_KEY); }catch(e){}
 }
 
+function resetSessionState(nextAuthMode="choice"){
+  state.user = null;
+  state.authMode = nextAuthMode || "choice";
+  state.tab = "home";
+  state.prevTab = "";
+  state.menuOpen = false;
+  state.profileMenuOpen = false;
+  state.toast = null;
+  state.serverVer = -1;
+  state.pendingOtps = [];
+  state.adminModules = [];
+  state.adminModuleAudit = [];
+  state.adminModulesLoaded = false;
+  state.adminModulesLoading = false;
+  state.complaints = [];
+  state.complaintsStaff = [];
+  state.complaintsLoaded = false;
+  state.complaintsLoading = false;
+  state.activeComplaintsCount = 0;
+  state.urgentComplaintsCount = 0;
+  state.closedComplaintsCount = 0;
+  state.attendanceData = null;
+  state.attendanceLoaded = false;
+  state.attendanceLoading = false;
+  state.attendanceOnDutyCount = 0;
+  state.attendanceTotalStaff = 0;
+  state.attendanceGpsBusy = false;
+  state.attendanceGpsMsg = "";
+  state.attendanceGpsErr = "";
+  state.leavesData = null;
+  state.leavesLoaded = false;
+  state.leavesLoading = false;
+  state.pendingLeavesCount = 0;
+  state.wipData = null;
+  state.wipLoaded = false;
+  state.wipLoading = false;
+  state.pendingWipCount = 0;
+  state.backupData = null;
+  state.backupLoaded = false;
+  state.backupLoading = false;
+  state.needsBackupCount = 0;
+  state.qcData = null;
+  state.qcLoaded = false;
+  state.qcLoading = false;
+  state.pendingQcCount = 0;
+  state.dtData = null;
+  state.dtLoaded = false;
+  state.dtLoading = false;
+  state.openDowntimeCount = 0;
+  state.shData = null;
+  state.shLoaded = false;
+  state.shLoading = false;
+  state.todayHandoversCount = 0;
+  state.ntData = null;
+  state.ntLoaded = false;
+  state.ntLoading = false;
+  state.unreadNoticesCount = 0;
+  _initialSyncDone = false;
+  try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){}
+}
+
 function syncFromServer(forceFull){
   if(!window.fetch || location.protocol === "file:"){
     state.online = false;
@@ -3786,9 +3846,7 @@ function syncFromServer(forceFull){
       const wasOnline = state.online;
       state.online = true;
       if(j.authenticated === false && state.user){
-        state.user = null;
-        state.authMode = "login";
-        try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){}
+        resetSessionState("login");
         if(!isUserTyping()) render();
         return;
       }
@@ -4143,13 +4201,6 @@ function fetchComplaints(silent=false){
     });
 }
 
-setInterval(() => {
-  if(!state.user || state.tab !== "complaints") return;
-  document.querySelectorAll("[data-elapsed-ts]").forEach(el => {
-    el.textContent = formatElapsedTime(el.dataset.elapsedTs, el.dataset.elapsedSt);
-  });
-}, 30000);
-
 /* Geolocation Staff Attendance Helpers */
 const ATTENDANCE_STATUSES = ["Present", "Absent", "Late", "Half-Day", "On Leave"];
 
@@ -4264,10 +4315,13 @@ function canReviewLeaves(){
 function calcLeaveDays(leaveType, fromDate, toDate){
   if(leaveType === "Half-Day") return 0.5;
   if(!fromDate || !toDate) return 0;
-  const d1 = new Date(fromDate + "T00:00:00");
-  const d2 = new Date(toDate + "T00:00:00");
-  if(isNaN(d1.getTime()) || isNaN(d2.getTime()) || d2 < d1) return 0;
-  return Math.round((d2 - d1) / 86400000) + 1;
+  const p1 = String(fromDate).slice(0, 10).split("-").map(Number);
+  const p2 = String(toDate).slice(0, 10).split("-").map(Number);
+  if(p1.length !== 3 || p2.length !== 3 || p1.some(isNaN) || p2.some(isNaN)) return 0;
+  const t1 = Date.UTC(p1[0], p1[1] - 1, p1[2]);
+  const t2 = Date.UTC(p2[0], p2[1] - 1, p2[2]);
+  if(t2 < t1) return 0;
+  return Math.round((t2 - t1) / 86400000) + 1;
 }
 
 function leaveStatusPillClass(st){
@@ -4600,12 +4654,17 @@ function loadState(){
       .catch(() => syncFromServer(true));
   }
   setInterval(() => { if(state.user) syncFromServer(false); }, 6000);
+  setInterval(() => { if(state.user && !document.hidden) fetchActiveModules(); }, 30000);
   document.addEventListener("visibilitychange", () => {
-    if(!document.hidden && state.user) syncFromServer(false);
+    if(!document.hidden && state.user){
+      syncFromServer(false);
+      fetchActiveModules();
+    }
   });
   window.addEventListener("online", () => {
     flushOfflineQueue();
     syncFromServer(false);
+    fetchActiveModules();
   });
 }
 
@@ -6183,9 +6242,7 @@ function render(){
       aiStopSpeak(); aiStopListen(); state.tourStep = -1;
       const tb = document.querySelector(".tour-bar"); if(tb) tb.remove();
       if(location.protocol !== "file:") fetch("/api/auth/logout", {method:"POST"}).catch(()=>{});
-      state.user = null; state.authMode = "choice";
-      try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){}
-      state.menuOpen = false; state.profileMenuOpen = false; state.toast = null;
+      resetSessionState("choice");
       render();
     };
   }
@@ -6401,7 +6458,7 @@ function renderHomeTab(el){
           ${modIconBadge("notices", un ? "rose" : "violet", 20)}
           <div class="cmd-card-meta">
             <div class="cmd-card-lbl">Notices</div>
-            <div class="cmd-card-val" style="color:${un ? "var(--bad)" : "#f8fafc"}">${un ? un + " Unread" : "All Seen"}</div>
+            <div class="cmd-card-val" style="color:${un ? "var(--bad)" : "var(--brand)"}">${un ? un + " Unread" : "All Seen"}</div>
             <div class="cmd-card-sub">Plant circulars</div>
           </div>
         </div>
@@ -6498,7 +6555,7 @@ function renderHomeTab(el){
               <div class="home-flow-l">
                 ${modIconBadge(s.key, isBn ? "rose" : s.accent, 19)}
                 <div>
-                  <div style="font-weight:700;font-size:13.5px;color:#f8fafc">${esc(s.name)}</div>
+                  <div style="font-weight:700;font-size:13.5px;color:var(--brand)">${esc(s.name)}</div>
                   <div class="muted" style="font-size:11.5px">Done B ${s.doneB} · D ${s.doneD}</div>
                 </div>
               </div>
@@ -8224,7 +8281,7 @@ function renderMembersTab(el){
         })
         .catch(() => {});
     };
-    document.getElementById("btnRefreshOtps").onclick = () => loadPendingOtps(true);
+    if(document.getElementById("btnRefreshOtps")) document.getElementById("btnRefreshOtps").onclick = () => loadPendingOtps(true);
     el.querySelectorAll("[data-tg-otp-uid]").forEach(btn => {
       btn.onclick = () => {
         const lid = btn.dataset.tgOtpUid;
@@ -8714,16 +8771,16 @@ function renderReportsTab(el){
       </div>
     ` : ""}`;
 
-  document.getElementById("rpShop").onchange = e => { state.reportShop = e.target.value; render(); };
-  document.getElementById("rpMetric").onchange = e => { state.reportMetric = e.target.value; render(); };
-  document.getElementById("rpMode").onchange = e => { state.reportMode = e.target.value; render(); };
-  document.getElementById("rpDatePick").onchange = e => {
+  if(document.getElementById("rpShop")) document.getElementById("rpShop").onchange = e => { state.reportShop = e.target.value; render(); };
+  if(document.getElementById("rpMetric")) document.getElementById("rpMetric").onchange = e => { state.reportMetric = e.target.value; render(); };
+  if(document.getElementById("rpMode")) document.getElementById("rpMode").onchange = e => { state.reportMode = e.target.value; render(); };
+  if(document.getElementById("rpDatePick")) document.getElementById("rpDatePick").onchange = e => {
     if(state.reportMode === "weekly") state.reportWeekEnd = e.target.value || todayISO();
     else state.reportMonth = e.target.value || todayISO().slice(0,7);
     render();
   };
-  document.getElementById("btnOpenRepPdf").onclick = () => openPeriodPrint(state.reportMode);
-  document.getElementById("btnDlRepCsv").onclick = () => downloadMatrixReportCsv(state.reportMode);
+  if(document.getElementById("btnOpenRepPdf")) document.getElementById("btnOpenRepPdf").onclick = () => openPeriodPrint(state.reportMode);
+  if(document.getElementById("btnDlRepCsv")) document.getElementById("btnDlRepCsv").onclick = () => downloadMatrixReportCsv(state.reportMode);
   wireSubmissionActions(el);
 }
 
@@ -9223,8 +9280,8 @@ function renderComplaintsTab(el){
   el.querySelectorAll("[data-cmptab]").forEach(b => {
     b.onclick = () => { state.complaintsSubTab = b.dataset.cmptab; render(); };
   });
-  document.getElementById("btnNewComplaint").onclick = () => openRaiseComplaintSheet();
-  document.getElementById("btnToggleCmpFlt").onclick = () => { state.showCmpFilters = !state.showCmpFilters; render(); };
+  if(document.getElementById("btnNewComplaint")) document.getElementById("btnNewComplaint").onclick = () => openRaiseComplaintSheet();
+  if(document.getElementById("btnToggleCmpFlt")) document.getElementById("btnToggleCmpFlt").onclick = () => { state.showCmpFilters = !state.showCmpFilters; render(); };
 
   if(state.showCmpFilters){
     const bindFlt = (id, key) => {
@@ -9511,12 +9568,12 @@ function renderAttendanceTab(el){
       window.location.href = "/api/attendance/export.csv?month=" + encodeURIComponent(m);
     };
   }
-  document.getElementById("attDatePicker").onchange = e => {
+  if(document.getElementById("attDatePicker")) document.getElementById("attDatePicker").onchange = e => {
     state.attendanceDate = e.target.value || todayISO();
     state.attendanceLoaded = false;
     fetchAttendance(false, state.attendanceDate);
   };
-  document.getElementById("attDeptSel").onchange = e => {
+  if(document.getElementById("attDeptSel")) document.getElementById("attDeptSel").onchange = e => {
     state.attendanceDeptFilter = e.target.value;
     render();
   };
@@ -9807,7 +9864,7 @@ function renderLeavesTab(el){
   el.querySelectorAll("[data-lvtab]").forEach(b => {
     b.onclick = () => { state.leavesSubTab = b.dataset.lvtab; render(); };
   });
-  document.getElementById("btnNewLeave").onclick = () => openApplyLeaveSheet();
+  if(document.getElementById("btnNewLeave")) document.getElementById("btnNewLeave").onclick = () => openApplyLeaveSheet();
   el.querySelectorAll("[data-open-lv]").forEach(card => {
     card.onclick = () => {
       const lv = list.find(x => String(x.id) === String(card.dataset.openLv));
@@ -9997,6 +10054,7 @@ function renderWipTab(el){
           state.wipSubTab = "pending";
           state.wipLoaded = false;
           fetchWipHandovers(true);
+          fetchActiveModules();
           render();
           showSubmitPopup("WIP Handover Logged!", `${route} · ${mdl}`, `${qty} units waiting confirmation`);
         })
@@ -10198,10 +10256,10 @@ function renderBackupTab(el){
 
   if(sub === "ownership" && document.getElementById("btnSaveOwn")){
     const dr = state.backupOwnDraft;
-    document.getElementById("ownShop").onchange = e => { dr.shopName = e.target.value; };
-    document.getElementById("ownLine").oninput = e => { dr.lineName = e.target.value; };
-    document.getElementById("ownShift").onchange = e => { dr.shiftName = e.target.value; };
-    document.getElementById("ownStaff").onchange = e => { dr.primaryStaffId = e.target.value; };
+    if(document.getElementById("ownShop")) document.getElementById("ownShop").onchange = e => { dr.shopName = e.target.value; };
+    if(document.getElementById("ownLine")) document.getElementById("ownLine").oninput = e => { dr.lineName = e.target.value; };
+    if(document.getElementById("ownShift")) document.getElementById("ownShift").onchange = e => { dr.shiftName = e.target.value; };
+    if(document.getElementById("ownStaff")) document.getElementById("ownStaff").onchange = e => { dr.primaryStaffId = e.target.value; };
     document.getElementById("btnSaveOwn").onclick = () => {
       const errEl = document.getElementById("ownErr");
       errEl.textContent = "";
@@ -10556,7 +10614,7 @@ function renderQcTab(el){
   el.querySelectorAll("[data-qctab]").forEach(b => {
     b.onclick = () => { state.qcSubTab = b.dataset.qctab; render(); };
   });
-  document.getElementById("btnNewQc").onclick = () => openLogQcSheet();
+  if(document.getElementById("btnNewQc")) document.getElementById("btnNewQc").onclick = () => openLogQcSheet();
   el.querySelectorAll("[data-open-qc]").forEach(card => {
     card.onclick = () => {
       const item = list.find(x => String(x.id) === String(card.dataset.openQc));
@@ -10798,7 +10856,7 @@ function renderDowntimeTab(el){
   el.querySelectorAll("[data-dttab]").forEach(b => {
     b.onclick = () => { state.dtSubTab = b.dataset.dttab; render(); };
   });
-  document.getElementById("btnNewDt").onclick = () => openLogDowntimeSheet();
+  if(document.getElementById("btnNewDt")) document.getElementById("btnNewDt").onclick = () => openLogDowntimeSheet();
   el.querySelectorAll("[data-open-dt]").forEach(card => {
     card.onclick = () => {
       const item = list.find(x => String(x.id) === String(card.dataset.openDt));
@@ -10974,11 +11032,11 @@ function renderShiftHandoverTab(el){
       </div>
     ` : emptyStateHtml("handover", "No shift handovers yet", "Tap + New at end of shift to pass notes")}`;
 
-  document.getElementById("btnNewSh").onclick = () => openNewShiftHandoverSheet();
-  document.getElementById("btnToggleShFlt").onclick = () => { state.showShFilters = !state.showShFilters; render(); };
+  if(document.getElementById("btnNewSh")) document.getElementById("btnNewSh").onclick = () => openNewShiftHandoverSheet();
+  if(document.getElementById("btnToggleShFlt")) document.getElementById("btnToggleShFlt").onclick = () => { state.showShFilters = !state.showShFilters; render(); };
   if(state.showShFilters){
-    document.getElementById("shFiltDept").onchange = e => { state.shFilterDept = e.target.value; state.shLoaded = false; fetchShiftHandovers(false); };
-    document.getElementById("shFiltDate").onchange = e => { state.shFilterDate = e.target.value; state.shLoaded = false; fetchShiftHandovers(false); };
+    if(document.getElementById("shFiltDept")) document.getElementById("shFiltDept").onchange = e => { state.shFilterDept = e.target.value; state.shLoaded = false; fetchShiftHandovers(false); };
+    if(document.getElementById("shFiltDate")) document.getElementById("shFiltDate").onchange = e => { state.shFilterDate = e.target.value; state.shLoaded = false; fetchShiftHandovers(false); };
     if(document.getElementById("btnClearShFlt")){
       document.getElementById("btnClearShFlt").onclick = () => {
         state.shFilterDept = ""; state.shFilterDate = ""; state.shLoaded = false; fetchShiftHandovers(false);
@@ -11299,7 +11357,7 @@ function renderAdminTab(el){
             }catch(e){}
             advInner = `
               <div class="mod-subtoggle" style="margin-top:0;margin-bottom:8px">
-                <span style="font-weight:700;font-size:12.5px;color:#f8fafc">Require Before &amp; After Photos</span>
+                <span style="font-weight:700;font-size:12.5px;color:var(--brand)">Require Before &amp; After Photos</span>
                 <label class="tgl-sw">
                   <input type="checkbox" id="subTglMandatoryPhotos" ${reqPh ? "checked" : ""}>
                   <span class="tgl-track"></span>
@@ -11315,7 +11373,7 @@ function renderAdminTab(el){
             const enforce = cfg.enforceGeofence !== false;
             advInner = `
               <div class="mod-subtoggle" style="margin-top:0;margin-bottom:9px">
-                <span style="font-weight:700;font-size:12.5px;color:#f8fafc">Enforce GPS Geofence</span>
+                <span style="font-weight:700;font-size:12.5px;color:var(--brand)">Enforce GPS Geofence</span>
                 <label class="tgl-sw">
                   <input type="checkbox" id="attCfgEnforce" ${enforce ? "checked" : ""}>
                   <span class="tgl-track"></span>
@@ -12155,7 +12213,7 @@ function renderAdminTab(el){
 }
 
 
-/* === GURU — HYBRID LOCAL-FIRST + GOOGLE AI STUDIO (GEMINI FREE) VOICE ASSISTANT === */
+/* === VANI — HYBRID LOCAL-FIRST + GOOGLE AI STUDIO (GEMINI FREE) VOICE ASSISTANT === */
 let _aiVoices = [];
 let _aiSpeakGen = 0;
 let _aiSpeakTimer = null;
@@ -14007,11 +14065,17 @@ function initAndroidBackHandler(){
       return;
     }
 
+    const lightbox = document.querySelector(".photo-lightbox");
+    if(lightbox){ lightbox.remove(); keepInApp(); return; }
+
     const submitPop = document.querySelector(".submit-pop-bg");
     if(submitPop){ submitPop.remove(); keepInApp(); return; }
 
     const aiModal = document.querySelector(".ai-modal-bg");
     if(aiModal){ aiStopSpeak(); aiStopListen(); aiModal.remove(); keepInApp(); return; }
+
+    const sheet = document.querySelector(".sheet-bg");
+    if(sheet){ sheet.remove(); keepInApp(); return; }
 
     const anyModal = document.querySelector(".notif-modal-bg, .modal-bg");
     if(anyModal){ anyModal.remove(); render(); keepInApp(); return; }
@@ -14066,14 +14130,6 @@ function initAndroidBackHandler(){
     }
     _lastBackExitAt = now;
     notify("warn", "Press back again to exit app");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      if(state.toast && state.toast.text === "Press back again to exit app"){
-        state.toast = null;
-        if(!isUserTyping()) render();
-      }
-    }, 2000);
-    render();
     keepInApp();
   });
 }

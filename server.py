@@ -45,8 +45,8 @@ ALLOWED_PATHS = {"ppc/state", "ppc_v8/state", "ppc_v7/state", "ppc_v6/state", "a
 MAX_BACKUPS = 14
 OTP_TTL_SECONDS = 600  # 10 minutes
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
-GEMINI_CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-helium", "gemini-3.8-flash", "gemini-2.5-flash-lite"]
-GEMINI_STT_MODELS = ["gemini-3.5-flash-lite", "gemini-helium", "gemini-3.8-flash", "gemini-2.5-flash-lite"]
+GEMINI_CHAT_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+GEMINI_STT_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
 AI_MAX_AUDIO_BYTES = 2 * 1024 * 1024  # 2 MB cap (~10s mobile clip is ~50-200 KB)
 AI_RATE_LIMIT_PER_MIN = 12  # per-user guard for free-tier RPM
 AI_VALID_TABS = {
@@ -72,7 +72,7 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-p3"
+APP_VERSION = "2026.12.29-p4"
 APP_UPDATE_TITLE = "Inside-Plant AI Voice Assistant (Module-Aware & Role-Safe)"
 APP_UPDATE_NOTES = (
     "• Added Admin ON/OFF module toggle for AI Voice Assistant (ai_assistant) with backend 403 route protection.\n"
@@ -582,7 +582,9 @@ def get_or_init_state():
         if not isinstance(data.get("roles"), list) or not data["roles"]:
             data["roles"] = json.loads(json.dumps(DEFAULT_ROLES))
         deploy_id = _get_deploy_id()
-        if data.get("lastAnnouncedVersion") != deploy_id or data.get("lastTgAnnouncedVersion") != deploy_id:
+        if data.get("lastAnnouncedVersion") != deploy_id or (
+            data.get("lastTgAnnouncedVersion") != deploy_id and (time.time() - _last_tg_auto_attempt >= 300)
+        ):
             data, ver, upd = _ensure_app_update_announced(data, ver, upd)
         return data, ver, upd
     fresh = {
@@ -885,10 +887,28 @@ def sw_file():
     return resp
 
 
+_CACHED_FALLBACK_ICON = None
+
+
 @app.route("/icon.png")
 def icon_file():
+    global _CACHED_FALLBACK_ICON
     if os.path.exists(os.path.join(BASE_DIR, "icon.png")):
         return send_from_directory(BASE_DIR, "icon.png", mimetype="image/png")
+    if _CACHED_FALLBACK_ICON is None:
+        try:
+            with open(os.path.join(BASE_DIR, "index.html"), "r", encoding="utf-8") as f:
+                m = re.search(r'const LOGO_DATA_URI = "data:image/png;base64,([^"]+)"', f.read())
+            if m:
+                _CACHED_FALLBACK_ICON = base64.b64decode(m.group(1))
+            else:
+                _CACHED_FALLBACK_ICON = b""
+        except Exception:
+            _CACHED_FALLBACK_ICON = b""
+    if _CACHED_FALLBACK_ICON:
+        resp = Response(_CACHED_FALLBACK_ICON, mimetype="image/png")
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
     return "", 404
 
 
@@ -1808,7 +1828,9 @@ def _ensure_app_update_announced(data, ver, upd, on_startup=False):
                     else:
                         print(f"[AutoUpdate] Telegram group reload push FAILED for {deploy_id}: {err}", flush=True)
             else:
-                print("[AutoUpdate] Skipped Telegram push: bot token or group chat ID missing", flush=True)
+                if time.time() - _last_tg_auto_attempt >= 300:
+                    _last_tg_auto_attempt = time.time()
+                    print("[AutoUpdate] Skipped Telegram push: bot token or group chat ID missing", flush=True)
 
         if changed:
             ver, upd = save_doc("ppc/state", data)
