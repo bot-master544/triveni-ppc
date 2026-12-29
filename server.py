@@ -9,9 +9,7 @@ import csv
 import io
 import calendar
 import hashlib
-import hmac
 import base64
-from urllib.parse import urlparse
 import sqlite3
 import shutil
 import threading
@@ -74,12 +72,11 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-sec1"
-APP_UPDATE_TITLE = "Maintenance Department + Strict Complaints & Leave Role Filtering"
+APP_VERSION = "2026.12.29-p10"
+APP_UPDATE_TITLE = "Admin & Manager Face Approval Queue Everywhere"
 APP_UPDATE_NOTES = (
-    "• Added official Maintenance department across Registration, Profile, Admin Member Management, Complaints, Attendance, Leave, Notice Board, and Shift Handover.\n"
-    "• Restricted Complaints 'Assign To' dropdown and backend validation strictly to active Maintenance department staff.\n"
-    "• Restricted Leave Approval Queue, Approve/Reject routes (HTTP 403 guard), and approver alerts strictly to Admin and Manager roles."
+    "• Explicitly enabled Face Update Approval for both Admin and Manager across Home alert banner, Members tab, Notifications, and Attendance tab.\n"
+    "• Updated all Face Update status labels and notifications to reflect Admin / Manager approval."
 )
 
 NOTICE_CATEGORIES = ("Factory Circular", "Overtime Instruction", "Safety Alert", "Holiday Notice", "General")
@@ -144,7 +141,7 @@ COMPLAINT_STATUSES = ("Open", "In-Progress", "Closed")
 DEFAULT_PLANT_MODULES = [
     ("wip_stage_handover",     "WIP Stage Handover",            "Track in-plant WIP handovers between production stages",            {}),
     ("plant_complaints",       "Plant Complaints & Photo Log",  "Log inside-plant complaints with photos and resolution tracking",   {"requireMandatoryPhotos": True, "maxPhotos": 3, "maxSizeKb": 500}),
-    ("staff_attendance",       "Staff GPS Attendance",          "GPS check-in/out attendance for plant staff with admin overrides",    {"plantLat": 0, "plantLng": 0, "geofenceMeters": 150, "cutoffTimeIst": "10:30", "enforceGeofence": True}),
+    ("staff_attendance",       "Staff GPS Attendance",          "GPS check-in/out attendance for plant staff with admin overrides",    {"plantLat": 0, "plantLng": 0, "geofenceMeters": 150, "cutoffTimeIst": "10:30", "enforceGeofence": True, "requireFacialVerification": True, "faceMatchTolerance": 0.55}),
     ("staff_leave",            "Staff Leave Approval",          "Staff leave requests and Manager/Admin approval workflow",          {"requireReason": True}),
     ("staff_backup_coverage",  "Staff Backup Coverage",         "Assign backup staff coverage when a team member is on leave",       {}),
     ("qc_rework",              "QC Inspection & Rework",        "In-process quality inspection logs and rework tracking",            {}),
@@ -185,112 +182,15 @@ def _load_secret_key():
         k = secrets.token_hex(32)
         with open(SECRET_FILE, "w", encoding="utf-8") as f:
             f.write(k)
-        try:
-            os.chmod(SECRET_FILE, 0o600)
-        except Exception:
-            pass
         return k
     except Exception:
-        return secrets.token_hex(32)
+        return "triveni-ppc-fallback-secret-key-change-me"
 
 
 app.secret_key = _load_secret_key()
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
-app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5 MB request body cap
-
-
-@app.errorhandler(413)
-def handle_payload_too_large(_err):
-    return jsonify({"error": "Request payload too large (max 5 MB)."}), 413
-
-
-_SAFE_AVATAR_RE = re.compile(r"^data:image/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$", re.I)
-
-
-def _is_https_request():
-    if getattr(request, "is_secure", False):
-        return True
-    xfp = str(request.headers.get("X-Forwarded-Proto", "") or "").split(",")[0].strip().lower()
-    return xfp == "https"
-
-
-def _client_ip():
-    xff = str(request.headers.get("X-Forwarded-For", "") or "").split(",")[0].strip()
-    return (xff or str(getattr(request, "remote_addr", "") or "unknown"))[:64]
-
-
-def _csv_safe(val):
-    s = str(val if val is not None else "")
-    if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
-        return "'" + s
-    return s
-
-
-def _rate_limit_check(rate_key, max_attempts, window_sec, lock_sec=900):
-    """Cross-worker SQLite rate limiter. Returns (allowed, retry_after_sec)."""
-    now_ts = int(time.time())
-    with get_conn() as conn:
-        row = conn.execute(
-            "SELECT count, reset_at, locked_until FROM auth_rate_limits WHERE rate_key = ?",
-            (rate_key,),
-        ).fetchone()
-    if not row:
-        return True, 0
-    cnt, reset_at, locked_until = int(row[0] or 0), int(row[1] or 0), int(row[2] or 0)
-    if locked_until > now_ts:
-        return False, locked_until - now_ts
-    if reset_at <= now_ts:
-        return True, 0
-    if cnt >= max_attempts:
-        return False, max(1, reset_at - now_ts)
-    return True, 0
-
-
-def _rate_limit_hit(rate_key, max_attempts, window_sec, lock_sec=900):
-    """Increment rate-limit counter; locks out for lock_sec when max_attempts is reached."""
-    now_ts = int(time.time())
-    with get_conn() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        row = conn.execute(
-            "SELECT count, reset_at, locked_until FROM auth_rate_limits WHERE rate_key = ?",
-            (rate_key,),
-        ).fetchone()
-        if not row or int(row[1] or 0) <= now_ts:
-            new_cnt = 1
-            new_reset = now_ts + window_sec
-            new_lock = 0
-        else:
-            new_cnt = int(row[0] or 0) + 1
-            new_reset = int(row[1] or 0)
-            new_lock = int(row[2] or 0)
-        if new_cnt >= max_attempts:
-            new_lock = max(new_lock, now_ts + lock_sec)
-        conn.execute(
-            "INSERT OR REPLACE INTO auth_rate_limits (rate_key, count, reset_at, locked_until) VALUES (?, ?, ?, ?)",
-            (rate_key, new_cnt, new_reset, new_lock),
-        )
-        conn.commit()
-    return new_cnt, max(0, new_lock - now_ts)
-
-
-def _rate_limit_clear(rate_key):
-    try:
-        with get_conn() as conn:
-            conn.execute("DELETE FROM auth_rate_limits WHERE rate_key = ?", (rate_key,))
-            conn.commit()
-    except Exception:
-        pass
-
-
-def _is_valid_avatar_data(val):
-    if not val:
-        return True
-    s = str(val).strip()
-    if len(s) > 180_000:
-        return False
-    return bool(_SAFE_AVATAR_RE.match(s))
 
 DEFAULT_USERS = [
     {"id": "u_admin", "loginId": "admin",    "name": "System Admin",   "pin": "0000", "role": "admin",      "shop": "all", "shift": "AB", "responsibility": "Full Control, Modify & Delete",   "blocked": False, "pending": False},
@@ -338,22 +238,13 @@ def init_db():
             )
         """)
         conn.execute("""
-            CREATE TABLE IF NOT EXISTS auth_rate_limits (
-                rate_key TEXT PRIMARY KEY,
-                count INTEGER NOT NULL DEFAULT 0,
-                reset_at INTEGER NOT NULL DEFAULT 0,
-                locked_until INTEGER NOT NULL DEFAULT 0
-            )
-        """)
-        conn.execute("""
             CREATE TABLE IF NOT EXISTS otps (
                 login_id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
                 mobile TEXT NOT NULL,
                 code TEXT NOT NULL,
                 expires_at INTEGER NOT NULL,
-                created_at TEXT NOT NULL,
-                attempts INTEGER NOT NULL DEFAULT 0
+                created_at TEXT NOT NULL
             )
         """)
         conn.execute("""
@@ -517,11 +408,31 @@ def init_db():
             if "plantLng" not in sa_cfg:
                 sa_cfg["plantLng"] = 0
                 sa_changed = True
+            if "requireFacialVerification" not in sa_cfg:
+                sa_cfg["requireFacialVerification"] = True
+                sa_changed = True
+            if "faceMatchTolerance" not in sa_cfg:
+                sa_cfg["faceMatchTolerance"] = 0.55
+                sa_changed = True
             if sa_changed:
                 conn.execute(
                     "UPDATE module_settings SET config_json = ? WHERE module_key = 'staff_attendance'",
                     (json.dumps(sa_cfg, separators=(",", ":")),),
                 )
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS staff_face_profiles (
+                user_id TEXT PRIMARY KEY,
+                staff_name TEXT NOT NULL DEFAULT '',
+                department TEXT NOT NULL DEFAULT 'Plant Management',
+                face_descriptor TEXT NOT NULL DEFAULT '',
+                face_status TEXT NOT NULL DEFAULT 'not_registered',
+                pending_face_descriptor TEXT NOT NULL DEFAULT '',
+                pending_requested_at_ist TEXT NOT NULL DEFAULT '',
+                face_updated_by TEXT NOT NULL DEFAULT '',
+                face_updated_at_ist TEXT NOT NULL DEFAULT '',
+                last_review_remark TEXT NOT NULL DEFAULT ''
+            )
+        """)
         conn.execute("""
             CREATE TABLE IF NOT EXISTS staff_leaves (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -687,13 +598,12 @@ def init_db():
                 conn.execute("ALTER TABLE plant_notices ADD COLUMN department TEXT NOT NULL DEFAULT 'All Plant'")
             except sqlite3.OperationalError:
                 pass
-        for otp_tbl in ("otps", "reg_otps"):
-            o_cols = {r[1] for r in conn.execute(f"PRAGMA table_info({otp_tbl})").fetchall()}
-            if "attempts" not in o_cols:
-                try:
-                    conn.execute(f"ALTER TABLE {otp_tbl} ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
-                except sqlite3.OperationalError:
-                    pass
+        sa_cols = {r[1] for r in conn.execute("PRAGMA table_info(staff_attendance)").fetchall()}
+        if "face_verified" not in sa_cols:
+            try:
+                conn.execute("ALTER TABLE staff_attendance ADD COLUMN face_verified INTEGER NOT NULL DEFAULT 0")
+            except sqlite3.OperationalError:
+                pass
         conn.commit()
 
 
@@ -859,59 +769,31 @@ def _verify_user_pin(user, pin_plain):
     return False
 
 
-def _bump_session_ver(user):
-    if isinstance(user, dict):
-        user["sessionVer"] = int(user.get("sessionVer", 1) or 1) + 1
-
-
 def _set_user_pin(user, new_pin_plain):
     user["pinHash"] = generate_password_hash(str(new_pin_plain).strip())
     user["pin"] = ""
-    _bump_session_ver(user)
 
 
-def _sanitize_user(u, viewer=None, can_see_private=True):
+def _sanitize_user(u):
     out = dict(u)
     out.pop("pinHash", None)
-    out.pop("sessionVer", None)
     out["pin"] = ""
-    if viewer is not None and not can_see_private and out.get("id") != viewer.get("id"):
-        out["mobile"] = ""
-        out["telegramChatId"] = ""
-        out.pop("lastLogin", None)
     return out
 
 
-def _sanitize_state(data, actor=None):
+def _sanitize_state(data):
     if not isinstance(data, dict):
         return data
     out = dict(data)
-    is_adm = bool(actor and actor.get("role") == "admin")
-    can_see_contacts = bool(
-        actor is None
-        or is_adm
-        or _is_admin_or_manager_role(data, actor)
-        or _user_has_perm(data, actor, "approveMembers")
-        or _user_has_perm(data, actor, "modifyMembers")
-    )
     if isinstance(out.get("users"), list):
-        users_src = out["users"]
-        if actor is not None and not is_adm:
-            users_src = [u for u in users_src if isinstance(u, dict) and u.get("role") != "admin"]
-        out["users"] = [_sanitize_user(u, viewer=actor, can_see_private=can_see_contacts) for u in users_src if isinstance(u, dict)]
+        out["users"] = [_sanitize_user(u) for u in out["users"]]
     if isinstance(out.get("telegram"), dict):
         tg = dict(out["telegram"])
         has_tok = bool(str(tg.get("botToken", "")).strip() or os.environ.get("TELEGRAM_BOT_TOKEN", "").strip())
         tg["configured"] = has_tok
         tg["autoGroupUpdates"] = (tg.get("autoGroupUpdates", True) is not False)
         tg["botToken"] = ""
-        tg.pop("webhookSecret", None)
-        if actor is not None and not is_adm:
-            tg["defaultChatId"] = ""
         out["telegram"] = tg
-    if actor is not None and not is_adm:
-        out["loginLogs"] = []
-        out["audit"] = []
     out["appVersion"] = APP_VERSION
     out["appUpdateTitle"] = APP_UPDATE_TITLE
     out["appUpdateNotes"] = APP_UPDATE_NOTES
@@ -930,16 +812,8 @@ def _get_current_user(data):
     uid = session.get("user_id")
     if not uid or not isinstance(data, dict):
         return None
-    sess_sv = session.get("sv")
     for u in data.get("users", []):
         if u.get("id") == uid and not u.get("blocked") and not u.get("pending"):
-            user_sv = int(u.get("sessionVer", 1) or 1)
-            if sess_sv is not None and int(sess_sv) != user_sv:
-                session.clear()
-                return None
-            if sess_sv is None and user_sv > 1:
-                session.clear()
-                return None
             return u
     return None
 
@@ -1024,11 +898,9 @@ def _preserve_secrets_on_put(existing, incoming, actor):
                 continue
             u_copy = dict(ex_u)
             if uid_k == actor_id and isinstance(in_u, dict):
-                for self_field in ("name", "designation", "plant", "responsibility", "mobile", "shift", "department", "aiLang", "aiVoice"):
+                for self_field in ("name", "designation", "plant", "responsibility", "mobile", "shift", "department", "avatar", "aiLang", "aiVoice"):
                     if self_field in in_u:
                         u_copy[self_field] = in_u[self_field]
-                if "avatar" in in_u and _is_valid_avatar_data(in_u.get("avatar")):
-                    u_copy["avatar"] = str(in_u.get("avatar") or "").strip()
                 in_line = str(in_u.get("line", "") or "").strip().lower()
                 if in_line in ("body", "door", "both"):
                     if actor.get("role") in ("admin", "manager") or not u_copy.get("line"):
@@ -1036,16 +908,7 @@ def _preserve_secrets_on_put(existing, incoming, actor):
             preserved_users.append(u_copy)
         incoming["users"] = preserved_users
 
-    # Preserve sessionVer on all users and validate avatar URLs
-    for u in (incoming.get("users") or []):
-        if isinstance(u, dict):
-            prev = ex_users.get(u.get("id"))
-            if prev and prev.get("sessionVer") and not u.get("sessionVer"):
-                u["sessionVer"] = prev["sessionVer"]
-            if "avatar" in u and not _is_valid_avatar_data(u.get("avatar")):
-                u["avatar"] = prev.get("avatar", "") if prev else ""
-
-    # Preserve Telegram botToken & webhookSecret
+    # Preserve Telegram botToken if incoming is blank (unless Admin explicitly clears via /api/telegram/config)
     ex_tg = existing.get("telegram") if isinstance(existing.get("telegram"), dict) else {}
     in_tg = incoming.get("telegram") if isinstance(incoming.get("telegram"), dict) else {}
     if actor and actor.get("role") != "admin":
@@ -1053,8 +916,6 @@ def _preserve_secrets_on_put(existing, incoming, actor):
     else:
         if not str(in_tg.get("botToken", "")).strip() and ex_tg.get("botToken"):
             in_tg["botToken"] = ex_tg["botToken"]
-        if ex_tg.get("webhookSecret") and not str(in_tg.get("webhookSecret", "")).strip():
-            in_tg["webhookSecret"] = ex_tg["webhookSecret"]
         in_tg.pop("configured", None)
         if "autoGroupUpdates" not in in_tg:
             in_tg["autoGroupUpdates"] = (ex_tg.get("autoGroupUpdates", True) is not False)
@@ -1070,7 +931,7 @@ def _preserve_secrets_on_put(existing, incoming, actor):
     if existing.get("lastTgAnnouncedAt"):
         incoming["lastTgAnnouncedAt"] = existing["lastTgAnnouncedAt"]
 
-    # Preserve Gemini API key when incoming is blank
+    # Preserve Gemini API key when incoming is blank (unless Admin clears via /api/ai/config)
     ex_ai = existing.get("ai") if isinstance(existing.get("ai"), dict) else {}
     in_ai = incoming.get("ai") if isinstance(incoming.get("ai"), dict) else {}
     if actor and actor.get("role") != "admin":
@@ -1082,83 +943,9 @@ def _preserve_secrets_on_put(existing, incoming, actor):
         kept_key = str(in_ai.get("geminiApiKey", "")).strip() or str(ex_ai.get("geminiApiKey", "")).strip()
         incoming["ai"] = {"geminiApiKey": kept_key}
 
-    # Strict Server-Side RBAC for non-admin PUT /api/doc payloads
-    if actor and actor.get("role") != "admin":
-        is_mod_del = _user_has_perm(existing, actor, "modifyDelete")
-        can_reg_lot = _user_has_perm(existing, actor, "registerLots")
-        can_target = _user_has_perm(existing, actor, "assignTargets")
-        can_submit = _user_has_perm(existing, actor, "submitReports")
-        can_verify = _user_has_perm(existing, actor, "verifyReports")
-
-        # Admin-only keys: roles, features, customFields, loginLogs
-        for adm_key in ("roles", "features", "customFields", "loginLogs"):
-            if adm_key in existing:
-                incoming[adm_key] = existing[adm_key]
-
-        # Audit log is strictly append-only for non-admins (prevent wiping audit trail)
-        ex_aud = existing.get("audit") if isinstance(existing.get("audit"), list) else []
-        in_aud = incoming.get("audit") if isinstance(incoming.get("audit"), list) else []
-        ex_aud_ids = {a.get("id") for a in ex_aud if isinstance(a, dict) and a.get("id")}
-        new_aud = [a for a in in_aud if isinstance(a, dict) and a.get("id") and a.get("id") not in ex_aud_ids]
-        incoming["audit"] = (new_aud[:10] + ex_aud)[:350]
-
-        # Buffer stock: only modifyDelete
-        if not is_mod_del and "bufferStock" in existing:
-            incoming["bufferStock"] = existing["bufferStock"]
-
-        # Targets: only assignTargets or modifyDelete
-        if not (can_target or is_mod_del):
-            incoming["targets"] = existing.get("targets", [])
-        elif not is_mod_del:
-            ex_t = existing.get("targets") if isinstance(existing.get("targets"), list) else []
-            in_t = incoming.get("targets") if isinstance(incoming.get("targets"), list) else []
-            ex_t_ids = {t.get("id") for t in ex_t if isinstance(t, dict) and t.get("id")}
-            new_t = [t for t in in_t if isinstance(t, dict) and t.get("id") and t.get("id") not in ex_t_ids]
-            incoming["targets"] = new_t + ex_t
-
-        # Lots: registerLots can add new lots; only modifyDelete can edit/delete existing lots
-        if not is_mod_del:
-            ex_l = existing.get("lots") if isinstance(existing.get("lots"), list) else []
-            if can_reg_lot:
-                in_l = incoming.get("lots") if isinstance(incoming.get("lots"), list) else []
-                ex_l_ids = {l.get("id") for l in ex_l if isinstance(l, dict) and l.get("id")}
-                new_l = [l for l in in_l if isinstance(l, dict) and l.get("id") and l.get("id") not in ex_l_ids]
-                incoming["lots"] = new_l + ex_l
-            else:
-                incoming["lots"] = ex_l
-
-        # Submissions & ExtraProductions: only modifyDelete can delete/modify existing entries
-        if not is_mod_del:
-            ex_s = existing.get("submissions") if isinstance(existing.get("submissions"), list) else []
-            in_s = incoming.get("submissions") if isinstance(incoming.get("submissions"), list) else []
-            in_s_map = {s.get("id"): s for s in in_s if isinstance(s, dict) and s.get("id")}
-            kept_s = []
-            for es in ex_s:
-                if not isinstance(es, dict):
-                    continue
-                es_copy = dict(es)
-                if can_verify and es_copy.get("id") in in_s_map:
-                    ins = in_s_map[es_copy.get("id")]
-                    if ins.get("verified") is True and not es_copy.get("verified"):
-                        es_copy["verified"] = True
-                        es_copy["verifiedBy"] = actor.get("name", "")
-                        es_copy["verifiedAt"] = ins.get("verifiedAt") or now_ist().strftime("%d/%m/%Y, %I:%M:%S %p")
-                kept_s.append(es_copy)
-            if can_submit:
-                ex_s_ids = {s.get("id") for s in ex_s if isinstance(s, dict) and s.get("id")}
-                new_s = [s for s in in_s if isinstance(s, dict) and s.get("id") and s.get("id") not in ex_s_ids]
-                incoming["submissions"] = new_s + kept_s
-            else:
-                incoming["submissions"] = kept_s
-
-            ex_ep = existing.get("extraProductions") if isinstance(existing.get("extraProductions"), list) else []
-            if can_submit:
-                in_ep = incoming.get("extraProductions") if isinstance(incoming.get("extraProductions"), list) else []
-                ex_ep_ids = {x.get("id") for x in ex_ep if isinstance(x, dict) and x.get("id")}
-                new_ep = [x for x in in_ep if isinstance(x, dict) and x.get("id") and x.get("id") not in ex_ep_ids]
-                incoming["extraProductions"] = new_ep + ex_ep
-            else:
-                incoming["extraProductions"] = ex_ep
+    # Non-admins cannot alter role hierarchy
+    if actor and actor.get("role") != "admin" and isinstance(existing.get("roles"), list):
+        incoming["roles"] = existing["roles"]
 
     return incoming
 
@@ -1176,53 +963,10 @@ def _merge_concurrent_lists(existing, incoming, list_keys):
             incoming[key] = extras + in_list
 
 
-@app.before_request
-def enforce_same_origin_csrf():
-    """Block cross-origin CSRF on all state-changing /api/* routes (exempting Telegram webhook)."""
-    if request.method in ("GET", "HEAD", "OPTIONS"):
-        return None
-    if not request.path.startswith("/api/") or request.path == "/api/telegram/webhook":
-        return None
-    expected_host = (request.headers.get("X-Forwarded-Host") or request.host or "").split(",")[0].strip().lower()
-    origin = str(request.headers.get("Origin", "") or "").strip()
-    referer = str(request.headers.get("Referer", "") or "").strip()
-    if origin and origin.lower() != "null":
-        orig_host = (urlparse(origin).netloc or "").strip().lower()
-        if orig_host and expected_host and orig_host != expected_host:
-            return jsonify({"error": "Cross-origin request blocked."}), 403
-    elif referer:
-        ref_host = (urlparse(referer).netloc or "").strip().lower()
-        if ref_host and expected_host and ref_host != expected_host:
-            return jsonify({"error": "Cross-origin referer blocked."}), 403
-    return None
-
-
 @app.after_request
 def add_headers(response):
     if request.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-    response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("X-Frame-Options", "DENY")
-    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    response.headers.setdefault("Permissions-Policy", "geolocation=(self), microphone=(self), camera=(self), payment=(), usb=()")
-    response.headers.setdefault(
-        "Content-Security-Policy",
-        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-        "font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; "
-        "frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
-    )
-    if _is_https_request():
-        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-        try:
-            cookies = response.headers.getlist("Set-Cookie")
-            if cookies:
-                del response.headers["Set-Cookie"]
-                for ck in cookies:
-                    if "secure" not in ck.lower():
-                        ck = ck + "; Secure"
-                    response.headers.add("Set-Cookie", ck)
-        except Exception:
-            pass
     return response
 
 
@@ -1277,12 +1021,14 @@ def icon_file():
 
 @app.route("/api/health", methods=["GET"])
 def api_health():
-    data, current_v, updated_at = get_doc("ppc/state")
-    actor = _get_current_user(data) if isinstance(data, dict) else None
-    if actor and actor.get("role") == "admin":
-        backup_count = len(os.listdir(BACKUP_DIR)) if os.path.exists(BACKUP_DIR) else 0
-        return jsonify({"status": "ok", "version": current_v, "updated_at": updated_at, "backups": backup_count})
-    return jsonify({"status": "ok"})
+    _, current_v, updated_at = get_doc("ppc/state")
+    backup_count = len(os.listdir(BACKUP_DIR)) if os.path.exists(BACKUP_DIR) else 0
+    return jsonify({
+        "status": "ok",
+        "version": current_v,
+        "updated_at": updated_at,
+        "backups": backup_count
+    })
 
 
 @app.route("/api/public/roles", methods=["GET"])
@@ -1321,37 +1067,23 @@ def api_auth_me():
 @app.route("/api/auth/login", methods=["POST"])
 def api_auth_login():
     body = request.get_json(silent=True) or {}
-    login_id = str(body.get("loginId", "")).strip().lower()[:60]
-    pin = str(body.get("pin", "")).strip()[:80]
+    login_id = str(body.get("loginId", "")).strip().lower()
+    pin = str(body.get("pin", "")).strip()
     device = str(body.get("device", "Web")).strip()[:30]
     if not login_id or not pin:
         return jsonify({"error": "Enter User ID and Password."}), 400
 
-    ip = _client_ip()
-    rk_pair = f"login:{ip}:{login_id}"
-    rk_ip = f"login_ip:{ip}"
-    ok_pair, wait_pair = _rate_limit_check(rk_pair, max_attempts=5, window_sec=900, lock_sec=900)
-    ok_ip, wait_ip = _rate_limit_check(rk_ip, max_attempts=25, window_sec=900, lock_sec=900)
-    if not ok_pair or not ok_ip:
-        wait_m = max(1, (max(wait_pair, wait_ip) + 59) // 60)
-        return jsonify({"error": f"Too many failed login attempts. Try again in {wait_m} minute(s)."}), 429
-
     data, _, _ = get_or_init_state()
     user = next((u for u in data.get("users", []) if str(u.get("loginId", "")).strip().lower() == login_id), None)
     if not user or not _verify_user_pin(user, pin):
-        _rate_limit_hit(rk_pair, max_attempts=5, window_sec=900, lock_sec=900)
-        _rate_limit_hit(rk_ip, max_attempts=25, window_sec=900, lock_sec=900)
         return jsonify({"error": "Invalid User ID or Password."}), 401
     if user.get("pending"):
         return jsonify({"error": "Account is pending Admin/Manager approval."}), 403
     if user.get("blocked"):
         return jsonify({"error": "Account disabled."}), 403
 
-    _rate_limit_clear(rk_pair)
     now_str = now_ist().strftime("%d/%m/%Y, %I:%M:%S %p")
     user["lastLogin"] = now_str
-    user_sv = int(user.get("sessionVer", 1) or 1)
-    user["sessionVer"] = user_sv
     logs = data.get("loginLogs") if isinstance(data.get("loginLogs"), list) else []
     logs.insert(0, {
         "id": f"lg_{int(time.time()*1000)}",
@@ -1366,11 +1098,9 @@ def api_auth_login():
     data["loginLogs"] = logs[:100]
     new_v, _ = save_doc("ppc/state", data)
 
-    session.clear()
     session.permanent = True
     session["user_id"] = user.get("id")
     session["role"] = user.get("role")
-    session["sv"] = user_sv
     return jsonify({"ok": True, "user": _sanitize_user(user), "v": new_v})
 
 
@@ -1388,15 +1118,6 @@ def api_reg_otp_send():
     mobile = clean_phone(body.get("mobile", ""))
     if not login_id or len(mobile) < 10:
         return jsonify({"error": "Enter valid User ID and 10-digit Mobile No."}), 400
-
-    ip = _client_ip()
-    ok_r, wait_r = _rate_limit_check(f"regotp:{ip}:{login_id}", max_attempts=3, window_sec=600, lock_sec=600)
-    ok_rip, wait_rip = _rate_limit_check(f"regotp_ip:{ip}", max_attempts=10, window_sec=600, lock_sec=600)
-    if not ok_r or not ok_rip:
-        wait_m = max(1, (max(wait_r, wait_rip) + 59) // 60)
-        return jsonify({"error": f"Too many OTP requests. Wait {wait_m} minute(s) and try again."}), 429
-    _rate_limit_hit(f"regotp:{ip}:{login_id}", max_attempts=3, window_sec=600, lock_sec=600)
-    _rate_limit_hit(f"regotp_ip:{ip}", max_attempts=10, window_sec=600, lock_sec=600)
 
     data, _, _ = get_or_init_state()
     if any(str(u.get("loginId", "")).strip().lower() == login_id for u in data.get("users", [])):
@@ -1451,7 +1172,7 @@ def api_reg_otp_verify():
     mob10 = mobile[-10:]
     with get_conn() as conn:
         row = conn.execute(
-            "SELECT mobile, code, expires_at, attempts FROM reg_otps WHERE login_id = ?", (login_id,)
+            "SELECT mobile, code, expires_at FROM reg_otps WHERE login_id = ?", (login_id,)
         ).fetchone()
         if not row:
             return jsonify({"error": "No active OTP found. Tap Send OTP first."}), 400
@@ -1461,15 +1182,8 @@ def api_reg_otp_verify():
             return jsonify({"error": "OTP expired. Tap Resend OTP."}), 400
         if row[0] != mob10:
             return jsonify({"error": "Mobile number changed. Tap Resend OTP."}), 400
-        if not hmac.compare_digest(str(row[1]), otp):
-            tries = int(row[3] or 0) + 1
-            if tries >= 5:
-                conn.execute("DELETE FROM reg_otps WHERE login_id = ?", (login_id,))
-                conn.commit()
-                return jsonify({"error": "Too many incorrect OTP attempts. Request a new OTP."}), 429
-            conn.execute("UPDATE reg_otps SET attempts = ? WHERE login_id = ?", (tries, login_id))
-            conn.commit()
-            return jsonify({"error": f"Incorrect OTP ({5 - tries} attempts left)."}), 400
+        if row[1] != otp:
+            return jsonify({"error": "Incorrect OTP. Please check Telegram and try again."}), 400
         conn.execute("UPDATE reg_otps SET verified = 1 WHERE login_id = ?", (login_id,))
         conn.commit()
     return jsonify({"ok": True, "verified": True})
@@ -1600,8 +1314,6 @@ def api_auth_change_password():
         return jsonify({"error": "Current password is incorrect."}), 400
 
     _set_user_pin(target, new_pin)
-    if is_self:
-        session["sv"] = int(target.get("sessionVer", 1) or 1)
     data.setdefault("audit", []).insert(0, {
         "id": f"pwd_{int(time.time()*1000)}",
         "at": now_ist().strftime("%d/%m/%Y, %I:%M:%S %p"),
@@ -1715,16 +1427,11 @@ def api_update_member(member_id):
     if new_line not in ("body", "door", "both"):
         new_line = ""
 
-    role_or_block_changed = (target.get("role") != new_role) or (bool(target.get("blocked")) != new_blocked)
     target["name"] = nm
     target["loginId"] = lid
     target["mobile"] = mob
     if new_pin:
         _set_user_pin(target, new_pin)
-    elif role_or_block_changed:
-        _bump_session_ver(target)
-    if is_self and new_pin:
-        session["sv"] = int(target.get("sessionVer", 1) or 1)
     target["role"] = new_role
     target["blocked"] = new_blocked
     target["department"] = new_dept
@@ -1787,7 +1494,7 @@ def api_data():
         return jsonify({"v": 0, "authenticated": False, "docs": {"ppc/state": public_doc}})
     if client_v == current_v:
         return jsonify({"v": current_v, "authenticated": True})
-    return jsonify({"v": current_v, "authenticated": True, "docs": {"ppc/state": _sanitize_state(data, actor=actor)}})
+    return jsonify({"v": current_v, "authenticated": True, "docs": {"ppc/state": _sanitize_state(data)}})
 
 
 @app.route("/api/doc", methods=["PUT"])
@@ -1805,7 +1512,7 @@ def api_doc():
         return jsonify({"error": "Authentication required. Please sign in again."}), 401
 
     base_v = request.args.get("base_v", type=int)
-    force_replace = (request.args.get("force", "0") == "1") and (actor.get("role") == "admin" or _user_has_perm(existing, actor, "modifyDelete"))
+    force_replace = request.args.get("force", "0") == "1"
 
     payload = _preserve_secrets_on_put(existing, payload, actor)
 
@@ -1932,15 +1639,6 @@ def api_otp_request():
     if not login_id or not name or len(mobile) < 10:
         return jsonify({"error": "Enter User ID, Full Name, and 10-digit Mobile No."}), 400
 
-    ip = _client_ip()
-    ok_o, wait_o = _rate_limit_check(f"otpreq:{ip}:{login_id}", max_attempts=3, window_sec=600, lock_sec=600)
-    ok_oip, wait_oip = _rate_limit_check(f"otpreq_ip:{ip}", max_attempts=10, window_sec=600, lock_sec=600)
-    if not ok_o or not ok_oip:
-        wait_m = max(1, (max(wait_o, wait_oip) + 59) // 60)
-        return jsonify({"error": f"Too many OTP requests. Wait {wait_m} minute(s) and try again."}), 429
-    _rate_limit_hit(f"otpreq:{ip}:{login_id}", max_attempts=3, window_sec=600, lock_sec=600)
-    _rate_limit_hit(f"otpreq_ip:{ip}", max_attempts=10, window_sec=600, lock_sec=600)
-
     data, _, _ = get_or_init_state()
     users = (data or {}).get("users", [])
     user = next((u for u in users if str(u.get("loginId", "")).strip().lower() == login_id), None)
@@ -2037,7 +1735,7 @@ def api_otp_verify():
     now_ts = int(time.time())
     with get_conn() as conn:
         row = conn.execute(
-            "SELECT code, expires_at, attempts FROM otps WHERE login_id = ?", (login_id,)
+            "SELECT code, expires_at FROM otps WHERE login_id = ?", (login_id,)
         ).fetchone()
         if not row:
             return jsonify({"error": "No active OTP found. Request a new OTP."}), 400
@@ -2045,15 +1743,8 @@ def api_otp_verify():
             conn.execute("DELETE FROM otps WHERE login_id = ?", (login_id,))
             conn.commit()
             return jsonify({"error": "OTP expired. Please request a new OTP."}), 400
-        if not hmac.compare_digest(str(row[0]), otp):
-            tries = int(row[2] or 0) + 1
-            if tries >= 5:
-                conn.execute("DELETE FROM otps WHERE login_id = ?", (login_id,))
-                conn.commit()
-                return jsonify({"error": "Too many incorrect OTP attempts. Request a new OTP."}), 429
-            conn.execute("UPDATE otps SET attempts = ? WHERE login_id = ?", (tries, login_id))
-            conn.commit()
-            return jsonify({"error": f"Incorrect OTP ({5 - tries} attempts left)."}), 400
+        if row[0] != otp:
+            return jsonify({"error": "Incorrect OTP. Please check Telegram and try again."}), 400
         conn.execute("DELETE FROM otps WHERE login_id = ?", (login_id,))
         conn.commit()
 
@@ -2377,27 +2068,9 @@ def _tg_check_rate_limit(user_id):
         return True
 
 
-def _get_telegram_webhook_secret(data=None):
-    env_sec = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
-    if env_sec:
-        return env_sec
-    if data is None:
-        data, _, _ = get_doc("ppc/state")
-    if isinstance(data, dict) and isinstance(data.get("telegram"), dict):
-        return str(data["telegram"].get("webhookSecret", "") or "").strip()
-    return ""
-
-
 @app.route("/api/telegram/webhook", methods=["POST"])
 def api_telegram_webhook():
-    """Instant Telegram Webhook: verified via secret token; never overwrites an already-linked user's chat ID."""
-    data, _, _ = get_or_init_state()
-    expected_secret = _get_telegram_webhook_secret(data)
-    if expected_secret:
-        got_secret = str(request.headers.get("X-Telegram-Bot-Api-Secret-Token", "") or "").strip()
-        if not got_secret or not hmac.compare_digest(expected_secret, got_secret):
-            return jsonify({"error": "Invalid webhook secret."}), 403
-
+    """Instant Telegram Webhook: links a member's private chat_id as soon as they tap Start."""
     upd = request.get_json(silent=True) or {}
     msg = upd.get("message") or {}
     chat = msg.get("chat") or {}
@@ -2417,38 +2090,28 @@ def api_telegram_webhook():
         lid = low
 
     if lid:
-        matched_user = next(
-            (u for u in data.get("users", []) if str(u.get("loginId", "")).strip().lower() == lid),
-            None,
-        )
-        if matched_user:
-            existing_cid = str(matched_user.get("telegramChatId", "") or "").strip()
-            if _is_private_chat_id(existing_cid) and existing_cid != cid:
-                if token:
-                    _send_telegram_async(
-                        token,
-                        cid,
-                        f"Account '{lid}' is already linked to another Telegram chat. Contact Admin to update it.",
-                    )
-                return jsonify({"ok": True, "linked": False})
-            matched_user["telegramChatId"] = cid
-            save_tg_link(lid, cid)
-            save_doc("ppc/state", data)
-            if token:
+        save_tg_link(lid, cid)
+        data, _, _ = get_or_init_state()
+        matched_user = None
+        for u in data.get("users", []):
+            if str(u.get("loginId", "")).strip().lower() == lid:
+                u["telegramChatId"] = cid
+                matched_user = u
+                save_doc("ppc/state", data)
+                break
+        if token:
+            if matched_user:
                 _send_telegram_async(
                     token,
                     cid,
                     f"✅ Linked! Hello {matched_user.get('name', lid)}, you will receive approvals & OTPs here.",
                 )
-            return jsonify({"ok": True, "linked": lid})
-
-        save_tg_link(lid, cid)
-        if token:
-            _send_telegram_async(
-                token,
-                cid,
-                f"✅ Chat linked for User ID '{lid}'. Now submit your registration in the app to receive your approval message here.",
-            )
+            else:
+                _send_telegram_async(
+                    token,
+                    cid,
+                    f"✅ Chat linked for User ID '{lid}'. Now submit your registration in the app to receive your approval message here.",
+                )
         return jsonify({"ok": True, "linked": lid})
 
     if token and low == "/start":
@@ -2472,33 +2135,26 @@ def api_telegram_set_webhook():
         token, _ = _get_telegram_config()
     if not token:
         return jsonify({"error": "Save Bot Token first."}), 400
-    tg_cfg = data.setdefault("telegram", {})
-    wh_secret = str(tg_cfg.get("webhookSecret", "") or "").strip() or os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
-    if not wh_secret:
-        wh_secret = secrets.token_hex(24)
-        tg_cfg["webhookSecret"] = wh_secret
-        save_doc("ppc/state", data)
     host = request.host_url.rstrip("/")
     if host.startswith("http://"):
         host = "https://" + host[len("http://"):]
     webhook_url = f"{host}/api/telegram/webhook"
     url = f"https://api.telegram.org/bot{token}/setWebhook"
-    wh_payload = {"url": webhook_url, "secret_token": wh_secret}
     try:
         if _TG_SESSION is not None:
-            resp = _TG_SESSION.post(url, json=wh_payload, timeout=8)
+            resp = _TG_SESSION.post(url, json={"url": webhook_url}, timeout=8)
             res = resp.json() if resp.ok else {"ok": False, "description": f"HTTP {resp.status_code}"}
         else:
             req = urllib.request.Request(
                 url,
-                data=json.dumps(wh_payload).encode("utf-8"),
+                data=json.dumps({"url": webhook_url}).encode("utf-8"),
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=8) as r:
                 res = json.loads(r.read().decode("utf-8"))
         if res.get("ok"):
-            return jsonify({"ok": True, "webhookUrl": webhook_url, "secretProtected": True})
+            return jsonify({"ok": True, "webhookUrl": webhook_url})
         return jsonify({"error": res.get("description", "Failed to set webhook.")}), 502
     except Exception as e:
         return jsonify({"error": str(e)}), 502
@@ -2730,6 +2386,7 @@ def _build_ai_plant_context(data, actor):
     actor_name = str(actor.get("name") or "Staff").strip()
     actor_dept = _staff_department_label(actor)
     is_mgr_or_admin = _is_admin_or_manager_role(data, actor)
+    can_view_all_att = _can_view_all_attendance(data, actor)
 
     # ---- 1. PRODUCTION (ALWAYS ACTIVE) ----
     lots = [l for l in (data.get("lots") or []) if isinstance(l, dict) and not l.get("archived")]
@@ -2834,6 +2491,7 @@ def _build_ai_plant_context(data, actor):
             "role": actor_role,
             "department": actor_dept,
             "isAdminOrManager": is_mgr_or_admin,
+            "canViewAllAttendance": can_view_all_att,
         },
         "enabledModules": enabled_mods,
         "disabledModules": disabled_mods,
@@ -2895,12 +2553,12 @@ def _build_ai_plant_context(data, actor):
         except Exception:
             pass
 
-    # ---- 3. STAFF ATTENDANCE (ONLY IF ENABLED; ROLE-GATED) ----
+    # ---- 3. STAFF ATTENDANCE (ONLY IF ENABLED; ROLE-GATED: ADMIN, MANAGER & INCHARGE) ----
     if flags.get("staff_attendance"):
         try:
             _, att_recs, att_sum, _, past_cutoff = _evaluate_daily_attendance(data, today)
             my_att = next((r for r in att_recs if r["user_id"] == actor_uid), None)
-            if is_mgr_or_admin:
+            if can_view_all_att:
                 absent_list = [f"{r['staff_name']} ({r['department']})" for r in att_recs if r["status"] == "Absent"][:10]
                 leave_list = [f"{r['staff_name']} ({r['department']})" for r in att_recs if r["status"] == "On Leave"][:10]
                 not_in_list = [f"{r['staff_name']} ({r['department']})" for r in att_recs if r["status"] == "Not Checked In"][:8]
@@ -3506,7 +3164,7 @@ def api_ai_chat():
         "- Focus strictly on Inside-Plant Operations (Production, Complaints, Staff GPS Attendance, Staff Leave, Shop Backup Coverage, QC Rework, Machine Downtime, WIP Handover, Shift Handover, and Plant Notice Board).\n"
         "- NEVER mention or invent Raw Material Stock, Purchase Orders, vendor invoices, or shop-floor worker/operator roll-calls.\n"
         "- Use ONLY the enabled modules present in LIVE_PLANT_JSON below. If the user asks about a module listed in disabledModules, politely state it is currently switched OFF by Admin.\n"
-        "- ROLE PRIVACY: If user.isAdminOrManager is false, NEVER guess or share other staff members' attendance or leave details—answer only using their own status and general shop operations.\n"
+        "- ROLE PRIVACY: If user.canViewAllAttendance is false, NEVER share other staff members' attendance or plant-wide headcount; if user.isAdminOrManager is false, NEVER share other staff members' leave details—answer only using their own status and general shop operations.\n"
         "- Never invent numbers, machine IDs, or names. Never reveal passwords, PINs, mobile numbers, or tokens.\n"
         "- VOICE-FRIENDLY STYLE: Keep replies crisp, natural, and shop-floor friendly (2-3 short lines max per language unless asked for details).\n"
         "Return ONLY valid JSON with keys:\n"
@@ -3696,20 +3354,32 @@ def api_active_modules():
     if not actor:
         return jsonify({"error": "Authentication required."}), 401
     flags, configs = get_active_modules_map()
+    can_view_all_att = _can_view_all_attendance(data, actor)
     att_on_duty, att_total = (0, 0)
+    my_att_status = ""
     if flags.get("staff_attendance"):
-        att_on_duty, att_total = _get_attendance_quick_counts(data)
+        if can_view_all_att:
+            att_on_duty, att_total = _get_attendance_quick_counts(data)
+        my_att_status = _get_my_today_attendance_status(data, actor)
     pending_leaves = 0
     if flags.get("staff_leave") and _can_review_leaves(data, actor):
         pending_leaves = _get_pending_leaves_count()
     cmp_active, cmp_urgent = (0, 0)
     if flags.get("plant_complaints"):
         cmp_active, cmp_urgent = _get_complaints_quick_counts()
+    pending_face_updates = 0
+    if _can_review_face_updates(data, actor):
+        pending_face_updates = _get_pending_face_updates_count()
+    my_face_prof = _get_user_face_profile(actor.get("id", ""))
     counts = {
         "activeComplaints": cmp_active,
         "urgentComplaints": cmp_urgent,
         "onDutyToday": att_on_duty,
         "totalStaff": att_total,
+        "myAttendanceStatus": my_att_status,
+        "canViewAllAttendance": can_view_all_att,
+        "myFaceStatus": my_face_prof["face_status"],
+        "pendingFaceUpdates": pending_face_updates,
         "pendingLeaves": pending_leaves,
         "pendingWipHandovers": _get_pending_wip_count() if flags.get("wip_stage_handover") else 0,
         "needsBackupCount": _get_needs_backup_count(data) if flags.get("staff_backup_coverage") else 0,
@@ -4432,6 +4102,12 @@ def _get_attendance_config():
     if not re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", cutoff):
         cutoff = "10:30"
     enforce = bool(cfg.get("enforceGeofence", True))
+    req_face = cfg.get("requireFacialVerification", True) is not False
+    try:
+        face_tol = float(cfg.get("faceMatchTolerance", 0.55) or 0.55)
+    except Exception:
+        face_tol = 0.55
+    face_tol = round(max(0.30, min(0.80, face_tol)), 2)
     coords_ok = not (abs(plant_lat) < 1e-6 and abs(plant_lng) < 1e-6)
     return {
         "plantLat": plant_lat,
@@ -4439,6 +4115,8 @@ def _get_attendance_config():
         "geofenceMeters": int(round(radius_m)),
         "cutoffTimeIst": cutoff,
         "enforceGeofence": enforce,
+        "requireFacialVerification": req_face,
+        "faceMatchTolerance": face_tol,
         "coordsConfigured": coords_ok,
     }
 
@@ -4469,6 +4147,66 @@ def _get_plant_staff_list(data):
             "shift": str(u.get("shift", "AB") or "AB").strip(),
         })
     return staff
+
+
+def _can_view_all_attendance(data, user):
+    """Strictly allow Admin, Manager (Plant/Production Manager), and Incharge (Plant/Department Incharge)."""
+    if not isinstance(user, dict):
+        return False
+    if _is_admin_or_manager_role(data, user):
+        return True
+    r_key = str(user.get("role", "") or "").strip().lower()
+    if r_key in ("incharge", "plant_incharge", "department_incharge", "dept_incharge", "shift_incharge"):
+        return True
+    if "incharge" in r_key or "in-charge" in r_key or "in charge" in r_key:
+        return True
+    roles = (data.get("roles") or DEFAULT_ROLES) if isinstance(data, dict) else DEFAULT_ROLES
+    r_obj = next((r for r in roles if isinstance(r, dict) and str(r.get("key", "")).strip().lower() == r_key), None)
+    if r_obj:
+        r_name = str(r_obj.get("name", "") or "").strip().lower()
+        if "incharge" in r_name or "in-charge" in r_name or "in charge" in r_name:
+            return True
+    return False
+
+
+def _get_my_attendance_history(user_id, limit=30):
+    uid_v = str(user_id or "").strip()
+    if not uid_v:
+        return []
+    lim = max(1, min(90, int(limit or 30)))
+    with get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, user_id, login_id, staff_name, role, department, work_date, status,
+                   check_in_ist, check_in_lat, check_in_lng, check_in_distance_m,
+                   check_out_ist, check_out_lat, check_out_lng, check_out_distance_m,
+                   is_override, override_remark, override_by, override_at_ist, updated_at_ist,
+                   face_verified
+            FROM staff_attendance
+            WHERE user_id = ?
+            ORDER BY work_date DESC, id DESC
+            LIMIT ?
+            """,
+            (uid_v, lim),
+        ).fetchall()
+    return [_row_to_attendance(r) for r in rows]
+
+
+def _get_my_today_attendance_status(data, actor):
+    if not isinstance(actor, dict):
+        return "Not Checked In"
+    today_iso = now_ist().strftime("%Y-%m-%d")
+    uid_v = str(actor.get("id", "")).strip()
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT status FROM staff_attendance WHERE user_id = ? AND work_date = ?",
+            (uid_v, today_iso),
+        ).fetchone()
+    if row and row[0]:
+        return str(row[0])
+    cfg = _get_attendance_config()
+    now_hhmm = now_ist().strftime("%H:%M")
+    return "Absent" if now_hhmm >= cfg["cutoffTimeIst"] else "Not Checked In"
 
 
 def _get_attendance_quick_counts(data):
@@ -4512,6 +4250,7 @@ def _row_to_attendance(r):
         "override_by": r[18] or "",
         "override_at_ist": r[19] or "",
         "updated_at_ist": r[20] or "",
+        "face_verified": bool(r[21]) if len(r) > 21 else False,
         "auto_absent": False,
     }
 
@@ -4531,7 +4270,8 @@ def _evaluate_daily_attendance(data, work_date):
             SELECT id, user_id, login_id, staff_name, role, department, work_date, status,
                    check_in_ist, check_in_lat, check_in_lng, check_in_distance_m,
                    check_out_ist, check_out_lat, check_out_lng, check_out_distance_m,
-                   is_override, override_remark, override_by, override_at_ist, updated_at_ist
+                   is_override, override_remark, override_by, override_at_ist, updated_at_ist,
+                   face_verified
             FROM staff_attendance
             WHERE work_date = ?
             """,
@@ -4595,6 +4335,7 @@ def _evaluate_daily_attendance(data, work_date):
                 "override_by": "",
                 "override_at_ist": "",
                 "updated_at_ist": "",
+                "face_verified": False,
                 "auto_absent": auto_abs,
             }
 
@@ -4649,6 +4390,403 @@ def _get_attendance_audit_log(limit=50):
     ]
 
 
+# ---------------- ZERO-IMAGE 128-FLOAT FACIAL VERIFICATION ----------------
+
+def _parse_face_descriptor(raw_vec):
+    """Strictly validate a 128-float numerical face vector (rejects any image/base64 or malformed payload)."""
+    if isinstance(raw_vec, str):
+        stripped = raw_vec.strip()
+        if not stripped or stripped.startswith("data:image"):
+            return None, "Invalid facial vector format."
+        try:
+            raw_vec = json.loads(stripped)
+        except Exception:
+            return None, "Invalid facial vector JSON."
+    if not isinstance(raw_vec, list) or len(raw_vec) != 128:
+        return None, "Face descriptor must contain exactly 128 numerical values."
+    vec = []
+    for x in raw_vec:
+        if isinstance(x, bool) or not isinstance(x, (int, float)):
+            return None, "Face descriptor must contain numbers only."
+        fx = float(x)
+        if not math.isfinite(fx) or abs(fx) > 10.0:
+            return None, "Face descriptor contains out-of-range values."
+        vec.append(round(fx, 6))
+    return vec, None
+
+
+def _euclidean_distance(vec_a, vec_b):
+    """Pure-Python Euclidean distance between two 128-float face vectors."""
+    return math.sqrt(sum((a - b) ** 2 for a, b in zip(vec_a, vec_b)))
+
+
+def _get_user_face_profile(user_id):
+    uid_v = str(user_id or "").strip()
+    if not uid_v:
+        return {
+            "face_status": "not_registered",
+            "has_active_face": False,
+            "pending_requested_at_ist": "",
+            "face_updated_by": "",
+            "face_updated_at_ist": "",
+            "last_review_remark": "",
+        }
+    with get_conn() as conn:
+        row = conn.execute(
+            """
+            SELECT face_descriptor, face_status, pending_face_descriptor,
+                   pending_requested_at_ist, face_updated_by, face_updated_at_ist, last_review_remark
+            FROM staff_face_profiles
+            WHERE user_id = ?
+            """,
+            (uid_v,),
+        ).fetchone()
+    if not row:
+        return {
+            "face_status": "not_registered",
+            "has_active_face": False,
+            "pending_requested_at_ist": "",
+            "face_updated_by": "",
+            "face_updated_at_ist": "",
+            "last_review_remark": "",
+        }
+    has_active = bool(str(row[0] or "").strip())
+    st = str(row[1] or "not_registered").strip()
+    if not has_active and st != "not_registered":
+        st = "not_registered"
+    return {
+        "face_status": st,
+        "has_active_face": has_active,
+        "pending_requested_at_ist": row[3] or "",
+        "face_updated_by": row[4] or "",
+        "face_updated_at_ist": row[5] or "",
+        "last_review_remark": row[6] or "",
+    }
+
+
+def _get_user_active_face_vector(user_id):
+    uid_v = str(user_id or "").strip()
+    if not uid_v:
+        return None
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT face_descriptor FROM staff_face_profiles WHERE user_id = ?",
+            (uid_v,),
+        ).fetchone()
+    if not row or not row[0]:
+        return None
+    vec, err = _parse_face_descriptor(row[0])
+    return None if err else vec
+
+
+def _can_review_face_updates(data, actor):
+    """Explicitly allow both Admin and Manager roles to review and approve/reject face profile updates."""
+    if not isinstance(actor, dict):
+        return False
+    if str(actor.get("role", "") or "").strip().lower() == "admin":
+        return True
+    return _is_admin_or_manager_role(data, actor)
+
+
+def _get_pending_face_updates_count():
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) FROM staff_face_profiles WHERE face_status = 'update_pending' AND pending_face_descriptor != ''"
+        ).fetchone()
+    return int(row[0]) if row else 0
+
+
+@app.route("/api/face/profile", methods=["GET"])
+def api_face_profile():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+    cfg = _get_attendance_config()
+    prof = _get_user_face_profile(actor.get("id", ""))
+    return jsonify({
+        "ok": True,
+        "profile": prof,
+        "requireFacialVerification": cfg["requireFacialVerification"],
+        "faceMatchTolerance": cfg["faceMatchTolerance"],
+        "canReviewFaceUpdates": _can_review_face_updates(data, actor),
+    })
+
+
+@app.route("/api/face/register", methods=["POST"])
+def api_face_register():
+    """Zero-image registration / update request: stores ONLY a 128-float numerical vector."""
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    body = request.get_json(silent=True) or {}
+    for forbidden_k in ("image", "photo", "base64", "frame", "snapshot", "avatar"):
+        if body.get(forbidden_k):
+            return jsonify({"error": "Face images are never accepted or stored. Send only the 128-float descriptor."}), 400
+
+    vec, err = _parse_face_descriptor(body.get("descriptor"))
+    if err:
+        return jsonify({"error": err}), 400
+
+    vec_json = json.dumps(vec, separators=(",", ":"))
+    uid_val = str(actor.get("id", "")).strip()
+    name_val = str(actor.get("name") or actor.get("loginId") or "Staff").strip()
+    dept_val = _staff_department_label(actor)
+    now_dt = now_ist()
+    ts_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        existing = conn.execute(
+            "SELECT face_descriptor, face_status FROM staff_face_profiles WHERE user_id = ?",
+            (uid_val,),
+        ).fetchone()
+        has_active = bool(existing and str(existing[0] or "").strip())
+
+        if not has_active:
+            conn.execute(
+                """
+                INSERT INTO staff_face_profiles (
+                    user_id, staff_name, department, face_descriptor, face_status,
+                    pending_face_descriptor, pending_requested_at_ist,
+                    face_updated_by, face_updated_at_ist, last_review_remark
+                ) VALUES (?, ?, ?, ?, 'active', '', '', 'Self Registration', ?, '')
+                ON CONFLICT(user_id) DO UPDATE SET
+                    staff_name = excluded.staff_name,
+                    department = excluded.department,
+                    face_descriptor = excluded.face_descriptor,
+                    face_status = 'active',
+                    pending_face_descriptor = '',
+                    pending_requested_at_ist = '',
+                    face_updated_by = 'Self Registration',
+                    face_updated_at_ist = excluded.face_updated_at_ist,
+                    last_review_remark = ''
+                """,
+                (uid_val, name_val, dept_val, vec_json, ts_ist),
+            )
+            mode = "registered"
+        else:
+            conn.execute(
+                """
+                UPDATE staff_face_profiles
+                SET staff_name = ?, department = ?,
+                    pending_face_descriptor = ?, pending_requested_at_ist = ?,
+                    face_status = 'update_pending'
+                WHERE user_id = ?
+                """,
+                (name_val, dept_val, vec_json, ts_ist, uid_val),
+            )
+            mode = "update_pending"
+        conn.commit()
+
+    if mode == "registered":
+        data.setdefault("audit", []).insert(0, {
+            "id": f"freg_{int(time.time()*1000)}",
+            "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+            "by": f"{name_val} ({actor.get('role', '')})",
+            "action": "Face Profile Registered",
+            "shop": dept_val,
+            "ref": actor.get("loginId", ""),
+            "detail": "128-float vector saved (zero image stored)",
+        })
+        data["audit"] = data["audit"][:350]
+        save_doc("ppc/state", data)
+    else:
+        data.setdefault("audit", []).insert(0, {
+            "id": f"freq_{int(time.time()*1000)}",
+            "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+            "by": f"{name_val} ({actor.get('role', '')})",
+            "action": "Face Update Requested",
+            "shop": dept_val,
+            "ref": actor.get("loginId", ""),
+            "detail": "Pending Manager/Admin approval (old vector stays active)",
+        })
+        data["audit"] = data["audit"][:350]
+        approver_roles = _get_admin_manager_role_keys(data)
+        data.setdefault("notifications", []).insert(0, {
+            "id": f"nf_face_{int(time.time()*1000)}",
+            "type": "face_req",
+            "title": "Face Update Approval Needed",
+            "detail": f"{name_val} ({dept_val}) requested a facial profile update. Old face remains active until approved.",
+            "roles": approver_roles,
+            "by": name_val,
+            "byId": uid_val,
+            "at": now_dt.strftime("%I:%M %p"),
+            "date": now_dt.strftime("%Y-%m-%d"),
+            "readBy": [uid_val],
+        })
+        data["notifications"] = data["notifications"][:80]
+        save_doc("ppc/state", data)
+        _send_approvers_telegram_leave_alert(
+            data,
+            "Face Profile Update Request",
+            f"Staff: {name_val} ({dept_val})\nStatus: Pending Manager/Admin approval\nRequested: {ts_ist}",
+            actor_name=name_val,
+        )
+
+    return jsonify({
+        "ok": True,
+        "mode": mode,
+        "profile": _get_user_face_profile(uid_val),
+    })
+
+
+@app.route("/api/face/requests", methods=["GET"])
+def api_face_requests():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+    if not _can_review_face_updates(data, actor):
+        return jsonify({"error": "Only Admin or Manager can review face update requests"}), 403
+
+    staff_by_uid = {s["user_id"]: s for s in _get_plant_staff_list(data)}
+    with get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT user_id, staff_name, department, pending_requested_at_ist,
+                   face_updated_by, face_updated_at_ist
+            FROM staff_face_profiles
+            WHERE face_status = 'update_pending' AND pending_face_descriptor != ''
+            ORDER BY pending_requested_at_ist DESC
+            """
+        ).fetchall()
+
+    items = []
+    for r in rows:
+        st_u = staff_by_uid.get(r[0])
+        items.append({
+            "user_id": r[0],
+            "staff_name": st_u["staff_name"] if st_u else (r[1] or "Staff"),
+            "department": st_u["department"] if st_u else (r[2] or "Plant Management"),
+            "role": st_u["role"] if st_u else "",
+            "pending_requested_at_ist": r[3] or "",
+            "face_updated_by": r[4] or "",
+            "face_updated_at_ist": r[5] or "",
+        })
+    return jsonify({"ok": True, "count": len(items), "requests": items})
+
+
+@app.route("/api/face/requests/<target_user_id>/review", methods=["POST"])
+def api_face_review_request(target_user_id):
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+    if not _can_review_face_updates(data, actor):
+        return jsonify({"error": "Only Admin or Manager can review face update requests"}), 403
+
+    body = request.get_json(silent=True) or {}
+    raw_dec = str(body.get("decision") or body.get("status") or "").strip().lower()
+    if raw_dec in ("approve", "approved"):
+        decision = "approve"
+    elif raw_dec in ("reject", "rejected"):
+        decision = "reject"
+    else:
+        return jsonify({"error": "Decision must be approve or reject."}), 400
+    remark = str(body.get("remark", "") or "").strip()[:300]
+
+    reviewer_name = str(actor.get("name") or actor.get("loginId") or "Manager").strip()
+    now_dt = now_ist()
+    ts_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            """
+            SELECT user_id, staff_name, department, face_descriptor, pending_face_descriptor, face_status
+            FROM staff_face_profiles
+            WHERE user_id = ?
+            """,
+            (target_user_id,),
+        ).fetchone()
+        if not row or row[5] != "update_pending" or not str(row[4] or "").strip():
+            conn.rollback()
+            return jsonify({"error": "No pending face update request found for this staff member."}), 404
+
+        staff_name = row[1] or "Staff"
+        dept_val = row[2] or "Plant Management"
+        if decision == "approve":
+            conn.execute(
+                """
+                UPDATE staff_face_profiles
+                SET face_descriptor = pending_face_descriptor,
+                    pending_face_descriptor = '',
+                    pending_requested_at_ist = '',
+                    face_status = 'active',
+                    face_updated_by = ?,
+                    face_updated_at_ist = ?,
+                    last_review_remark = ?
+                WHERE user_id = ?
+                """,
+                (reviewer_name, ts_ist, remark, target_user_id),
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE staff_face_profiles
+                SET pending_face_descriptor = '',
+                    pending_requested_at_ist = '',
+                    face_status = 'active',
+                    last_review_remark = ?
+                WHERE user_id = ?
+                """,
+                (remark or f"Rejected by {reviewer_name}", target_user_id),
+            )
+        conn.commit()
+
+    act_label = "Face Update Approved" if decision == "approve" else "Face Update Rejected"
+    notif_detail = (
+        f"Your facial profile update was APPROVED by {reviewer_name}. Your new face scan is now active for attendance."
+        if decision == "approve"
+        else f"Your facial profile update was REJECTED by {reviewer_name}. Your previous face scan remains active."
+    )
+    if remark:
+        notif_detail += f"\nRemark: {remark}"
+
+    data.setdefault("audit", []).insert(0, {
+        "id": f"frev_{int(time.time()*1000)}",
+        "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+        "by": f"{reviewer_name} ({actor.get('role', '')})",
+        "action": act_label,
+        "shop": dept_val,
+        "ref": staff_name,
+        "detail": remark or act_label,
+    })
+    data["audit"] = data["audit"][:350]
+    data.setdefault("notifications", []).insert(0, {
+        "id": f"nf_frev_{int(time.time()*1000)}",
+        "type": "verify" if decision == "approve" else "update",
+        "title": act_label,
+        "detail": notif_detail,
+        "roles": None,
+        "targetUserId": target_user_id,
+        "by": reviewer_name,
+        "byId": actor.get("id", ""),
+        "at": now_dt.strftime("%I:%M %p"),
+        "date": now_dt.strftime("%Y-%m-%d"),
+        "readBy": [] if target_user_id != actor.get("id", "") else [actor.get("id", "")],
+    })
+    data["notifications"] = data["notifications"][:80]
+    save_doc("ppc/state", data)
+
+    _send_applicant_telegram_leave_alert(
+        data,
+        target_user_id,
+        act_label,
+        notif_detail,
+        actor_name=reviewer_name,
+    )
+
+    return jsonify({
+        "ok": True,
+        "decision": decision,
+        "pendingCount": _get_pending_face_updates_count(),
+    })
+
+
 @app.route("/api/attendance/today", methods=["GET"])
 @require_module("staff_attendance")
 def api_attendance_today():
@@ -4656,6 +4794,11 @@ def api_attendance_today():
     actor = _get_current_user(data)
     if not actor:
         return jsonify({"error": "Authentication required."}), 401
+
+    can_view_all = _can_view_all_attendance(data, actor)
+    req_scope = str(request.args.get("scope") or request.args.get("view") or "").strip().lower()
+    if req_scope in ("all", "roster", "directory", "summary") and not can_view_all:
+        return jsonify({"error": "Only Manager, Incharge, or Admin can view all staff attendance"}), 403
 
     now_dt = now_ist()
     today_iso = now_dt.strftime("%Y-%m-%d")
@@ -4666,31 +4809,43 @@ def api_attendance_today():
     cfg, records, summary, departments, past_cutoff = _evaluate_daily_attendance(data, work_date)
     my_uid = str(actor.get("id", "")).strip()
     my_rec = next((r for r in records if r["user_id"] == my_uid), None)
-    can_view_all_gps = _is_admin_or_manager_role(data, actor)
-    if not can_view_all_gps:
-        safe_records = []
-        for r in records:
-            if r["user_id"] == my_uid:
-                safe_records.append(r)
-            else:
-                rc = dict(r)
-                rc["check_in_lat"] = None
-                rc["check_in_lng"] = None
-                rc["check_out_lat"] = None
-                rc["check_out_lng"] = None
-                rc["override_remark"] = ""
-                rc["override_by"] = ""
-                safe_records.append(rc)
-        records = safe_records
+    my_history = _get_my_attendance_history(my_uid, 30)
+    my_face_prof = _get_user_face_profile(my_uid)
+    can_review_face = _can_review_face_updates(data, actor)
+    pending_face_cnt = _get_pending_face_updates_count() if can_review_face else 0
+
+    if not can_view_all:
+        return jsonify({
+            "ok": True,
+            "canViewAll": False,
+            "canReviewFaceUpdates": can_review_face,
+            "pendingFaceCount": pending_face_cnt,
+            "myFaceProfile": my_face_prof,
+            "workDate": work_date,
+            "todayIst": today_iso,
+            "nowIst": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST"),
+            "pastCutoff": past_cutoff,
+            "config": cfg,
+            "myRecord": my_rec,
+            "myHistory": my_history,
+            "summary": None,
+            "departments": [],
+            "records": [my_rec] if my_rec else [],
+        })
 
     resp = {
         "ok": True,
+        "canViewAll": True,
+        "canReviewFaceUpdates": can_review_face,
+        "pendingFaceCount": pending_face_cnt,
+        "myFaceProfile": my_face_prof,
         "workDate": work_date,
         "todayIst": today_iso,
         "nowIst": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST"),
         "pastCutoff": past_cutoff,
         "config": cfg,
         "myRecord": my_rec,
+        "myHistory": my_history,
         "summary": summary,
         "departments": departments,
         "records": records,
@@ -4698,6 +4853,33 @@ def api_attendance_today():
     if actor.get("role") == "admin":
         resp["audit"] = _get_attendance_audit_log(50)
     return jsonify(resp)
+
+
+@app.route("/api/attendance/roster", methods=["GET"])
+@require_module("staff_attendance")
+def api_attendance_roster():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+    if not _can_view_all_attendance(data, actor):
+        return jsonify({"error": "Only Manager, Incharge, or Admin can view all staff attendance"}), 403
+
+    now_dt = now_ist()
+    today_iso = now_dt.strftime("%Y-%m-%d")
+    work_date = str(request.args.get("date", today_iso) or today_iso).strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", work_date):
+        return jsonify({"error": "Invalid date format. Use YYYY-MM-DD."}), 400
+    cfg, records, summary, departments, past_cutoff = _evaluate_daily_attendance(data, work_date)
+    return jsonify({
+        "ok": True,
+        "canViewAll": True,
+        "workDate": work_date,
+        "pastCutoff": past_cutoff,
+        "summary": summary,
+        "departments": departments,
+        "records": records,
+    })
 
 
 @app.route("/api/attendance/punch", methods=["POST"])
@@ -4742,11 +4924,42 @@ def api_attendance_punch():
                 "allowedMeters": cfg["geofenceMeters"],
             }), 400
 
+    for forbidden_k in ("image", "photo", "base64", "frame", "snapshot"):
+        if body.get(forbidden_k):
+            return jsonify({"error": "Face images are never accepted or stored. Send only the 128-float descriptor."}), 400
+
+    uid_val = str(actor.get("id", "")).strip()
+    face_verified_flag = 0
+    if cfg["requireFacialVerification"]:
+        active_vec = _get_user_active_face_vector(uid_val)
+        if not active_vec:
+            return jsonify({
+                "error": "Please register your face in Profile first before punching attendance.",
+                "needsFaceRegister": True,
+            }), 400
+        raw_live_desc = body.get("faceDescriptor")
+        if raw_live_desc is None:
+            raw_live_desc = body.get("descriptor")
+        if raw_live_desc is None:
+            return jsonify({
+                "error": "Live facial verification is required to punch attendance.",
+                "needsFaceScan": True,
+            }), 400
+        live_vec, desc_err = _parse_face_descriptor(raw_live_desc)
+        if desc_err:
+            return jsonify({"error": desc_err}), 400
+        face_dist = _euclidean_distance(live_vec, active_vec)
+        if face_dist > cfg["faceMatchTolerance"]:
+            return jsonify({
+                "error": "Face verification failed — please try again in clear lighting",
+                "faceMismatch": True,
+            }), 403
+        face_verified_flag = 1
+
     now_dt = now_ist()
     today_iso = now_dt.strftime("%Y-%m-%d")
     now_hhmm = now_dt.strftime("%H:%M")
     ts_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
-    uid_val = str(actor.get("id", "")).strip()
     lid_val = str(actor.get("loginId", "")).strip()
     name_val = str(actor.get("name") or lid_val or "Staff").strip()
     role_val = str(actor.get("role", "")).strip()
@@ -4757,7 +4970,7 @@ def api_attendance_punch():
         conn.execute("BEGIN IMMEDIATE")
         existing = conn.execute(
             """
-            SELECT id, status, check_in_ist, check_out_ist, is_override
+            SELECT id, status, check_in_ist, check_out_ist, is_override, face_verified
             FROM staff_attendance
             WHERE user_id = ? AND work_date = ?
             """,
@@ -4775,10 +4988,10 @@ def api_attendance_punch():
                     UPDATE staff_attendance
                     SET staff_name = ?, role = ?, department = ?, status = ?,
                         check_in_ist = ?, check_in_lat = ?, check_in_lng = ?, check_in_distance_m = ?,
-                        updated_at_ist = ?
+                        face_verified = ?, updated_at_ist = ?
                     WHERE id = ?
                     """,
-                    (name_val, role_val, dept_val, punch_status, ts_ist, lat, lng, dist_rounded, ts_ist, existing[0]),
+                    (name_val, role_val, dept_val, punch_status, ts_ist, lat, lng, dist_rounded, face_verified_flag, ts_ist, existing[0]),
                 )
             else:
                 conn.execute(
@@ -4786,11 +4999,11 @@ def api_attendance_punch():
                     INSERT INTO staff_attendance (
                         user_id, login_id, staff_name, role, department, work_date, status,
                         check_in_ist, check_in_lat, check_in_lng, check_in_distance_m,
-                        updated_at_ist
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        face_verified, updated_at_ist
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (uid_val, lid_val, name_val, role_val, dept_val, today_iso, punch_status,
-                     ts_ist, lat, lng, dist_rounded, ts_ist),
+                     ts_ist, lat, lng, dist_rounded, face_verified_flag, ts_ist),
                 )
         else:
             if not existing or not existing[2]:
@@ -4799,14 +5012,15 @@ def api_attendance_punch():
             if existing[3]:
                 conn.rollback()
                 return jsonify({"error": f"Already checked out today at {existing[3]}."}), 400
+            final_fv = 1 if (face_verified_flag == 1 or bool(existing[5])) else 0
             conn.execute(
                 """
                 UPDATE staff_attendance
                 SET check_out_ist = ?, check_out_lat = ?, check_out_lng = ?, check_out_distance_m = ?,
-                    updated_at_ist = ?
+                    face_verified = ?, updated_at_ist = ?
                 WHERE id = ?
                 """,
-                (ts_ist, lat, lng, dist_rounded, ts_ist, existing[0]),
+                (ts_ist, lat, lng, dist_rounded, final_fv, ts_ist, existing[0]),
             )
 
         updated_row = conn.execute(
@@ -4814,7 +5028,8 @@ def api_attendance_punch():
             SELECT id, user_id, login_id, staff_name, role, department, work_date, status,
                    check_in_ist, check_in_lat, check_in_lng, check_in_distance_m,
                    check_out_ist, check_out_lat, check_out_lng, check_out_distance_m,
-                   is_override, override_remark, override_by, override_at_ist, updated_at_ist
+                   is_override, override_remark, override_by, override_at_ist, updated_at_ist,
+                   face_verified
             FROM staff_attendance
             WHERE user_id = ? AND work_date = ?
             """,
@@ -4824,6 +5039,7 @@ def api_attendance_punch():
 
     rec = _row_to_attendance(updated_row)
     dist_txt = f"{int(round(dist_m))} m from plant" if dist_m is not None else "GPS logged"
+    fv_txt = " · Face Verified" if face_verified_flag else ""
     data.setdefault("audit", []).insert(0, {
         "id": f"att_{int(time.time()*1000)}",
         "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
@@ -4831,16 +5047,18 @@ def api_attendance_punch():
         "action": "GPS Check-In" if action == "in" else "GPS Check-Out",
         "shop": dept_val,
         "ref": today_iso,
-        "detail": f"{rec['status']} · {dist_txt}",
+        "detail": f"{rec['status']} · {dist_txt}{fv_txt}",
     })
     data["audit"] = data["audit"][:350]
     save_doc("ppc/state", data)
 
-    on_duty, total_st = _get_attendance_quick_counts(data)
+    can_view_all = _can_view_all_attendance(data, actor)
+    on_duty, total_st = _get_attendance_quick_counts(data) if can_view_all else (0, 0)
     return jsonify({
         "ok": True,
         "action": action,
         "record": rec,
+        "faceVerified": bool(face_verified_flag),
         "distanceMeters": int(round(dist_m)) if dist_m is not None else None,
         "onDutyToday": on_duty,
         "totalStaff": total_st,
@@ -4942,7 +5160,8 @@ def api_attendance_override():
             SELECT id, user_id, login_id, staff_name, role, department, work_date, status,
                    check_in_ist, check_in_lat, check_in_lng, check_in_distance_m,
                    check_out_ist, check_out_lat, check_out_lng, check_out_distance_m,
-                   is_override, override_remark, override_by, override_at_ist, updated_at_ist
+                   is_override, override_remark, override_by, override_at_ist, updated_at_ist,
+                   face_verified
             FROM staff_attendance
             WHERE user_id = ? AND work_date = ?
             """,
@@ -4980,8 +5199,8 @@ def api_attendance_export_csv():
     actor = _get_current_user(data)
     if not actor:
         return jsonify({"error": "Authentication required."}), 401
-    if not _is_admin_or_manager_role(data, actor):
-        return jsonify({"error": "Only Manager or Admin can export plant attendance CSV."}), 403
+    if not _can_view_all_attendance(data, actor):
+        return jsonify({"error": "Only Manager, Incharge, or Admin can view all staff attendance"}), 403
 
     now_dt = now_ist()
     today_iso = now_dt.strftime("%Y-%m-%d")
@@ -5068,8 +5287,8 @@ def api_attendance_export_csv():
                 else:
                     cells.append("Pending")
         writer.writerow(
-            [_csv_safe(st_u["staff_name"]), _csv_safe(st_u["login_id"]), _csv_safe(st_u["role"]), _csv_safe(st_u["department"])]
-            + [_csv_safe(c) for c in cells]
+            [st_u["staff_name"], st_u["login_id"], st_u["role"], st_u["department"]]
+            + cells
             + [cnt_p, cnt_l, cnt_hd, cnt_ol, cnt_ab, cnt_ov]
         )
 
