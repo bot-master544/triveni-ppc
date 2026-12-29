@@ -7474,6 +7474,7 @@ function renderHomeTab(el){
   const maxVal = state.showHomeChart ? Math.max(10, ...days.map(d => Math.max(d.a, d.b))) : 10;
 
   el.innerHTML = `
+    ${renderTimeGreetingHtml()}
     ${(canApproveMembers() && state.users.some(u => u.pending)) ? `
       <div class="toast warn no-print" style="cursor:pointer" data-go="members">
         <span>${state.users.filter(u => u.pending).length} pending member approval(s)</span>
@@ -7509,7 +7510,6 @@ function renderHomeTab(el){
         ${stages.map(s => {
           const isBn = s.key !== "mc" && (s.avB >= 100 || s.avD >= 100);
           return `
-    ${renderTimeGreetingHtml()}
             <div class="home-flow-row ${isBn ? "bottleneck" : ""}" data-go="${s.key}">
               <div class="home-flow-l">
                 ${modIconBadge(s.key, isBn ? "rose" : s.accent, 19)}
