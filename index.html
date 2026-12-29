@@ -2492,6 +2492,122 @@ input,select,textarea{min-width:0;max-width:100%}
 .preview-kv-row b{color:#f8fafc;text-align:right;word-break:break-word}
 body:not(.dark) .preview-kv-row b{color:#0c233c}
 
+
+/* === LIGHT & DARK MODE TEXT CONTRAST HARDENING === */
+body:not(.dark){
+  --text:#0f172a;
+  --muted:#475569;
+  --brand:#0c233c;
+}
+body:not(.dark) .card,
+body:not(.dark) .modal-box,
+body:not(.dark) .ops-card,
+body:not(.dark) .lc2-card,
+body:not(.dark) .cmd-card,
+body:not(.dark) .att-bar-single,
+body:not(.dark) .detail-kv,
+body:not(.dark) .item-row{
+  color:#0f172a;
+}
+body:not(.dark) input,
+body:not(.dark) select,
+body:not(.dark) textarea{
+  color:#0f172a !important;
+  background:#f8fafc;
+}
+body:not(.dark) input::placeholder,
+body:not(.dark) textarea::placeholder{
+  color:#64748b;
+}
+body:not(.dark) .item-title,
+body:not(.dark) .lc2-title,
+body:not(.dark) .cmd-card-val,
+body:not(.dark) .att-bar-title,
+body:not(.dark) .detail-kv b{
+  color:#0c233c;
+}
+body:not(.dark) .item-meta,
+body:not(.dark) .lc2-row2,
+body:not(.dark) .cmd-card-lbl,
+body:not(.dark) .cmd-card-sub,
+body:not(.dark) .att-bar-sub,
+body:not(.dark) .detail-kv small,
+body:not(.dark) .muted{
+  color:#475569;
+}
+body.dark{
+  --text:#f1f5f9;
+  --muted:#cbd5e1;
+  --brand:#f8fafc;
+}
+body.dark .card,
+body.dark .modal-box,
+body.dark .ops-card,
+body.dark .lc2-card,
+body.dark .cmd-card,
+body.dark .att-bar-single,
+body.dark .detail-kv,
+body.dark .item-row{
+  color:#f1f5f9;
+}
+body.dark textarea{
+  background:#0c1524;
+  border-color:#2c3e5a;
+  color:#f1f5f9 !important;
+}
+body.dark input::placeholder,
+body.dark textarea::placeholder{
+  color:#94a3b8;
+}
+body.dark .item-title,
+body.dark .lc2-title,
+body.dark .cmd-card-val,
+body.dark .att-bar-title,
+body.dark .detail-kv b{
+  color:#f8fafc;
+}
+body.dark .item-meta,
+body.dark .lc2-row2,
+body.dark .cmd-card-lbl,
+body.dark .cmd-card-sub,
+body.dark .att-bar-sub,
+body.dark .detail-kv small,
+body.dark .muted{
+  color:#cbd5e1;
+}
+body.dark .toast.ok, body:not(.dark) .toast.ok{color:var(--ok)}
+body.dark .toast.warn, body:not(.dark) .toast.warn{color:var(--warn)}
+body.dark .toast.err, body:not(.dark) .toast.err{color:var(--bad)}
+.greeting-strip .muted{color:#e2e8f0 !important}
+
+
+/* === MINIMAL SETTINGS LIST (GROUPED ROWS / TUPLES) === */
+.set-grp-lbl{
+  font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--muted);margin:14px 4px 6px;
+}
+.set-list{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;
+  overflow:hidden;box-shadow:var(--shadow);margin-bottom:8px;
+}
+.set-row{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:12px 13px;background:transparent !important;border:0 !important;
+  border-bottom:1px solid var(--line) !important;border-radius:0 !important;
+  text-align:left;cursor:pointer;transition:background .15s ease;
+}
+.set-row:last-child{border-bottom:0 !important}
+.set-row:hover,.set-row:active{background:var(--input) !important}
+.set-row-l{display:flex;align-items:center;gap:11px;min-width:0;flex:1}
+.set-row-t{font-size:14px;font-weight:700;color:var(--brand);line-height:1.25}
+.set-row-s{font-size:11.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.set-row-r{display:flex;align-items:center;gap:6px;flex:0 0 auto;color:var(--muted)}
+.set-back-bar{
+  display:flex;align-items:center;gap:10px;margin-bottom:10px;
+  padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:12px;
+}
+.set-back-title{font-size:15px;font-weight:800;color:var(--brand);flex:1;min-width:0}
+
 </style>
 </head>
 <body>
@@ -2584,22 +2700,29 @@ const DEFAULT_FEATURES = {
 };
 
 const ROLE_PERMS = [
-  ["submitReports",  "Submit Daily Shop Reports"],
-  ["registerLots",   "Register New Lots (Lot Register)"],
-  ["verifyReports",  "Verify Pending Reports"],
-  ["assignTargets",  "Assign Production Targets"],
-  ["viewMembers",    "Member List (View)"],
-  ["approveMembers", "Member Approval (Approve / Reject & OTP)"],
-  ["modifyMembers",  "Member Modify (Add / Edit / Delete)"],
-  ["modifyDelete",   "Modify & Delete Production Records"],
-  ["viewReports",    "View & Export Reports (PDF/CSV)"]
+  ["submitReports",      "Submit Daily Shop Reports"],
+  ["registerLots",       "Register New Lots (Lot Register)"],
+  ["verifyReports",      "Verify Pending Reports"],
+  ["assignTargets",      "Assign Production Targets"],
+  ["viewMembers",        "Member List (View)"],
+  ["approveMembers",     "Member Approval (Approve / Reject & OTP)"],
+  ["modifyMembers",      "Member Modify (Add / Edit / Delete)"],
+  ["modifyDelete",       "Modify & Delete Production Records"],
+  ["viewReports",        "View & Export Reports (PDF/CSV)"],
+  ["reviewRequests",     "Requests Hub (View & Review All Change Requests)"],
+  ["approveShiftChanges","Approve / Reject Early Shift Changes"],
+  ["approveFaceUpdates", "Approve / Reject Face Update Requests"],
+  ["approveLeaves",      "Approve / Reject Staff Leave Requests"],
+  ["manageNotices",      "Post & Manage Plant Notices"],
+  ["manageBackup",       "Assign Shop Backup Coverage"],
+  ["manageAttendance",   "View All Staff Attendance & Rotate Shifts"]
 ];
 
 const DEFAULT_ROLES = [
-  {key:"admin",      name:"Admin",          level:1, system:true, perms:{submitReports:true,  registerLots:true,  verifyReports:true,  assignTargets:true,  viewMembers:true,  approveMembers:true,  modifyMembers:true,  modifyDelete:true,  viewReports:true}},
-  {key:"manager",    name:"Manager",        level:2, system:true, perms:{submitReports:false, registerLots:true,  verifyReports:true,  assignTargets:true,  viewMembers:true,  approveMembers:true,  modifyMembers:false, modifyDelete:false, viewReports:true}},
-  {key:"incharge",   name:"Plant Incharge", level:3, system:true, perms:{submitReports:true,  registerLots:true,  verifyReports:false, assignTargets:false, viewMembers:false, approveMembers:false, modifyMembers:false, modifyDelete:false, viewReports:true}},
-  {key:"supervisor", name:"Supervisor",     level:4, system:true, perms:{submitReports:true,  registerLots:false, verifyReports:false, assignTargets:false, viewMembers:false, approveMembers:false, modifyMembers:false, modifyDelete:false, viewReports:true}}
+  {key:"admin",      name:"Admin",          level:1, system:true, perms:{submitReports:true,  registerLots:true,  verifyReports:true,  assignTargets:true,  viewMembers:true,  approveMembers:true,  modifyMembers:true,  modifyDelete:true,  viewReports:true, reviewRequests:true,  approveShiftChanges:true,  approveFaceUpdates:true,  approveLeaves:true,  manageNotices:true,  manageBackup:true,  manageAttendance:true}},
+  {key:"manager",    name:"Manager",        level:2, system:true, perms:{submitReports:false, registerLots:true,  verifyReports:true,  assignTargets:true,  viewMembers:true,  approveMembers:true,  modifyMembers:false, modifyDelete:false, viewReports:true, reviewRequests:true,  approveShiftChanges:false, approveFaceUpdates:true,  approveLeaves:true,  manageNotices:true,  manageBackup:true,  manageAttendance:true}},
+  {key:"incharge",   name:"Plant Incharge", level:3, system:true, perms:{submitReports:true,  registerLots:true,  verifyReports:false, assignTargets:false, viewMembers:false, approveMembers:false, modifyMembers:false, modifyDelete:false, viewReports:true, reviewRequests:false, approveShiftChanges:false, approveFaceUpdates:false, approveLeaves:false, manageNotices:false, manageBackup:false, manageAttendance:true}},
+  {key:"supervisor", name:"Supervisor",     level:4, system:true, perms:{submitReports:true,  registerLots:false, verifyReports:false, assignTargets:false, viewMembers:false, approveMembers:false, modifyMembers:false, modifyDelete:false, viewReports:true, reviewRequests:false, approveShiftChanges:false, approveFaceUpdates:false, approveLeaves:false, manageNotices:false, manageBackup:false, manageAttendance:false}}
 ];
 
 function ensureRoles(roles){
@@ -2940,7 +3063,7 @@ let state = {
   showLotsList: false,
   lotListTab: "active",
   selectedLotTargetId: "",
-  adminSubTab: "modules",
+  adminSubTab: "menu",
   activeModules: {
     wip_stage_handover: true,
     plant_complaints: true,
@@ -3336,8 +3459,8 @@ function showSubmitPopup(title, subtitle, badge, kind="ok", nextTab=null, nextLa
       <div class="submit-pop-sub">${esc(subtitle)}</div>
       ${badge ? `<div class="submit-pop-pill" style="${isWarn ? "background:var(--bad-bg);color:var(--bad)" : ""}">${esc(badge)}</div>` : ""}
       <div style="display:flex;gap:8px">
-        <button class="${nextTab ? "" : (isWarn ? "bad" : "teal")} btn-block" id="btnCloseSubmitPop">Done</button>
-        ${nextTab ? `<button class="teal btn-block" id="btnNextShopPop">${esc(nextLabel || "Next Shop →")}</button>` : ""}
+        <button type="button" class="${nextTab ? "" : (isWarn ? "bad" : "teal")} btn-block" id="btnCloseSubmitPop">OK</button>
+        ${nextTab ? `<button type="button" class="teal btn-block" id="btnNextShopPop">${esc(nextLabel || "Next Shop →")}</button>` : ""}
       </div>
     </div>`;
   document.body.appendChild(bg);
@@ -3352,8 +3475,45 @@ function showSubmitPopup(title, subtitle, badge, kind="ok", nextTab=null, nextLa
       render();
     };
   }
-  bg.onclick = e => { if(e.target === bg) close(); };
-  if(!nextTab) submitPopTimer = setTimeout(close, 2600);
+}
+
+function openConfirmPreviewModal(opts){
+  const title = opts.title || "Preview & Confirm";
+  const subtitle = opts.subtitle || "Please review the details before confirming.";
+  const rows = Array.isArray(opts.rows) ? opts.rows : [];
+  const confirmLabel = opts.confirmLabel || "Confirm & Submit";
+  const onConfirm = opts.onConfirm;
+
+  const old = document.querySelector(".confirm-prev-bg");
+  if(old) old.remove();
+
+  const bg = document.createElement("div");
+  bg.className = "modal-bg confirm-prev-bg no-print";
+  bg.style.zIndex = "155";
+  bg.innerHTML = `
+    <div class="modal-box" style="max-width:410px">
+      <div class="card-hd" style="margin-bottom:6px">
+        <h2>${esc(title)}</h2>
+        <button type="button" class="sm" id="btnPrevX" aria-label="Close">✕</button>
+      </div>
+      <div class="muted" style="margin-bottom:10px">${esc(subtitle)}</div>
+      <div class="preview-kv-list">
+        ${rows.filter(r => r && r[1] !== undefined && r[1] !== null && String(r[1]).trim() !== "").map(([k, v]) => `
+          <div class="preview-kv-row"><span>${esc(k)}</span><b>${esc(v)}</b></div>
+        `).join("")}
+      </div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button type="button" style="flex:1" id="btnPrevCancel">Edit</button>
+        <button type="button" class="teal" style="flex:2" id="btnPrevOk">${esc(confirmLabel)}</button>
+      </div>
+    </div>`;
+  document.body.appendChild(bg);
+  bg.querySelector("#btnPrevX").onclick = () => bg.remove();
+  bg.querySelector("#btnPrevCancel").onclick = () => bg.remove();
+  bg.querySelector("#btnPrevOk").onclick = () => {
+    bg.remove();
+    if(typeof onConfirm === "function") onConfirm();
+  };
 }
 
 function speakWelcomeVoice(){
@@ -3771,8 +3931,173 @@ function playNotifChime(){
   }catch(e){}
 }
 
+const CLIENT_APP_VERSION = "2026.12.29-p24";
 let _appUpdateModalShownFor = "";
 let _swRegistration = null;
+let _swRefreshing = false;
+
+// Clean ?_upd= cache-buster from URL bar after an update reload
+try{
+  const _u = new URL(window.location.href);
+  if(_u.searchParams.has("_upd")){
+    _u.searchParams.delete("_upd");
+    window.history.replaceState({}, "", _u.pathname + (_u.search ? _u.search : "") + _u.hash);
+  }
+}catch(e){}
+
+function getInstalledAppVersion(){
+  return CLIENT_APP_VERSION;
+}
+
+function hasPendingAppUpdate(){
+  const srv = String(state.appVersion || "").trim();
+  const ins = String(CLIENT_APP_VERSION || "").trim();
+  if(_swRegistration && _swRegistration.waiting) return true;
+  return !!(srv && ins && srv !== ins);
+}
+
+async function applyAppUpdateNow(targetVer){
+  if(_swRefreshing) return;
+  _swRefreshing = true;
+  const ver = String(targetVer || state.appVersion || CLIENT_APP_VERSION).trim();
+  try{ localStorage.setItem("triveni.ppc.seenAppVersion", ver); }catch(e){}
+
+  const forceFreshReload = () => {
+    try{
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set("_upd", String(Date.now()));
+      window.location.replace(nextUrl.toString());
+    }catch(e){
+      window.location.reload();
+    }
+  };
+
+  try{
+    if("caches" in window){
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+    if("serviceWorker" in navigator){
+      let reg = _swRegistration;
+      if(!reg){
+        try{ reg = await navigator.serviceWorker.getRegistration(); }catch(e){}
+      }
+      if(reg && reg.update){
+        await reg.update().catch(() => {});
+      }
+      const waiting = reg && (reg.waiting || reg.installing);
+      if(waiting){
+        await new Promise(resolve => {
+          let done = false;
+          const finish = () => { if(!done){ done = true; resolve(); } };
+          navigator.serviceWorker.addEventListener("controllerchange", finish, {once: true});
+          try{ waiting.postMessage({type: "SKIP_WAITING"}); }catch(e){}
+          setTimeout(finish, 1400);
+        });
+      }
+    }
+  }catch(e){}
+  forceFreshReload();
+}
+
+
+function openAppUpdateWindow(){
+  const old = document.querySelector(".app-upd-bg");
+  if(old) old.remove();
+
+  const bg = document.createElement("div");
+  bg.className = "modal-bg app-upd-bg no-print";
+  bg.style.zIndex = "165";
+
+  const renderModalBody = (checking, errMsg="") => {
+    const installedVer = getInstalledAppVersion();
+    const serverVer = state.appVersion || installedVer;
+    const updAvailable = hasPendingAppUpdate();
+    const safeTitle = String(state.appUpdateTitle || "App Update Available").trim();
+    const safeNotes = String(state.appUpdateNotes || "• Bug fixes and stability improvements.\n• Security and performance enhancements.").trim();
+
+    bg.innerHTML = `
+      <div class="modal-box" style="max-width:400px">
+        <div class="card-hd" style="margin-bottom:8px">
+          <h2 style="display:flex;align-items:center;gap:8px">${modIconBadge("download", updAvailable ? "amber" : "emerald", 18)}<span>App Update</span></h2>
+          <span class="pill ${checking ? "teal" : (updAvailable ? "warn" : "ok")}">${checking ? "Checking..." : (updAvailable ? "Update Available" : "Already Updated")}</span>
+        </div>
+
+        ${errMsg ? `<div class="toast err" style="margin-bottom:10px"><span>${esc(errMsg)}</span></div>` : ""}
+
+        ${checking ? `
+          <div class="muted" style="padding:14px 4px;text-align:center">Checking server for latest app version...</div>
+        ` : (updAvailable ? `
+          <div class="toast warn" style="margin-bottom:10px">
+            <span>New version <b>v${esc(serverVer)}</b> is available to install.</span>
+          </div>
+          <div style="font-size:12.5px;font-weight:700;color:var(--brand);margin-bottom:6px">${esc(safeTitle)}</div>
+          <div style="font-size:13px;line-height:1.5;color:var(--text);white-space:pre-line;background:var(--input);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px">${esc(safeNotes)}</div>
+        ` : `
+          <div class="toast ok" style="margin-bottom:10px">
+            <span><b>App is already updated</b> — Version <b>v${esc(installedVer)}</b></span>
+          </div>
+        `)}
+
+        <div class="detail-grid" style="margin-bottom:12px">
+          <div class="detail-kv"><small>Installed Version</small><b>v${esc(installedVer)}</b></div>
+          <div class="detail-kv"><small>Latest Version</small><b>v${esc(serverVer)}</b></div>
+        </div>
+
+        <div style="display:flex;gap:8px">
+          <button type="button" style="flex:1" id="btnUpdWinClose">${updAvailable ? "Later" : "OK"}</button>
+          ${updAvailable
+            ? `<button type="button" class="teal" style="flex:2" id="btnUpdWinApply">Update to v${esc(serverVer)}</button>`
+            : `<button type="button" class="teal" style="flex:1" id="btnUpdWinRecheck" ${checking ? "disabled" : ""}>Check Again</button>`}
+        </div>
+      </div>`;
+
+    const closeBtn = bg.querySelector("#btnUpdWinClose");
+    if(closeBtn) closeBtn.onclick = () => bg.remove();
+
+    const applyBtn = bg.querySelector("#btnUpdWinApply");
+    if(applyBtn){
+      applyBtn.onclick = () => {
+        applyBtn.disabled = true;
+        applyBtn.innerHTML = btnSpinnerHtml("Updating...");
+        applyAppUpdateNow(serverVer);
+      };
+    }
+
+    const recheckBtn = bg.querySelector("#btnUpdWinRecheck");
+    if(recheckBtn) recheckBtn.onclick = () => doLiveCheck();
+  };
+
+  const doLiveCheck = async () => {
+    renderModalBody(true);
+    if(location.protocol === "file:"){
+      renderModalBody(false, "Requires server connection.");
+      return;
+    }
+    try{
+      if(_swRegistration && _swRegistration.update){
+        await _swRegistration.update().catch(() => {});
+      }
+      const r = await fetch("/api/app/version?t=" + Date.now(), {cache: "no-store"});
+      const j = await r.json();
+      if(r.ok && j && j.appVersion){
+        state.appVersion = j.appVersion;
+        if(j.appUpdateTitle) state.appUpdateTitle = j.appUpdateTitle;
+        if(j.appUpdateNotes) state.appUpdateNotes = j.appUpdateNotes;
+        state.appUpdateLastChecked = j.serverTimeIst || new Date().toLocaleTimeString();
+        state.appUpdateCheckedOnce = true;
+        renderModalBody(false);
+      } else {
+        renderModalBody(false, "Could not verify latest version.");
+      }
+    }catch(e){
+      renderModalBody(false, "Server unreachable. Check internet connection.");
+    }
+  };
+
+  document.body.appendChild(bg);
+  doLiveCheck();
+}
 
 function openAppUpdateModal(newVer, titleTxt, notesTxt){
   const ver = String(newVer || state.appVersion || "").trim();
@@ -3801,75 +4126,59 @@ function openAppUpdateModal(newVer, titleTxt, notesTxt){
   document.body.appendChild(bg);
 
   bg.querySelector("#btnUpdLater").onclick = () => bg.remove();
-  bg.querySelector("#btnUpdNow").onclick = async () => {
+  bg.querySelector("#btnUpdNow").onclick = () => {
     const btn = bg.querySelector("#btnUpdNow");
     btn.disabled = true;
     btn.innerHTML = btnSpinnerHtml("Updating...");
-    try{ localStorage.setItem("triveni.ppc.seenAppVersion", ver); }catch(e){}
-    try{
-      if("caches" in window){
-        const keys = await caches.keys();
-        await Promise.all(keys.map(k => caches.delete(k)));
-      }
-      if(_swRegistration && _swRegistration.waiting){
-        _swRegistration.waiting.postMessage({type: "SKIP_WAITING"});
-      }
-      if(_swRegistration && _swRegistration.update){
-        await _swRegistration.update().catch(() => {});
-      }
-    }catch(e){}
-    window.location.reload();
+    applyAppUpdateNow(ver);
   };
 }
 
 function checkAppVersionPrompt(serverVer, titleTxt, notesTxt){
   const ver = String(serverVer || "").trim();
   if(!ver || location.protocol === "file:") return;
-  let seen = "";
-  try{ seen = localStorage.getItem("triveni.ppc.seenAppVersion") || ""; }catch(e){}
-  if(!seen){
-    try{ localStorage.setItem("triveni.ppc.seenAppVersion", ver); }catch(e){}
-    return;
-  }
-  if(seen !== ver){
+  if(ver !== CLIENT_APP_VERSION){
     setTimeout(() => openAppUpdateModal(ver, titleTxt, notesTxt), 600);
   }
 }
 
-
-function getInstalledAppVersion(){
-  try{ return localStorage.getItem("triveni.ppc.seenAppVersion") || state.appVersion || ""; }catch(e){ return state.appVersion || ""; }
-}
-
-function hasPendingAppUpdate(){
-  const srv = String(state.appVersion || "").trim();
-  const ins = String(getInstalledAppVersion() || "").trim();
-  if(_swRegistration && _swRegistration.waiting) return true;
-  return !!(srv && ins && srv !== ins);
-}
-
-async function applyAppUpdateNow(targetVer){
-  const ver = String(targetVer || state.appVersion || "").trim();
-  if(ver){
-    try{ localStorage.setItem("triveni.ppc.seenAppVersion", ver); }catch(e){}
-  }
+async function runLiveAppUpdateCheck(silent=false){
+  if(location.protocol === "file:") return;
+  if(state.appUpdateChecking) return;
+  state.appUpdateChecking = true;
+  if(!silent && state.tab === "app_update") render();
   try{
-    if("caches" in window){
-      const keys = await caches.keys();
-      await Promise.all(keys.map(k => caches.delete(k)));
-    }
-    if(_swRegistration && _swRegistration.waiting){
-      _swRegistration.waiting.postMessage({type: "SKIP_WAITING"});
-    }
     if(_swRegistration && _swRegistration.update){
       await _swRegistration.update().catch(() => {});
     }
-  }catch(e){}
-  window.location.reload();
+    const r = await fetch("/api/app/version?t=" + Date.now(), {cache: "no-store"});
+    const j = await r.json();
+    if(r.ok && j && j.appVersion){
+      state.appVersion = j.appVersion;
+      if(j.appUpdateTitle) state.appUpdateTitle = j.appUpdateTitle;
+      if(j.appUpdateNotes) state.appUpdateNotes = j.appUpdateNotes;
+      state.appUpdateLastChecked = j.serverTimeIst || new Date().toLocaleTimeString();
+      state.appUpdateCheckedOnce = true;
+      if(!silent){
+        if(hasPendingAppUpdate()){
+          notify("ok", "New update available: v" + j.appVersion);
+        } else {
+          notify("ok", "App already updated (v" + CLIENT_APP_VERSION + ")");
+        }
+      }
+    }
+  }catch(e){
+    if(!silent) notify("err", "Server unreachable. Check internet connection.");
+  }
+  state.appUpdateChecking = false;
+  if(state.tab === "app_update") render();
 }
 
 function renderAppUpdateTab(el){
-  const installedVer = getInstalledAppVersion() || "—";
+  if(!state.appUpdateCheckedOnce && !state.appUpdateChecking && location.protocol !== "file:"){
+    runLiveAppUpdateCheck(true);
+  }
+  const installedVer = getInstalledAppVersion();
   const serverVer = state.appVersion || installedVer;
   const updAvailable = hasPendingAppUpdate();
   const safeTitle = String(state.appUpdateTitle || "App Update Available").trim();
@@ -3880,56 +4189,36 @@ function renderAppUpdateTab(el){
     <div class="card">
       <div class="card-hd" style="margin-bottom:10px">
         <h2 style="display:flex;align-items:center;gap:8px">${modIconBadge("download", updAvailable ? "amber" : "emerald", 19)}<span>App Update</span></h2>
-        <span class="pill ${updAvailable ? "warn" : "ok"}">${updAvailable ? "Update Available" : "Up to Date"}</span>
+        <span class="pill ${updAvailable ? "warn" : "ok"}">${state.appUpdateChecking ? "Checking..." : (updAvailable ? "Update Available" : "Already Updated")}</span>
       </div>
+
+      ${updAvailable ? `
+        <div class="toast warn" style="margin-bottom:10px">
+          <span>New update <b>v${esc(serverVer)}</b> is available (Installed: v${esc(installedVer)}).</span>
+        </div>
+        <div style="font-size:12.5px;font-weight:700;color:var(--brand);margin-bottom:6px">${esc(safeTitle)}</div>
+        <div style="font-size:13px;line-height:1.55;color:var(--text);white-space:pre-line;background:var(--input);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px">${esc(safeNotes)}</div>
+      ` : `
+        <div class="toast ok" style="margin-bottom:10px">
+          <span><b>App already updated</b> — Version <b>v${esc(installedVer)}</b></span>
+        </div>
+      `}
 
       <div class="detail-grid" style="margin-bottom:12px">
         <div class="detail-kv"><small>Installed Version</small><b>v${esc(installedVer)}</b></div>
         <div class="detail-kv"><small>Latest Version</small><b>v${esc(serverVer)}</b></div>
       </div>
 
-      <div style="font-size:12.5px;font-weight:700;color:var(--brand);margin-bottom:6px">${esc(safeTitle)}</div>
-      <div style="font-size:13px;line-height:1.55;color:var(--text);white-space:pre-line;background:var(--input);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px">${esc(safeNotes)}</div>
-
       ${lastChk ? `<div class="muted" style="font-size:11.5px;margin-bottom:10px">Last checked: ${esc(lastChk)}</div>` : ""}
 
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button type="button" style="flex:1;min-width:140px" id="btnTabCheckUpd">Check for Updates</button>
-        <button type="button" class="teal" style="flex:1;min-width:140px" id="btnTabApplyUpd">${updAvailable ? "Update Now" : "Refresh App Cache"}</button>
+        <button type="button" style="flex:1;min-width:140px" id="btnTabCheckUpd" ${state.appUpdateChecking?"disabled":""}>${state.appUpdateChecking ? btnSpinnerHtml("Checking...") : "Check Again"}</button>
+        ${updAvailable ? `<button type="button" class="teal" style="flex:1;min-width:140px" id="btnTabApplyUpd">Update Now</button>` : ""}
       </div>
     </div>`;
 
   const chkBtn = document.getElementById("btnTabCheckUpd");
-  if(chkBtn){
-    chkBtn.onclick = async () => {
-      if(location.protocol === "file:"){ notify("warn", "Requires server connection."); return; }
-      chkBtn.disabled = true;
-      chkBtn.innerHTML = btnSpinnerHtml("Checking...");
-      try{
-        if(_swRegistration && _swRegistration.update){
-          await _swRegistration.update().catch(() => {});
-        }
-        const r = await fetch("/api/app/version?t=" + Date.now(), {cache: "no-store"});
-        const j = await r.json();
-        if(r.ok && j && j.appVersion){
-          state.appVersion = j.appVersion;
-          if(j.appUpdateTitle) state.appUpdateTitle = j.appUpdateTitle;
-          if(j.appUpdateNotes) state.appUpdateNotes = j.appUpdateNotes;
-          state.appUpdateLastChecked = j.serverTimeIst || new Date().toLocaleTimeString();
-          if(hasPendingAppUpdate()){
-            notify("ok", "New update v" + j.appVersion + " is ready!");
-          } else {
-            notify("ok", "Your app is already up to date (v" + j.appVersion + ").");
-          }
-        } else {
-          notify("warn", "Could not read latest version.");
-        }
-      }catch(e){
-        notify("err", "Server unreachable. Check internet connection.");
-      }
-      render();
-    };
-  }
+  if(chkBtn) chkBtn.onclick = () => runLiveAppUpdateCheck(false);
 
   const appBtn = document.getElementById("btnTabApplyUpd");
   if(appBtn){
@@ -3939,6 +4228,260 @@ function renderAppUpdateTab(el){
       applyAppUpdateNow(state.appVersion);
     };
   }
+}
+
+function fetchAllRequestsHub(silent=false){
+  if(!state.user || !canAccessRequestsHub()) return;
+  if(location.protocol === "file:"){ state.requestsHubLoaded = true; state.requestsHubLoading = false; return; }
+  if(state.requestsHubLoading) return;
+  state.requestsHubLoading = true;
+  state.requestsHubErr = "";
+  if(!silent && state.tab === "requests") render();
+  fetch("/api/requests/all?t=" + Date.now(), {cache: "no-store"})
+    .then(r => r.json().then(j => ({ok: r.ok, j})))
+    .then(({ok, j}) => {
+      state.requestsHubLoading = false;
+      if(!ok){
+        state.requestsHubErr = (j && j.error) || "Could not load requests.";
+      } else {
+        state.requestsHubData = j;
+        state.requestsHubLoaded = true;
+        state.requestsHubTotal = Number(j.totalPending || 0);
+        if(Array.isArray(j.faceRequests)){
+          state.faceRequests = j.faceRequests;
+          state.pendingFaceUpdatesCount = j.faceRequests.length;
+        }
+        if(Array.isArray(j.leaveRequests)){
+          state.pendingLeavesCount = j.leaveRequests.length;
+        }
+      }
+      if(state.tab === "requests" && !isUserTyping()) render();
+    })
+    .catch(() => {
+      state.requestsHubLoading = false;
+      state.requestsHubErr = "Server unreachable. Check internet connection.";
+      if(state.tab === "requests" && !isUserTyping()) render();
+    });
+}
+
+function renderRequestsHubTab(el){
+  if(!canAccessRequestsHub()){
+    el.innerHTML = `<div class="card"><div class="muted">You do not have permission to view Requests.</div></div>`;
+    return;
+  }
+  if(!state.requestsHubLoaded && !state.requestsHubLoading){
+    fetchAllRequestsHub(false);
+  }
+  const hd = state.requestsHubData || {};
+  const pendingShifts = Array.isArray(hd.shiftRequests) ? hd.shiftRequests : [];
+  const pendingFaces = Array.isArray(hd.faceRequests) ? hd.faceRequests : [];
+  const pendingMembers = Array.isArray(hd.memberRequests) ? hd.memberRequests : (canApproveMembers() ? (state.users || []).filter(u => u.pending) : []);
+  const pendingLeaves = Array.isArray(hd.leaveRequests) ? hd.leaveRequests : [];
+  const totalPending = pendingShifts.length + pendingFaces.length + pendingMembers.length + pendingLeaves.length;
+
+  el.innerHTML = `
+    <div class="card" style="margin-bottom:10px">
+      <div class="card-hd" style="margin-bottom:6px">
+        <h2 style="display:flex;align-items:center;gap:8px">${modIconBadge("bell", totalPending ? "amber" : "emerald", 19)}<span>Admin Requests Hub</span></h2>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span class="pill ${totalPending ? "warn" : "ok"}">${state.requestsHubLoading ? "Loading..." : totalPending + " Pending"}</span>
+          <button type="button" class="sm" id="btnReqRefresh">↻ Refresh</button>
+        </div>
+      </div>
+      <div class="muted">All shift change, facial recognition, leave, and member registration requests appear here.</div>
+      ${state.requestsHubErr ? `<div class="toast err" style="margin-top:8px"><span>${esc(state.requestsHubErr)}</span></div>` : ""}
+    </div>
+
+    ${canReviewShiftChanges() ? `
+      <div class="card" style="margin-bottom:10px">
+        <div class="card-hd" style="margin-bottom:8px">
+          <h2>Shift Change Requests (${pendingShifts.length})</h2>
+        </div>
+        ${pendingShifts.length ? `
+          <div class="lc2-list">
+            ${pendingShifts.map(sq => `
+              <div class="ops-card st-warn">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
+                  <div style="min-width:0;flex:1">
+                    <div class="item-title">${esc(sq.staff_name)} <span class="pill teal">${esc(sq.department)}</span></div>
+                    <div class="item-meta">Shift <b>${esc(sq.current_shift)}</b> → <b>Shift ${esc(sq.requested_shift)}</b> · ${esc(sq.requested_at_ist || "—")}${sq.reason ? " · " + esc(sq.reason) : ""}</div>
+                  </div>
+                  <span class="pill warn">Pending</span>
+                </div>
+                <div class="lv-actions">
+                  <button type="button" class="ok sm" style="flex:1" data-hub-sh-app="${esc(sq.user_id)}">Approve</button>
+                  <button type="button" class="bad sm" style="flex:1" data-hub-sh-rej="${esc(sq.user_id)}">Reject</button>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        ` : `<div class="muted">No pending shift change requests.</div>`}
+      </div>
+    ` : ""}
+
+    ${canReviewFaceUpdates() ? `
+      <div class="card" style="margin-bottom:10px">
+        <div class="card-hd" style="margin-bottom:8px">
+          <h2>Facial Recognition Update Requests (${pendingFaces.length})</h2>
+        </div>
+        ${pendingFaces.length ? `
+          <div class="lc2-list">
+            ${pendingFaces.map(fq => `
+              <div class="ops-card st-warn">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
+                  <div style="min-width:0;flex:1">
+                    <div class="item-title">${esc(fq.staff_name)} <span class="pill teal">${esc(fq.department)}</span></div>
+                    <div class="item-meta">Requested: <b>${esc(fq.pending_requested_at_ist || "—")}</b></div>
+                  </div>
+                  <span class="pill warn">Pending</span>
+                </div>
+                <div class="lv-actions">
+                  <button type="button" class="ok sm" style="flex:1" data-hub-fc-app="${esc(fq.user_id)}">Approve</button>
+                  <button type="button" class="bad sm" style="flex:1" data-hub-fc-rej="${esc(fq.user_id)}">Reject</button>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        ` : `<div class="muted">No pending facial recognition requests.</div>`}
+      </div>
+    ` : ""}
+
+    ${(canReviewLeaves() && isModuleEnabled("staff_leave")) ? `
+      <div class="card" style="margin-bottom:10px">
+        <div class="card-hd" style="margin-bottom:8px">
+          <h2>Staff Leave Requests (${pendingLeaves.length})</h2>
+          <button type="button" class="sm teal" id="btnReqGoLeaves">Open Leaves</button>
+        </div>
+        ${pendingLeaves.length ? `
+          <div class="lc2-list">
+            ${pendingLeaves.map(lv => `
+              <div class="ops-card st-warn">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
+                  <div style="min-width:0;flex:1">
+                    <div class="item-title">${esc(lv.staff_name)} <span class="pill teal">${esc(lv.leave_type)}</span></div>
+                    <div class="item-meta">${esc(lv.from_date)} → ${esc(lv.to_date)} (${esc(lv.days_count)}d) · ${esc(lv.department)}${lv.reason ? " · " + esc(lv.reason) : ""}</div>
+                  </div>
+                  <span class="pill warn">Pending</span>
+                </div>
+                <div class="lv-actions">
+                  <button type="button" class="ok sm" style="flex:1" data-hub-lv-app="${esc(lv.id)}">Approve</button>
+                  <button type="button" class="bad sm" style="flex:1" data-hub-lv-rej="${esc(lv.id)}">Reject</button>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        ` : `<div class="muted">No pending leave requests.</div>`}
+      </div>
+    ` : ""}
+
+    ${canApproveMembers() ? `
+      <div class="card">
+        <div class="card-hd" style="margin-bottom:8px">
+          <h2>New Member Approvals (${pendingMembers.length})</h2>
+          <button type="button" class="sm teal" id="btnReqGoMembers">Open Members</button>
+        </div>
+        ${pendingMembers.length ? `
+          <div class="muted">${pendingMembers.length} member registration(s) waiting for approval in Members.</div>
+        ` : `<div class="muted">No pending member registrations.</div>`}
+      </div>
+    ` : ""}`;
+
+  if(document.getElementById("btnReqRefresh")){
+    document.getElementById("btnReqRefresh").onclick = () => {
+      state.requestsHubLoaded = false;
+      fetchAllRequestsHub(false);
+    };
+  }
+  if(document.getElementById("btnReqGoMembers")){
+    document.getElementById("btnReqGoMembers").onclick = () => { state.tab = "members"; render(); };
+  }
+  if(document.getElementById("btnReqGoLeaves")){
+    document.getElementById("btnReqGoLeaves").onclick = () => { state.leavesSubTab = "queue"; state.tab = "leaves"; render(); };
+  }
+  el.querySelectorAll("[data-hub-sh-app]").forEach(btn => {
+    btn.onclick = () => {
+      btn.disabled = true; btn.innerHTML = btnSpinnerHtml("Approving...");
+      fetch("/api/attendance/shift/review", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({userId: btn.dataset.hubShApp, decision: "approve"})
+      }).then(r => r.json().then(j => ({ok: r.ok, j}))).then(({ok, j}) => {
+        if(!ok){ btn.disabled = false; btn.textContent = "Approve"; notify("err", (j && j.error) || "Failed."); return; }
+        state.requestsHubLoaded = false; state.attendanceLoaded = false; fetchAllRequestsHub(false);
+        showSubmitPopup("Shift Approved!", "Staff shift change has been approved.", "Requests Hub");
+      }).catch(() => { btn.disabled = false; btn.textContent = "Approve"; notify("err", "Server unreachable."); });
+    };
+  });
+  el.querySelectorAll("[data-hub-sh-rej]").forEach(btn => {
+    btn.onclick = () => {
+      const remark = prompt("Reason for rejecting shift change (optional):", "");
+      if(remark === null) return;
+      btn.disabled = true; btn.innerHTML = btnSpinnerHtml("Rejecting...");
+      fetch("/api/attendance/shift/review", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({userId: btn.dataset.hubShRej, decision: "reject", remark: remark.trim()})
+      }).then(r => r.json().then(j => ({ok: r.ok, j}))).then(({ok, j}) => {
+        if(!ok){ btn.disabled = false; btn.textContent = "Reject"; notify("err", (j && j.error) || "Failed."); return; }
+        state.requestsHubLoaded = false; state.attendanceLoaded = false; fetchAllRequestsHub(false);
+        showSubmitPopup("Shift Rejected", "Shift change request was rejected.", "Requests Hub", "warn");
+      }).catch(() => { btn.disabled = false; btn.textContent = "Reject"; notify("err", "Server unreachable."); });
+    };
+  });
+  el.querySelectorAll("[data-hub-fc-app]").forEach(btn => {
+    btn.onclick = () => {
+      btn.disabled = true; btn.innerHTML = btnSpinnerHtml("Approving...");
+      fetch(`/api/face/requests/${encodeURIComponent(btn.dataset.hubFcApp)}/review`, {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({decision: "approve"})
+      }).then(r => r.json().then(j => ({ok: r.ok, j}))).then(({ok, j}) => {
+        if(!ok){ btn.disabled = false; btn.textContent = "Approve"; notify("err", (j && j.error) || "Failed."); return; }
+        state.requestsHubLoaded = false; state.faceRequestsLoaded = false; fetchAllRequestsHub(false); fetchActiveModules();
+        showSubmitPopup("Face Update Approved!", "New facial vector is now active.", "Requests Hub");
+      }).catch(() => { btn.disabled = false; btn.textContent = "Approve"; notify("err", "Server unreachable."); });
+    };
+  });
+  el.querySelectorAll("[data-hub-fc-rej]").forEach(btn => {
+    btn.onclick = () => {
+      const remark = prompt("Reason for rejecting face update (optional):", "");
+      if(remark === null) return;
+      btn.disabled = true; btn.innerHTML = btnSpinnerHtml("Rejecting...");
+      fetch(`/api/face/requests/${encodeURIComponent(btn.dataset.hubFcRej)}/review`, {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({decision: "reject", remark: remark.trim()})
+      }).then(r => r.json().then(j => ({ok: r.ok, j}))).then(({ok, j}) => {
+        if(!ok){ btn.disabled = false; btn.textContent = "Reject"; notify("err", (j && j.error) || "Failed."); return; }
+        state.requestsHubLoaded = false; state.faceRequestsLoaded = false; fetchAllRequestsHub(false); fetchActiveModules();
+        showSubmitPopup("Face Update Rejected", "Previous saved face stays active.", "Requests Hub", "warn");
+      }).catch(() => { btn.disabled = false; btn.textContent = "Reject"; notify("err", "Server unreachable."); });
+    };
+  });
+  el.querySelectorAll("[data-hub-lv-app]").forEach(btn => {
+    btn.onclick = () => {
+      btn.disabled = true; btn.innerHTML = btnSpinnerHtml("Approving...");
+      fetch(`/api/leaves/${encodeURIComponent(btn.dataset.hubLvApp)}/review`, {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({decision: "approve"})
+      }).then(r => r.json().then(j => ({ok: r.ok, j}))).then(({ok, j}) => {
+        if(!ok){ btn.disabled = false; btn.textContent = "Approve"; notify("err", (j && j.error) || "Failed."); return; }
+        state.requestsHubLoaded = false; state.leavesLoaded = false; fetchAllRequestsHub(false); fetchActiveModules();
+        showSubmitPopup("Leave Approved!", "Staff leave request has been approved.", "Requests Hub");
+      }).catch(() => { btn.disabled = false; btn.textContent = "Approve"; notify("err", "Server unreachable."); });
+    };
+  });
+  el.querySelectorAll("[data-hub-lv-rej]").forEach(btn => {
+    btn.onclick = () => {
+      const remark = prompt("Reason for rejecting leave (optional):", "");
+      if(remark === null) return;
+      btn.disabled = true; btn.innerHTML = btnSpinnerHtml("Rejecting...");
+      fetch(`/api/leaves/${encodeURIComponent(btn.dataset.hubLvRej)}/review`, {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({decision: "reject", remark: remark.trim()})
+      }).then(r => r.json().then(j => ({ok: r.ok, j}))).then(({ok, j}) => {
+        if(!ok){ btn.disabled = false; btn.textContent = "Reject"; notify("err", (j && j.error) || "Failed."); return; }
+        state.requestsHubLoaded = false; state.leavesLoaded = false; fetchAllRequestsHub(false); fetchActiveModules();
+        showSubmitPopup("Leave Rejected", "Staff leave request was rejected.", "Requests Hub", "warn");
+      }).catch(() => { btn.disabled = false; btn.textContent = "Reject"; notify("err", "Server unreachable."); });
+    };
+  });
 }
 
 if("serviceWorker" in navigator && location.protocol !== "file:"){
@@ -4987,12 +5530,12 @@ function fetchAttendance(silent=false, targetDate=null){
           }
         }
       }
-      if(state.tab === "attendance" && !isUserTyping()) render();
+      if((state.tab === "attendance" || state.tab === "requests") && !isUserTyping()) render();
     })
     .catch(() => {
       state.attendanceLoading = false;
       state.attendanceErr = "Server unreachable. Check internet connection.";
-      if(state.tab === "attendance" && !isUserTyping()) render();
+      if((state.tab === "attendance" || state.tab === "requests") && !isUserTyping()) render();
     });
 }
 
@@ -5101,12 +5644,12 @@ function fetchFaceUpdateRequests(silent=false){
         state.pendingFaceUpdatesCount = state.faceRequests.length;
         state.faceRequestsLoaded = true;
       }
-      if((state.tab === "attendance" || state.tab === "members") && !isUserTyping()) render();
+      if((state.tab === "attendance" || state.tab === "members" || state.tab === "requests") && !isUserTyping()) render();
     })
     .catch(() => {
       state.faceRequestsLoading = false;
       state.faceRequestsErr = "Server unreachable. Check internet connection.";
-      if((state.tab === "attendance" || state.tab === "members") && !isUserTyping()) render();
+      if((state.tab === "attendance" || state.tab === "members" || state.tab === "requests") && !isUserTyping()) render();
     });
 }
 
@@ -5381,11 +5924,19 @@ function openFaceScanModal(opts){
 const LEAVE_TYPES = ["Casual", "Sick", "Emergency", "Half-Day"];
 
 function canReviewLeaves(){
-  return isAdminOrManagerUser(state.user);
+  return isAdmin() || hasPerm("approveLeaves") || hasPerm("reviewRequests") || isAdminOrManagerUser(state.user);
 }
 
 function canReviewFaceUpdates(){
-  return isAdmin() || isAdminOrManagerUser(state.user);
+  return isAdmin() || hasPerm("approveFaceUpdates") || hasPerm("reviewRequests") || isAdminOrManagerUser(state.user);
+}
+
+function canReviewShiftChanges(){
+  return isAdmin() || hasPerm("approveShiftChanges") || hasPerm("reviewRequests");
+}
+
+function canAccessRequestsHub(){
+  return isAdmin() || hasPerm("reviewRequests") || canApproveMembers() || canReviewFaceUpdates() || canReviewShiftChanges() || canReviewLeaves();
 }
 
 function getMaintenanceStaffOptions(){
@@ -5469,12 +6020,12 @@ function fetchLeaves(silent=false){
         state.leavesLoaded = true;
         if(typeof j.pendingCount === "number") state.pendingLeavesCount = j.pendingCount;
       }
-      if(state.tab === "leaves" && !isUserTyping()) render();
+      if((state.tab === "leaves" || state.tab === "requests") && !isUserTyping()) render();
     })
     .catch(() => {
       state.leavesLoading = false;
       state.leavesErr = "Server unreachable. Check internet connection.";
-      if(state.tab === "leaves" && !isUserTyping()) render();
+      if((state.tab === "leaves" || state.tab === "requests") && !isUserTyping()) render();
     });
 }
 
@@ -7253,11 +7804,13 @@ function render(){
     notices: "Notice Board",
     members: "Members",
     reports: "Reports",
+    requests: "Requests Hub",
+    app_update: "App Update",
     admin: "Settings"
   };
 
   const allowedTabs = new Set([
-    "home", "mc", "fab", "nc", "fit", "lots", "stock", "targets",
+    "home", "mc", "fab", "nc", "fit", "lots", "stock", "targets", "app_update",
     ...(cmpEnabled ? ["complaints"] : []),
     ...(attEnabled ? ["attendance"] : []),
     ...(isModuleEnabled("staff_leave") ? ["leaves"] : []),
@@ -7269,6 +7822,7 @@ function render(){
     ...(isModuleEnabled("plant_notice_board") ? ["notices"] : []),
     ...(canManageMembers() ? ["members"] : []),
     ...(canViewReports() ? ["reports"] : []),
+    ...(canAccessRequestsHub() ? ["requests"] : []),
     ...(isAdmin() ? ["admin"] : [])
   ]);
   if(!allowedTabs.has(state.tab)) state.tab = "home";
@@ -7292,6 +7846,7 @@ function render(){
     {key:"targets", label:"Targets", icon:"targets", accent:"steel", badge: state.targets.length ? String(state.targets.length) : "", bCls:"ok"},
     ...(canViewReports() ? [{key:"reports", label:"Reports", icon:"reports", accent:"steel", badge: pendingCount ? String(pendingCount) : "", bCls:"warn"}] : []),
     ...(canManageMembers() ? [{key:"members", label:"Members", icon:"members", accent:"slate", badge: String(state.users.length), bCls:"ok"}] : []),
+    ...(canAccessRequestsHub() ? [{key:"requests", label:"Requests", icon:"bell", accent:"amber", badge: (() => { const c = (canApproveMembers() ? state.users.filter(u => u.pending).length : 0) + (canReviewFaceUpdates() ? (state.pendingFaceUpdatesCount || 0) : 0) + (canReviewLeaves() ? (state.pendingLeavesCount || 0) : 0) + ((state.attendanceData && Array.isArray(state.attendanceData.pendingShiftRequests)) ? state.attendanceData.pendingShiftRequests.length : 0); return c > 0 ? String(c) : ""; })(), bCls:"warn"}] : []),
     {key:"app_update", label:"App Update", icon:"download", accent:"teal", badge: hasPendingAppUpdate() ? "New" : "", bCls:"warn"},
     ...(isAdmin() ? [{key:"admin", label:"Settings", icon:"admin", accent:"slate", badge:"", bCls:""}] : [])
   ];
@@ -7490,12 +8045,21 @@ function render(){
       if(e.target.id === "drawerBg"){ state.menuOpen = false; render(); }
     };
     shell.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => {
-      state.tab = b.dataset.nav;
+      const target = b.dataset.nav;
       state.menuOpen = false;
       state.profileMenuOpen = false;
       state.showExtraForm = false;
       state.showEntries = false;
       state.toast = null;
+      if(target === "app_update"){
+        render();
+        openAppUpdateWindow();
+        return;
+      }
+      if(target === "requests"){
+        state.requestsHubLoaded = false;
+      }
+      state.tab = target;
       render();
     });
     document.getElementById("mnuPdfLots").onclick = () => { state.menuOpen = false; render(); openLotRegisterPdf(); };
@@ -7528,6 +8092,7 @@ function render(){
   else if(state.tab === "notices") renderNoticeBoardTab(body);
   else if(state.tab === "members") renderMembersTab(body);
   else if(state.tab === "reports") renderReportsTab(body);
+  else if(state.tab === "requests") renderRequestsHubTab(body);
   else if(state.tab === "app_update") renderAppUpdateTab(body);
   else if(state.tab === "admin") renderAdminTab(body);
   maybePromptLineSelection();
@@ -8011,20 +8576,38 @@ function renderMachineShopTab(el){
       if(bodyQty > st.remBody || doorQty > st.remDoor){
         notify("err", `Exceeds remaining lot qty (Max B ${st.remBody} / D ${st.remDoor}).`); render(); return;
       }
-      state.workDate = date;
-      state.selectedMcLotId = "";
-      submitShopReportAtomic({
-        id: uid(), shop:"mc", shopName:"Machine Shop", date, shift,
-        lotId: selLot.id, lotNo: selLot.lotRangeLabel, group: selLot.group,
-        model: normModel(model), bodyQty, doorQty,
-        bodyColor:"Raw Metal", doorColor:"Raw Metal",
-        note: noteEl ? noteEl.value.trim() : "",
-        custom: readCustomFieldValues(document.getElementById("mcCard")),
-        submittedBy: state.user.name, submittedAt: nowISTString(),
-        verified: false, verifiedBy:"", verifiedAt:"", reverted:false
-      }, "Submitted", "Machine Shop", selLot.lotRangeLabel, `Shift ${shift} · B:${bodyQty}/D:${doorQty}`, "Machine Shop Report", `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
-      render();
-      showSubmitPopup("Report Submitted!", `Machine Shop · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`, "ok", "fab", "2. Fabrication →");
+      const noteTxt = noteEl ? noteEl.value.trim() : "";
+      const customVals = readCustomFieldValues(document.getElementById("mcCard"));
+      openConfirmPreviewModal({
+        title: "Preview Machine Shop Report",
+        subtitle: "Review details before submitting.",
+        rows: [
+          ["Shop", "Machine Shop"],
+          ["Lot", selLot.lotRangeLabel],
+          ["Model", normModel(model)],
+          ["Date / Shift", `${fmtDMYDash(date)} · Shift ${shift}`],
+          ["Body Qty", bodyQty],
+          ["Door Qty", doorQty],
+          ["Remark", noteTxt]
+        ],
+        confirmLabel: "Confirm & Submit",
+        onConfirm: () => {
+          state.workDate = date;
+          state.selectedMcLotId = "";
+          submitShopReportAtomic({
+            id: uid(), shop:"mc", shopName:"Machine Shop", date, shift,
+            lotId: selLot.id, lotNo: selLot.lotRangeLabel, group: selLot.group,
+            model: normModel(model), bodyQty, doorQty,
+            bodyColor:"Raw Metal", doorColor:"Raw Metal",
+            note: noteTxt,
+            custom: customVals,
+            submittedBy: state.user.name, submittedAt: nowISTString(),
+            verified: false, verifiedBy:"", verifiedAt:"", reverted:false
+          }, "Submitted", "Machine Shop", selLot.lotRangeLabel, `Shift ${shift} · B:${bodyQty}/D:${doorQty}`, "Machine Shop Report", `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
+          render();
+          showSubmitPopup("Report Submitted!", `Machine Shop · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`, "ok", "fab", "2. Fabrication →");
+        }
+      });
     };
   }
   wireShopSubtabs(el);
@@ -8202,20 +8785,38 @@ function renderFabricationTab(el){
         notify("err", `Exceeds Machine Shop stock (Available B ${fb.remBody} / D ${fb.remDoor}).`);
         render(); return;
       }
-      state.workDate = date;
-      state.selectedFabLotId = "";
-      submitShopReportAtomic({
-        id: uid(), shop:"fab", shopName:"Fabrication", date, shift,
-        lotId: selLot.id, lotNo: selLot.lotRangeLabel, group: selLot.group,
-        model: normModel(model), bodyQty, doorQty,
-        bodyColor:"Raw Metal", doorColor:"Raw Metal",
-        note: noteEl ? noteEl.value.trim() : "",
-        custom: readCustomFieldValues(document.getElementById("fabCard")),
-        submittedBy: state.user.name, submittedAt: nowISTString(),
-        verified: false, verifiedBy:"", verifiedAt:"", reverted:false
-      }, "Submitted", "Fabrication", selLot.lotRangeLabel, `Shift ${shift} · B:${bodyQty}/D:${doorQty}`, "Fabrication Report", `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
-      render();
-      showSubmitPopup("Report Submitted!", `Fabrication · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`, "ok", "nc", "3. Powder Coating →");
+      const noteTxt = noteEl ? noteEl.value.trim() : "";
+      const customVals = readCustomFieldValues(document.getElementById("fabCard"));
+      openConfirmPreviewModal({
+        title: "Preview Fabrication Report",
+        subtitle: "Review details before submitting.",
+        rows: [
+          ["Shop", "Fabrication"],
+          ["Lot", selLot.lotRangeLabel],
+          ["Model", normModel(model)],
+          ["Date / Shift", `${fmtDMYDash(date)} · Shift ${shift}`],
+          ["Body Qty", bodyQty],
+          ["Door Qty", doorQty],
+          ["Remark", noteTxt]
+        ],
+        confirmLabel: "Confirm & Submit",
+        onConfirm: () => {
+          state.workDate = date;
+          state.selectedFabLotId = "";
+          submitShopReportAtomic({
+            id: uid(), shop:"fab", shopName:"Fabrication", date, shift,
+            lotId: selLot.id, lotNo: selLot.lotRangeLabel, group: selLot.group,
+            model: normModel(model), bodyQty, doorQty,
+            bodyColor:"Raw Metal", doorColor:"Raw Metal",
+            note: noteTxt,
+            custom: customVals,
+            submittedBy: state.user.name, submittedAt: nowISTString(),
+            verified: false, verifiedBy:"", verifiedAt:"", reverted:false
+          }, "Submitted", "Fabrication", selLot.lotRangeLabel, `Shift ${shift} · B:${bodyQty}/D:${doorQty}`, "Fabrication Report", `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
+          render();
+          showSubmitPopup("Report Submitted!", `Fabrication · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`, "ok", "nc", "3. Powder Coating →");
+        }
+      });
     };
   }
   el.querySelectorAll("[data-fab-same-shift]").forEach(qBtn => {
@@ -8456,20 +9057,40 @@ Shades: B ${bodyColor} / D ${doorColor}`)) return;
         notify("err", `Exceeds ${meta.prevName} stock (Available B ${av.remBody} / D ${av.remDoor}).`);
         render(); return;
       }
-      state.workDate = date;
-      submitShopReportAtomic({
-        id: uid(), shop:shopKey, shopName:meta.name, date, shift,
-        lotId:"", lotNo:"—", group:"—",
-        model: normModel(model), bodyQty, doorQty,
-        bodyColor: bcEl ? bcEl.value : (dcEl ? dcEl.value : "Raw Metal"),
-        doorColor: dcEl ? dcEl.value : "Raw Metal",
-        note: noteEl ? noteEl.value.trim() : "",
-        custom: readCustomFieldValues(document.getElementById("dsCard_" + shopKey)),
-        submittedBy: state.user.name, submittedAt: nowISTString(),
-        verified:false, verifiedBy:"", verifiedAt:"", reverted:false
-      }, "Submitted", meta.name, normModel(model), `Shift ${shift} · B:${bodyQty}/D:${doorQty}`, `${meta.name} Report`, `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
-      render();
-      showSubmitPopup("Report Submitted!", `${meta.name} · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`, "ok", nextTabKey, nextTabLbl);
+      const bCol = bcEl ? bcEl.value : (dcEl ? dcEl.value : "Raw Metal");
+      const dCol = dcEl ? dcEl.value : "Raw Metal";
+      const noteTxt = noteEl ? noteEl.value.trim() : "";
+      const customVals = readCustomFieldValues(document.getElementById("dsCard_" + shopKey));
+      openConfirmPreviewModal({
+        title: `Preview ${meta.name} Report`,
+        subtitle: "Review details before submitting.",
+        rows: [
+          ["Shop", meta.name],
+          ["Model", normModel(model)],
+          ["Date / Shift", `${fmtDMYDash(date)} · Shift ${shift}`],
+          ["Body Qty", bodyQty],
+          ["Door Qty", doorQty],
+          ["Shades", `${bCol} / ${dCol}`],
+          ["Remark", noteTxt]
+        ],
+        confirmLabel: "Confirm & Submit",
+        onConfirm: () => {
+          state.workDate = date;
+          submitShopReportAtomic({
+            id: uid(), shop:shopKey, shopName:meta.name, date, shift,
+            lotId:"", lotNo:"—", group:"—",
+            model: normModel(model), bodyQty, doorQty,
+            bodyColor: bCol,
+            doorColor: dCol,
+            note: noteTxt,
+            custom: customVals,
+            submittedBy: state.user.name, submittedAt: nowISTString(),
+            verified:false, verifiedBy:"", verifiedAt:"", reverted:false
+          }, "Submitted", meta.name, normModel(model), `Shift ${shift} · B:${bodyQty}/D:${doorQty}`, `${meta.name} Report`, `${normModel(model)} (Shift ${shift}) · B:${bodyQty}/D:${doorQty}`);
+          render();
+          showSubmitPopup("Report Submitted!", `${meta.name} · ${normModel(model)} (Shift ${shift})`, `Body: ${bodyQty} · Door: ${doorQty}`, "ok", nextTabKey, nextTabLbl);
+        }
+      });
     };
   }
   wireShopSubtabs(el);
@@ -13137,7 +13758,7 @@ function renderNoticeBoardTab(el){
 /* ADMIN CONTROL & SETTINGS TAB (Clean Tabbed Control Center) */
 function renderAdminTab(el){
   if(!isAdmin()) return;
-  const subTab = state.adminSubTab || "modules";
+  const subTab = state.adminSubTab || "menu";
   const rolesList = ensureRoles(state.roles);
   const switches = [
     ["strictOverProductionBlock",    "Block Over-Production (All Shops)"],
@@ -13592,12 +14213,81 @@ function renderAdminTab(el){
       </div>`;
   }
 
-  el.innerHTML = `
-    <div class="subtabs no-print">
-      ${tabs.map(([k, lbl, ic]) => `<button type="button" class="subtab-btn ${subTab===k?"active":""}" data-admtab="${k}">${appIcon(ic, 16)}<span>${esc(lbl)}</span></button>`).join("")}
-    </div>
-    ${contentHtml}`;
+  const activeTabMeta = tabs.find(t => t[0] === subTab);
+  const modListQuick = (state.adminModules && state.adminModules.length) ? state.adminModules : DEFAULT_MODULE_CATALOG;
+  const modOnCnt = modListQuick.filter(m => (typeof m.is_enabled === "boolean" ? m.is_enabled : isModuleEnabled(m.module_key))).length;
+  const setGroups = [
+    {
+      title: "Plant & Operations",
+      rows: [
+        ["modules",  "Modules & Timings", "Toggle modules, GPS radius & shift timings", "modules",  "emerald", `${modOnCnt}/${modListQuick.length} ON`],
+        ["features", "App Rules",         "Production blocks, lot format & form options", "features", "cyan",    `${switches.filter(([k]) => state.features[k]).length}/${switches.length}`],
+        ["roles",    "Roles & Permissions","Assign Requests Hub & approval rights",      "roles",    "violet",  `${rolesList.length} Roles`],
+        ["fields",   "Custom Fields",     "Extra input fields on shop forms",            "fields",   "amber",   `${(state.customFields || []).length}`]
+      ]
+    },
+    {
+      title: "Integrations & AI",
+      rows: [
+        ["ai",       "Vani AI (Gemini)",  "API key, voice status & feedback",            "sparkle",  "cyan",    state.ai && state.ai.configured ? "Connected" : "Setup"],
+        ["telegram", "Telegram Alerts",   "Bot token, group chat & update broadcast",    "telegram", "steel",   state.telegram && state.telegram.botToken ? "Active" : "Off"]
+      ]
+    },
+    {
+      title: "System & Data",
+      rows: [
+        ["logs",     "Activity Logs",     "Login history & recent audit trail",          "logs",     "slate",   `${(state.loginLogs || []).length}`],
+        ["data",     "Backup & Data",     "Download DB backup, JSON restore & reset",    "data",     "rose",    ""]
+      ]
+    }
+  ];
 
+  if(subTab === "menu"){
+    el.innerHTML = `
+      <div class="card" style="padding:12px 14px;margin-bottom:4px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <div>
+            <div style="font-size:16px;font-weight:800;color:var(--brand)">App Settings</div>
+            <div class="muted" style="font-size:12px">Select a category below to configure</div>
+          </div>
+          ${state.appVersion ? `<span class="pill teal">v${esc(state.appVersion)}</span>` : ""}
+        </div>
+      </div>
+      ${setGroups.map(g => `
+        <div class="set-grp-lbl">${esc(g.title)}</div>
+        <div class="set-list">
+          ${g.rows.map(([k, title, sub, ic, acc, badge]) => `
+            <button type="button" class="set-row" data-admtab="${k}">
+              <div class="set-row-l">
+                ${modIconBadge(ic, acc, 18)}
+                <div style="min-width:0;flex:1">
+                  <div class="set-row-t">${esc(title)}</div>
+                  <div class="set-row-s">${esc(sub)}</div>
+                </div>
+              </div>
+              <div class="set-row-r">
+                ${badge ? `<span class="pill">${esc(badge)}</span>` : ""}
+                ${appIcon("chevronRight", 16)}
+              </div>
+            </button>
+          `).join("")}
+        </div>
+      `).join("")}`;
+  } else {
+    el.innerHTML = `
+      <div class="set-back-bar no-print">
+        <button type="button" class="sm" id="btnAdmBackMenu">← Settings</button>
+        <div class="set-back-title">${esc(activeTabMeta ? activeTabMeta[1] : "Settings")}</div>
+      </div>
+      ${contentHtml}`;
+  }
+
+  if(document.getElementById("btnAdmBackMenu")){
+    document.getElementById("btnAdmBackMenu").onclick = () => {
+      state.adminSubTab = "menu";
+      render();
+    };
+  }
   el.querySelectorAll("[data-admtab]").forEach(b => {
     b.onclick = () => {
       state.adminSubTab = b.dataset.admtab;
@@ -14362,26 +15052,16 @@ function splitSpeechSegments(text, defaultLang){
       buf += ch;
 
       let pauseMs = 0;
-      if(ch === ","){
-        // Keep numeric separators (1,000) intact; short natural breath after normal commas
-        if(!(/\d/.test(prev) && /\d/.test(next))) pauseMs = 260;
-      }else if(ch === ";" || ch === "—"){
-        pauseMs = 300;
-      }else if(ch === ":"){
-        // Keep clock times like 7:00 or ratios like 1:2 intact; pause after label colons
-        if(!(/\d/.test(prev) && /\d/.test(next))) pauseMs = 280;
-      }else if(ch === "–"){
-        if(!(/\d/.test(prev) && /\d/.test(next))) pauseMs = 240;
-      }else if(ch === "."){
+      if(ch === "."){
         while(i + 1 < para.length && para[i + 1] === "."){ i++; buf += para[i]; }
         const afterDot = i + 1 < para.length ? para[i + 1] : "";
         const isDecimalOrDate = /\d/.test(prev) && /\d/.test(afterDot);
         const isListIndex = (/^\s*['"(\[]?\d{1,2}\.$/.test(buf) || /['"(\[]\d{1,2}\.$/.test(buf)) && afterDot === " ";
         if(!isDecimalOrDate && !isListIndex && !_isSpeechAbbrev(buf)){
-          pauseMs = 520;
+          pauseMs = 380;
         }
       }else if(ch === "!" || ch === "?" || ch === "।" || ch === "॥"){
-        pauseMs = 540;
+        pauseMs = 420;
       }
 
       if(pauseMs > 0){
@@ -14439,6 +15119,7 @@ function aiSpeakQueue(items){
       });
     });
     if(!queue.length) return;
+    const wasSpeaking = !!(window.speechSynthesis.speaking || window.speechSynthesis.pending);
     aiStopSpeak();
     const myGen = _aiSpeakGen;
     let idx = 0;
@@ -14494,8 +15175,11 @@ function aiSpeakQueue(items){
       }catch(e){}
       window.speechSynthesis.speak(u);
     };
-    // Short settle delay after cancel() so Android Chrome never drops the first sentence
-    _aiSpeakTimer = setTimeout(speakNext, 160);
+    if(wasSpeaking){
+      _aiSpeakTimer = setTimeout(speakNext, 90);
+    } else {
+      speakNext();
+    }
   }catch(e){}
 }
 

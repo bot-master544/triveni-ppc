@@ -1,4 +1,4 @@
-const CACHE_NAME = "triveni-plant-shell-v23";
+const CACHE_NAME = "triveni-plant-shell-v28";
 const SHELL_ASSETS = ["/", "/manifest.json", "/icon.png"];
 
 self.addEventListener("install", (event) => {
@@ -33,9 +33,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first for app shell so fresh updates load immediately when online
+  // Network-first (bypassing HTTP cache on navigations) so updates activate immediately
+  const fetchReq = (req.mode === "navigate" || url.searchParams.has("_upd"))
+    ? new Request(req, { cache: "no-store" })
+    : req;
   event.respondWith(
-    fetch(req)
+    fetch(fetchReq)
       .then((resp) => {
         if (resp && resp.status === 200 && resp.type === "basic") {
           const copy = resp.clone();

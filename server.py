@@ -74,7 +74,7 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-p19"
+APP_VERSION = "2026.12.29-p24"
 APP_UPDATE_TITLE = "App Update Available"
 APP_UPDATE_NOTES = (
     "• Bug fixes and stability improvements.\n"
@@ -3331,6 +3331,114 @@ def api_app_version():
         "serverTimeIst": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST"),
     })
 
+
+
+@app.route("/api/requests/all", methods=["GET"])
+def api_requests_all():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+
+    is_adm = actor.get("role") == "admin"
+    can_hub = is_adm or _user_has_perm(data, actor, "reviewRequests")
+    can_shift = can_hub or _user_has_perm(data, actor, "approveShiftChanges")
+    can_face = can_hub or _can_review_face_updates(data, actor)
+    can_members = can_hub or _user_has_perm(data, actor, "approveMembers")
+    can_leaves = can_hub or _user_has_perm(data, actor, "approveLeaves") or actor.get("role") in ("admin", "manager")
+
+    if not (can_shift or can_face or can_members or can_leaves):
+        return jsonify({"error": "You do not have permission to view Requests."}), 403
+
+    shift_reqs = []
+    if can_shift:
+        for u in (data.get("users") or []):
+            pr = u.get("pendingShiftRequest") if isinstance(u, dict) else None
+            if isinstance(pr, dict) and pr.get("requestedShift"):
+                shift_reqs.append({
+                    "user_id": str(u.get("id", "")),
+                    "staff_name": str(u.get("name") or u.get("loginId") or "Staff"),
+                    "department": _staff_department_label(u),
+                    "current_shift": _normalize_base_shift(u.get("shift")),
+                    "requested_shift": _normalize_base_shift(pr.get("requestedShift")),
+                    "reason": str(pr.get("reason") or ""),
+                    "requested_at_ist": str(pr.get("requestedAtIst") or ""),
+                })
+
+    face_reqs = []
+    if can_face:
+        try:
+            with get_conn() as conn:
+                rows = conn.execute(
+                    """
+                    SELECT user_id, login_id, staff_name, department, pending_requested_at_ist
+                    FROM staff_face_profiles
+                    WHERE face_status = 'update_pending'
+                    ORDER BY id DESC
+                    """
+                ).fetchall()
+            for r in rows:
+                face_reqs.append({
+                    "user_id": r[0] or "",
+                    "login_id": r[1] or "",
+                    "staff_name": r[2] or r[1] or "Staff",
+                    "department": r[3] or "Plant",
+                    "pending_requested_at_ist": r[4] or "",
+                })
+        except Exception:
+            face_reqs = []
+
+    member_reqs = []
+    if can_members:
+        for u in (data.get("users") or []):
+            if isinstance(u, dict) and u.get("pending"):
+                member_reqs.append({
+                    "user_id": str(u.get("id", "")),
+                    "staff_name": str(u.get("name") or u.get("loginId") or "Member"),
+                    "login_id": str(u.get("loginId") or ""),
+                    "role": str(u.get("role") or ""),
+                    "department": _staff_department_label(u),
+                })
+
+    leave_reqs = []
+    if can_leaves and is_module_enabled("staff_leave"):
+        try:
+            with get_conn() as conn:
+                lrows = conn.execute(
+                    """
+                    SELECT id, user_id, staff_name, department, leave_type, from_date, to_date, days_count, reason, applied_at_ist
+                    FROM staff_leaves
+                    WHERE status = 'Pending'
+                    ORDER BY id DESC
+                    LIMIT 50
+                    """
+                ).fetchall()
+            for r in lrows:
+                leave_reqs.append({
+                    "id": r[0],
+                    "user_id": r[1] or "",
+                    "staff_name": r[2] or "Staff",
+                    "department": r[3] or "Plant",
+                    "leave_type": r[4] or "Leave",
+                    "from_date": r[5] or "",
+                    "to_date": r[6] or "",
+                    "days_count": r[7] or 1,
+                    "reason": r[8] or "",
+                    "applied_at_ist": r[9] or "",
+                })
+        except Exception:
+            leave_reqs = []
+
+    total = len(shift_reqs) + len(face_reqs) + len(member_reqs) + len(leave_reqs)
+    return jsonify({
+        "ok": True,
+        "totalPending": total,
+        "shiftRequests": shift_reqs,
+        "faceRequests": face_reqs,
+        "memberRequests": member_reqs,
+        "leaveRequests": leave_reqs,
+    })
+
 @app.route("/api/ai/status", methods=["GET"])
 def api_ai_status():
     data, _, _ = get_or_init_state()
@@ -5086,10 +5194,24 @@ def _get_user_active_face_vector(user_id):
     return None if err else vec
 
 
+
+
+def _user_has_perm(data, user, perm_key):
+    if not isinstance(user, dict):
+        return False
+    if str(user.get("role", "")).strip() == "admin":
+        return True
+    r_key = str(user.get("role", "")).strip()
+    roles = (data or {}).get("roles") or []
+    r_obj = next((r for r in roles if isinstance(r, dict) and r.get("key") == r_key), None)
+    if r_obj and isinstance(r_obj.get("perms"), dict):
+        return bool(r_obj["perms"].get(perm_key))
+    return False
+
 def _can_review_face_updates(data, actor):
     """Explicitly allow both Admin and Manager roles to review and approve/reject face profile updates."""
     if not isinstance(actor, dict):
-        return False
+        return _user_has_perm(data, actor, "approveFaceUpdates") or _user_has_perm(data, actor, "reviewRequests")
     if str(actor.get("role", "") or "").strip().lower() == "admin":
         return True
     return _is_admin_or_manager_role(data, actor)
@@ -5448,9 +5570,9 @@ def api_attendance_today():
     my_face_prof = _get_user_face_profile(my_uid)
     can_review_face = _can_review_face_updates(data, actor)
     pending_face_cnt = _get_pending_face_updates_count() if can_review_face else 0
-    is_admin_actor = actor.get("role") == "admin"
+    can_review_shift = actor.get("role") == "admin" or _user_has_perm(data, actor, "approveShiftChanges") or _user_has_perm(data, actor, "reviewRequests")
     pending_shift_reqs = []
-    if is_admin_actor:
+    if can_review_shift:
         for u in (data.get("users") or []):
             pr = u.get("pendingShiftRequest") if isinstance(u, dict) else None
             if isinstance(pr, dict) and pr.get("requestedShift"):
@@ -5843,8 +5965,8 @@ def api_attendance_shift_select():
 def api_attendance_shift_review():
     data, _, _ = get_or_init_state()
     actor = _get_current_user(data)
-    if not actor or actor.get("role") != "admin":
-        return jsonify({"error": "Only Admin can approve or reject early shift changes."}), 403
+    if not actor or not (actor.get("role") == "admin" or _user_has_perm(data, actor, "approveShiftChanges") or _user_has_perm(data, actor, "reviewRequests")):
+        return jsonify({"error": "You do not have permission to approve or reject early shift changes."}), 403
     body = request.get_json(silent=True) or {}
     target_uid = str(body.get("userId") or "").strip()
     decision = str(body.get("decision") or "").strip().lower()
