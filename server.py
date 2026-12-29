@@ -74,7 +74,7 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-p25"
+APP_VERSION = "2026.12.29-p26"
 APP_UPDATE_TITLE = "App Update Available"
 APP_UPDATE_NOTES = (
     "• Bug fixes and stability improvements.\n"
@@ -4654,8 +4654,14 @@ def _get_shift_schedules(cfg=None):
     return out
 
 
-def _get_user_shift_control(user_obj, today_iso):
+def _get_user_shift_control(user_obj, today_iso, cfg=None):
     u = user_obj if isinstance(user_obj, dict) else {}
+    c = cfg if isinstance(cfg, dict) else {}
+    try:
+        raw_days = c.get("selfShiftChangeDays", 7)
+        allow_days = max(0, min(90, int(7 if raw_days is None or raw_days == "" else raw_days)))
+    except Exception:
+        allow_days = 7
     selected = bool(u.get("shiftSelected"))
     cur_shift = _normalize_base_shift(u.get("shift"))
     changed_iso = str(u.get("shiftChangedAtIso") or "").strip()
@@ -4672,17 +4678,18 @@ def _get_user_shift_control(user_obj, today_iso):
     if not selected:
         can_direct = True
         days_rem = 0
-    elif is_adm or (days_since is not None and days_since >= 7):
+    elif is_adm or allow_days == 0 or (days_since is not None and days_since >= allow_days):
         can_direct = True
         days_rem = 0
     else:
         can_direct = False
-        days_rem = max(1, 7 - (days_since if days_since is not None else 0))
+        days_rem = max(1, allow_days - (days_since if days_since is not None else 0))
     return {
         "shiftSelected": selected,
         "currentShift": cur_shift,
         "shiftChangedAtIso": changed_iso,
         "daysSinceChange": days_since,
+        "allowDays": allow_days,
         "canDirectChange": can_direct,
         "daysRemaining": days_rem,
         "pendingShiftRequest": pending_req,
@@ -4815,6 +4822,7 @@ def _get_attendance_config():
         "shiftRotationCycleOffset": rot_offset,
         "checkInWindowMinutes": max(15, min(180, int(cfg.get("checkInWindowMinutes", 60) or 60))),
         "enforceShiftWindow": cfg.get("enforceShiftWindow", True) is not False,
+        "selfShiftChangeDays": max(0, min(90, int(7 if cfg.get("selfShiftChangeDays") is None or cfg.get("selfShiftChangeDays") == "" else cfg.get("selfShiftChangeDays")))),
         "shiftAStart": _valid_hhmm(cfg.get("shiftAStart"), SHIFT_SCHEDULES["A"]["start"]),
         "shiftAEnd": _valid_hhmm(cfg.get("shiftAEnd"), SHIFT_SCHEDULES["A"]["end"]),
         "shiftBStart": _valid_hhmm(cfg.get("shiftBStart"), SHIFT_SCHEDULES["B"]["start"]),
@@ -5563,7 +5571,7 @@ def api_attendance_today():
             carry["active_carryover"] = True
             my_rec = carry
 
-    my_shift_ctrl = _get_user_shift_control(actor, today_iso)
+    my_shift_ctrl = _get_user_shift_control(actor, today_iso, cfg)
     my_eff_shift = (my_rec.get("shift") if my_rec else None) or _get_effective_shift(actor.get("shift"), work_date, cfg)
     my_shift_window = _get_shift_window_info(my_eff_shift, today_iso, now_dt, cfg)
     my_history = _get_my_attendance_history(my_uid, 30)
@@ -5901,7 +5909,9 @@ def api_attendance_shift_select():
     if not target_u:
         return jsonify({"error": "User record not found."}), 404
 
-    ctrl = _get_user_shift_control(target_u, today_iso)
+    cfg = _get_attendance_config()
+    ctrl = _get_user_shift_control(target_u, today_iso, cfg)
+    allow_days = ctrl["allowDays"]
     if ctrl["shiftSelected"] and req_shift == ctrl["currentShift"]:
         return jsonify({"error": f"You are already assigned to Shift {req_shift}."}), 400
 
@@ -5918,7 +5928,7 @@ def api_attendance_shift_select():
             "action": "Shift Selected" if mode == "selected" else "Shift Changed",
             "shop": _staff_department_label(target_u),
             "ref": f"Shift {req_shift}",
-            "detail": f"Shift set to {req_shift} (7-day lock starts {today_iso})",
+            "detail": f"Shift set to {req_shift} ({allow_days}-day self-change interval starts {today_iso})",
         })
         data["audit"] = data["audit"][:350]
         save_doc("ppc/state", data)
@@ -5926,7 +5936,7 @@ def api_attendance_shift_select():
             "ok": True,
             "mode": mode,
             "shift": req_shift,
-            "myShiftControl": _get_user_shift_control(target_u, today_iso),
+            "myShiftControl": _get_user_shift_control(target_u, today_iso, cfg),
         })
 
     target_u["pendingShiftRequest"] = {
@@ -5940,7 +5950,7 @@ def api_attendance_shift_select():
         "id": f"nf_shreq_{int(time.time()*1000)}",
         "type": "update",
         "title": "Shift Change Approval Needed",
-        "detail": f"{target_u.get('name') or 'Staff'} requested Shift {ctrl['currentShift']} -> Shift {req_shift} (within 7 days).",
+        "detail": f"{target_u.get('name') or 'Staff'} requested Shift {ctrl['currentShift']} -> Shift {req_shift} (within {allow_days} days).",
         "roles": ["admin"],
         "by": str(target_u.get("name") or "Staff"),
         "byId": uid,
@@ -5956,7 +5966,7 @@ def api_attendance_shift_select():
         "shift": ctrl["currentShift"],
         "requestedShift": req_shift,
         "daysRemaining": ctrl["daysRemaining"],
-        "myShiftControl": _get_user_shift_control(target_u, today_iso),
+        "myShiftControl": _get_user_shift_control(target_u, today_iso, cfg),
     })
 
 

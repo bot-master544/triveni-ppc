@@ -3931,7 +3931,7 @@ function playNotifChime(){
   }catch(e){}
 }
 
-const CLIENT_APP_VERSION = "2026.12.29-p25";
+const CLIENT_APP_VERSION = "2026.12.29-p26";
 let _appUpdateModalShownFor = "";
 let _swRegistration = null;
 let _swRefreshing = false;
@@ -11613,7 +11613,7 @@ function renderAttendanceTab(el){
       </div>
     </div>
     ${needsShiftSel ? `<div class="toast warn no-print" style="margin-bottom:10px"><span>Please select your Shift (A, B, or General) once before punching attendance.</span></div>` : ""}
-    ${myShiftCtrl.pendingShiftRequest ? `<div class="toast warn no-print" style="margin-bottom:10px"><span>Shift change to <b>Shift ${esc(myShiftCtrl.pendingShiftRequest.requestedShift)}</b> is pending Admin approval (changed within 7 days).</span></div>` : ""}
+    ${myShiftCtrl.pendingShiftRequest ? `<div class="toast warn no-print" style="margin-bottom:10px"><span>Shift change to <b>Shift ${esc(myShiftCtrl.pendingShiftRequest.requestedShift)}</b> is pending Admin approval (within ${esc(myShiftCtrl.allowDays ?? 7)}-day window).</span></div>` : ""}
     <div class="att-bar-single no-print" style="margin-bottom:10px">
       <div class="att-bar-l">
         ${modIconBadge("attendance", "emerald", 20)}
@@ -11968,11 +11968,20 @@ function renderAttendanceTab(el){
           <button type="button" class="sm" id="btnShSelX">✕</button>
         </div>
         <div class="muted" style="margin-bottom:10px">
-          ${needsShiftSel
-            ? "Choose your shift once before punching attendance. You can change it again after 7 days."
-            : (needApproval
-                ? `Last shift change was ${myShiftCtrl.daysSinceChange || 0} day(s) ago (${myShiftCtrl.daysRemaining} day(s) left in 7-day window). Changing early requires Admin approval.`
-                : "7+ days passed since your last change — you can switch shifts immediately.")}
+          ${(() => {
+            const adays = Number(myShiftCtrl.allowDays ?? 7);
+            if(needsShiftSel){
+              return adays === 0
+                ? "Choose your shift once before punching attendance. You can change it anytime."
+                : `Choose your shift once before punching attendance. You can change it again after ${adays} day(s).`;
+            }
+            if(needApproval){
+              return `Last shift change was ${myShiftCtrl.daysSinceChange || 0} day(s) ago (${myShiftCtrl.daysRemaining} day(s) left in ${adays}-day window). Changing early requires Admin approval.`;
+            }
+            return adays === 0
+              ? "Self shift change is enabled — you can switch shifts immediately."
+              : `${adays}+ day(s) passed since your last change — you can switch shifts immediately.`;
+          })()}
         </div>
         <label>Select Shift
           <select id="inpUserShiftSel">
@@ -13872,6 +13881,7 @@ function renderAdminTab(el){
             const faceTol = Number(cfg.faceMatchTolerance || 0.55);
             const enfWin = cfg.enforceShiftWindow !== false;
             const winMins = Number(cfg.checkInWindowMinutes || 60);
+            const selfShiftDays = (cfg.selfShiftChangeDays !== undefined && cfg.selfShiftChangeDays !== null && cfg.selfShiftChangeDays !== "") ? Number(cfg.selfShiftChangeDays) : 7;
             const shAStart = String(cfg.shiftAStart || "07:00");
             const shAEnd = String(cfg.shiftAEnd || "17:30");
             const shBStart = String(cfg.shiftBStart || "14:00");
@@ -13936,6 +13946,9 @@ function renderAdminTab(el){
                 <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:16px">
                   <span style="font-weight:700;font-size:12px">Enforce Check-In Window</span>
                   <input type="checkbox" id="attCfgEnfWin" ${enfWin ? "checked" : ""} style="width:18px;height:18px">
+                </label>
+                <label class="span2">Self Shift Change Allowance (days, 0 = anytime, default 7)
+                  <input type="number" inputmode="numeric" id="attCfgSelfShiftDays" min="0" max="90" value="${esc(selfShiftDays)}">
                 </label>
               </div>
               <div style="display:flex;align-items:center;gap:8px;margin-top:9px;margin-bottom:8px;flex-wrap:wrap">
@@ -14360,9 +14373,14 @@ function renderAdminTab(el){
     if(wmEl) obj.checkInWindowMinutes = Math.max(15, Math.min(180, Math.round(Number(wmEl.value || 60))));
     const ewEl = document.getElementById("attCfgEnfWin");
     if(ewEl) obj.enforceShiftWindow = !!ewEl.checked;
+    const ssdEl = document.getElementById("attCfgSelfShiftDays");
+    if(ssdEl){
+      const dv = Number(ssdEl.value);
+      obj.selfShiftChangeDays = Math.max(0, Math.min(90, Math.round(isFinite(dv) ? dv : 7)));
+    }
     ta.value = JSON.stringify(obj, null, 2);
   };
-  ["attCfgLat", "attCfgLng", "attCfgRadius", "attCfgCutoff", "attCfgEnforce", "attCfgFaceReq", "attCfgFaceTol", "attCfgShAStart", "attCfgShAEnd", "attCfgShBStart", "attCfgShBEnd", "attCfgShGStart", "attCfgShGEnd", "attCfgWinMins", "attCfgEnfWin"].forEach(id => {
+  ["attCfgLat", "attCfgLng", "attCfgRadius", "attCfgCutoff", "attCfgEnforce", "attCfgFaceReq", "attCfgFaceTol", "attCfgShAStart", "attCfgShAEnd", "attCfgShBStart", "attCfgShBEnd", "attCfgShGStart", "attCfgShGEnd", "attCfgWinMins", "attCfgEnfWin", "attCfgSelfShiftDays"].forEach(id => {
     const node = document.getElementById(id);
     if(node){ node.oninput = syncAttCfgToJson; node.onchange = syncAttCfgToJson; }
   });
