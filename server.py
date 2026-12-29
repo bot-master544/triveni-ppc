@@ -74,7 +74,7 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-p18"
+APP_VERSION = "2026.12.29-p19"
 APP_UPDATE_TITLE = "App Update Available"
 APP_UPDATE_NOTES = (
     "• Bug fixes and stability improvements.\n"
@@ -3317,6 +3317,19 @@ def _call_gemini_stt(api_key, audio_bytes, mime_type, lang):
         last_err = ((body.get("error") or {}).get("message") if isinstance(body, dict) else f"HTTP {status}")
     return False, "", "", ("rate_limit" if saw_429 else (last_err or "STT unavailable."))
 
+
+
+
+@app.route("/api/app/version", methods=["GET"])
+def api_app_version():
+    now_dt = now_ist()
+    return jsonify({
+        "ok": True,
+        "appVersion": APP_VERSION,
+        "appUpdateTitle": APP_UPDATE_TITLE,
+        "appUpdateNotes": APP_UPDATE_NOTES,
+        "serverTimeIst": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST"),
+    })
 
 @app.route("/api/ai/status", methods=["GET"])
 def api_ai_status():

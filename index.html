@@ -3836,6 +3836,111 @@ function checkAppVersionPrompt(serverVer, titleTxt, notesTxt){
   }
 }
 
+
+function getInstalledAppVersion(){
+  try{ return localStorage.getItem("triveni.ppc.seenAppVersion") || state.appVersion || ""; }catch(e){ return state.appVersion || ""; }
+}
+
+function hasPendingAppUpdate(){
+  const srv = String(state.appVersion || "").trim();
+  const ins = String(getInstalledAppVersion() || "").trim();
+  if(_swRegistration && _swRegistration.waiting) return true;
+  return !!(srv && ins && srv !== ins);
+}
+
+async function applyAppUpdateNow(targetVer){
+  const ver = String(targetVer || state.appVersion || "").trim();
+  if(ver){
+    try{ localStorage.setItem("triveni.ppc.seenAppVersion", ver); }catch(e){}
+  }
+  try{
+    if("caches" in window){
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+    if(_swRegistration && _swRegistration.waiting){
+      _swRegistration.waiting.postMessage({type: "SKIP_WAITING"});
+    }
+    if(_swRegistration && _swRegistration.update){
+      await _swRegistration.update().catch(() => {});
+    }
+  }catch(e){}
+  window.location.reload();
+}
+
+function renderAppUpdateTab(el){
+  const installedVer = getInstalledAppVersion() || "—";
+  const serverVer = state.appVersion || installedVer;
+  const updAvailable = hasPendingAppUpdate();
+  const safeTitle = String(state.appUpdateTitle || "App Update Available").trim();
+  const safeNotes = String(state.appUpdateNotes || "• Bug fixes and stability improvements.\n• Security and performance enhancements.").trim();
+  const lastChk = state.appUpdateLastChecked || "";
+
+  el.innerHTML = `
+    <div class="card">
+      <div class="card-hd" style="margin-bottom:10px">
+        <h2 style="display:flex;align-items:center;gap:8px">${modIconBadge("download", updAvailable ? "amber" : "emerald", 19)}<span>App Update</span></h2>
+        <span class="pill ${updAvailable ? "warn" : "ok"}">${updAvailable ? "Update Available" : "Up to Date"}</span>
+      </div>
+
+      <div class="detail-grid" style="margin-bottom:12px">
+        <div class="detail-kv"><small>Installed Version</small><b>v${esc(installedVer)}</b></div>
+        <div class="detail-kv"><small>Latest Version</small><b>v${esc(serverVer)}</b></div>
+      </div>
+
+      <div style="font-size:12.5px;font-weight:700;color:var(--brand);margin-bottom:6px">${esc(safeTitle)}</div>
+      <div style="font-size:13px;line-height:1.55;color:var(--text);white-space:pre-line;background:var(--input);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px">${esc(safeNotes)}</div>
+
+      ${lastChk ? `<div class="muted" style="font-size:11.5px;margin-bottom:10px">Last checked: ${esc(lastChk)}</div>` : ""}
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" style="flex:1;min-width:140px" id="btnTabCheckUpd">Check for Updates</button>
+        <button type="button" class="teal" style="flex:1;min-width:140px" id="btnTabApplyUpd">${updAvailable ? "Update Now" : "Refresh App Cache"}</button>
+      </div>
+    </div>`;
+
+  const chkBtn = document.getElementById("btnTabCheckUpd");
+  if(chkBtn){
+    chkBtn.onclick = async () => {
+      if(location.protocol === "file:"){ notify("warn", "Requires server connection."); return; }
+      chkBtn.disabled = true;
+      chkBtn.innerHTML = btnSpinnerHtml("Checking...");
+      try{
+        if(_swRegistration && _swRegistration.update){
+          await _swRegistration.update().catch(() => {});
+        }
+        const r = await fetch("/api/app/version?t=" + Date.now(), {cache: "no-store"});
+        const j = await r.json();
+        if(r.ok && j && j.appVersion){
+          state.appVersion = j.appVersion;
+          if(j.appUpdateTitle) state.appUpdateTitle = j.appUpdateTitle;
+          if(j.appUpdateNotes) state.appUpdateNotes = j.appUpdateNotes;
+          state.appUpdateLastChecked = j.serverTimeIst || new Date().toLocaleTimeString();
+          if(hasPendingAppUpdate()){
+            notify("ok", "New update v" + j.appVersion + " is ready!");
+          } else {
+            notify("ok", "Your app is already up to date (v" + j.appVersion + ").");
+          }
+        } else {
+          notify("warn", "Could not read latest version.");
+        }
+      }catch(e){
+        notify("err", "Server unreachable. Check internet connection.");
+      }
+      render();
+    };
+  }
+
+  const appBtn = document.getElementById("btnTabApplyUpd");
+  if(appBtn){
+    appBtn.onclick = () => {
+      appBtn.disabled = true;
+      appBtn.innerHTML = btnSpinnerHtml("Updating...");
+      applyAppUpdateNow(state.appVersion);
+    };
+  }
+}
+
 if("serviceWorker" in navigator && location.protocol !== "file:"){
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js", {updateViaCache: "none"}).then(reg => {
@@ -7187,6 +7292,7 @@ function render(){
     {key:"targets", label:"Targets", icon:"targets", accent:"steel", badge: state.targets.length ? String(state.targets.length) : "", bCls:"ok"},
     ...(canViewReports() ? [{key:"reports", label:"Reports", icon:"reports", accent:"steel", badge: pendingCount ? String(pendingCount) : "", bCls:"warn"}] : []),
     ...(canManageMembers() ? [{key:"members", label:"Members", icon:"members", accent:"slate", badge: String(state.users.length), bCls:"ok"}] : []),
+    {key:"app_update", label:"App Update", icon:"download", accent:"teal", badge: hasPendingAppUpdate() ? "New" : "", bCls:"warn"},
     ...(isAdmin() ? [{key:"admin", label:"Settings", icon:"admin", accent:"slate", badge:"", bCls:""}] : [])
   ];
 
@@ -7422,6 +7528,7 @@ function render(){
   else if(state.tab === "notices") renderNoticeBoardTab(body);
   else if(state.tab === "members") renderMembersTab(body);
   else if(state.tab === "reports") renderReportsTab(body);
+  else if(state.tab === "app_update") renderAppUpdateTab(body);
   else if(state.tab === "admin") renderAdminTab(body);
   maybePromptLineSelection();
 }

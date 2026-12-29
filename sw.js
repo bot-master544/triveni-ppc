@@ -1,4 +1,4 @@
-const CACHE_NAME = "triveni-plant-shell-v22";
+const CACHE_NAME = "triveni-plant-shell-v23";
 const SHELL_ASSETS = ["/", "/manifest.json", "/icon.png"];
 
 self.addEventListener("install", (event) => {
