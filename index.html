@@ -4235,9 +4235,12 @@ function syncFromServer(forceFull){
           try{ localStorage.setItem(LS_KEY, JSON.stringify(buildPayload())); }catch(e){}
           if(state.user){
             const refreshedMe = state.users.find(u => u.id === state.user.id);
-            if(refreshedMe){
+            if(refreshedMe && !refreshedMe.blocked && !refreshedMe.pending){
               state.user = refreshedMe;
               loadUserAiPref(refreshedMe);
+            }else{
+              state.user = null;
+              try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){}
             }
           }
           if(_initialSyncDone && state.user){
