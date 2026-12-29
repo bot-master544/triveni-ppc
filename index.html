@@ -3771,9 +3771,91 @@ function playNotifChime(){
   }catch(e){}
 }
 
+let _appUpdateModalShownFor = "";
+let _swRegistration = null;
+
+function openAppUpdateModal(newVer, titleTxt, notesTxt){
+  const ver = String(newVer || state.appVersion || "").trim();
+  if(!ver || _appUpdateModalShownFor === ver) return;
+  if(document.querySelector(".app-upd-bg")) return;
+  _appUpdateModalShownFor = ver;
+
+  const safeTitle = String(titleTxt || "App Update Available").trim();
+  const safeNotes = String(notesTxt || "• Bug fixes and stability improvements.\n• Security and performance enhancements.").trim();
+
+  const bg = document.createElement("div");
+  bg.className = "modal-bg app-upd-bg no-print";
+  bg.style.zIndex = "160";
+  bg.innerHTML = `
+    <div class="modal-box" style="max-width:390px">
+      <div class="card-hd" style="margin-bottom:8px">
+        <h2 style="display:flex;align-items:center;gap:7px"><span>${esc(safeTitle)}</span></h2>
+        <span class="pill teal">v${esc(ver)}</span>
+      </div>
+      <div style="font-size:13px;line-height:1.5;color:var(--text);white-space:pre-line;background:var(--input);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px">${esc(safeNotes)}</div>
+      <div style="display:flex;gap:8px">
+        <button type="button" style="flex:1" id="btnUpdLater">Later</button>
+        <button type="button" class="teal" style="flex:2" id="btnUpdNow">Update Now</button>
+      </div>
+    </div>`;
+  document.body.appendChild(bg);
+
+  bg.querySelector("#btnUpdLater").onclick = () => bg.remove();
+  bg.querySelector("#btnUpdNow").onclick = async () => {
+    const btn = bg.querySelector("#btnUpdNow");
+    btn.disabled = true;
+    btn.innerHTML = btnSpinnerHtml("Updating...");
+    try{ localStorage.setItem("triveni.ppc.seenAppVersion", ver); }catch(e){}
+    try{
+      if("caches" in window){
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+      if(_swRegistration && _swRegistration.waiting){
+        _swRegistration.waiting.postMessage({type: "SKIP_WAITING"});
+      }
+      if(_swRegistration && _swRegistration.update){
+        await _swRegistration.update().catch(() => {});
+      }
+    }catch(e){}
+    window.location.reload();
+  };
+}
+
+function checkAppVersionPrompt(serverVer, titleTxt, notesTxt){
+  const ver = String(serverVer || "").trim();
+  if(!ver || location.protocol === "file:") return;
+  let seen = "";
+  try{ seen = localStorage.getItem("triveni.ppc.seenAppVersion") || ""; }catch(e){}
+  if(!seen){
+    try{ localStorage.setItem("triveni.ppc.seenAppVersion", ver); }catch(e){}
+    return;
+  }
+  if(seen !== ver){
+    setTimeout(() => openAppUpdateModal(ver, titleTxt, notesTxt), 600);
+  }
+}
+
 if("serviceWorker" in navigator && location.protocol !== "file:"){
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js", {updateViaCache: "none"}).then(reg => { if(reg && reg.update) reg.update().catch(() => {}); }).catch(() => {});
+    navigator.serviceWorker.register("/sw.js", {updateViaCache: "none"}).then(reg => {
+      _swRegistration = reg;
+      if(reg && reg.update) reg.update().catch(() => {});
+      if(reg && reg.waiting && state.appVersion){
+        openAppUpdateModal(state.appVersion, state.appUpdateTitle, state.appUpdateNotes);
+      }
+      if(reg){
+        reg.addEventListener("updatefound", () => {
+          const nw = reg.installing;
+          if(!nw) return;
+          nw.addEventListener("statechange", () => {
+            if(nw.state === "installed" && navigator.serviceWorker.controller){
+              openAppUpdateModal(state.appVersion || "New", state.appUpdateTitle, state.appUpdateNotes);
+            }
+          });
+        });
+      }
+    }).catch(() => {});
   });
 }
 
@@ -4075,6 +4157,7 @@ function applyPayload(p){
   if(typeof p.appVersion === "string") state.appVersion = p.appVersion;
   if(typeof p.appUpdateTitle === "string") state.appUpdateTitle = p.appUpdateTitle;
   if(typeof p.appUpdateNotes === "string") state.appUpdateNotes = p.appUpdateNotes;
+  if(state.appVersion) checkAppVersionPrompt(state.appVersion, state.appUpdateTitle, state.appUpdateNotes);
   if(p.ai && typeof p.ai === "object") state.ai = Object.assign({configured:false, source:"", geminiApiKey:""}, p.ai);
   if(!state.users.some(u => u.role === "admin")){
     state.users.unshift(JSON.parse(JSON.stringify(DEFAULT_USERS[0])));
@@ -7579,6 +7662,7 @@ function renderHomeTab(el){
   const maxVal = state.showHomeChart ? Math.max(10, ...days.map(d => Math.max(d.a, d.b))) : 10;
 
   el.innerHTML = `
+    ${renderTimeGreetingHtml()}
     ${(canApproveMembers() && state.users.some(u => u.pending)) ? `
       <div class="toast warn no-print" style="cursor:pointer" data-go="members">
         <span>${state.users.filter(u => u.pending).length} pending member approval(s)</span>
@@ -7614,7 +7698,6 @@ function renderHomeTab(el){
         ${stages.map(s => {
           const isBn = s.key !== "mc" && (s.avB >= 100 || s.avD >= 100);
           return `
-    ${renderTimeGreetingHtml()}
             <div class="home-flow-row ${isBn ? "bottleneck" : ""}" data-go="${s.key}">
               <div class="home-flow-l">
                 ${modIconBadge(s.key, isBn ? "rose" : s.accent, 19)}
@@ -10757,6 +10840,9 @@ function renderAttendanceTab(el){
   const records = canSeeAll && Array.isArray(ad.records) ? ad.records : [];
   const depts = canSeeAll ? Array.from(new Set([...(Array.isArray(ad.departments) ? ad.departments : []), "Maintenance"])).sort() : [];
   const myRec = ad.myRecord || null;
+  const myShiftCtrl = ad.myShiftControl || {shiftSelected:true, currentShift:(state.user && state.user.shift) || "General", canDirectChange:true, daysRemaining:0, pendingShiftRequest:null};
+  const needsShiftSel = !myShiftCtrl.shiftSelected;
+  const pendingShiftReqs = Array.isArray(ad.pendingShiftRequests) ? ad.pendingShiftRequests : [];
   const myShiftWin = ad.myShiftWindow || null;
   const myHistory = Array.isArray(ad.myHistory) ? ad.myHistory : [];
   const isTodayView = (state.attendanceDate || todayISO()) === todayISO();
@@ -10781,13 +10867,18 @@ function renderAttendanceTab(el){
   el.innerHTML = `
     <div class="card" style="padding:10px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-        <span class="pill teal">${esc((myRec && myRec.shift) ? ("Shift " + myRec.shift) : ("Shift " + (state.user.shift || "General")))}${myRec && myRec.shift_timing ? " · " + esc(myRec.shift_timing) : ""}</span>
-        ${myShiftWin ? `<span class="pill ${winPillCls}">Check-In: ${esc(myShiftWin.windowDisplay)} IST (${winStatus === "open" ? "Open" : (winStatus === "upcoming" ? "Opens " + esc(myShiftWin.startTime) : "Closed")})</span>` : `<span class="pill">1-Hr Check-In Window</span>`}
+        <span class="pill teal">${needsShiftSel ? "Shift Not Selected" : (esc((myRec && myRec.shift) ? ("Shift " + myRec.shift) : ("Shift " + (myShiftCtrl.currentShift || "General"))) + (myRec && myRec.shift_timing ? " · " + esc(myRec.shift_timing) : ""))}</span>
+        ${(!needsShiftSel && myShiftWin) ? `<span class="pill ${winPillCls}">Check-In: ${esc(myShiftWin.windowDisplay)} IST (${winStatus === "open" ? "Open" : (winStatus === "upcoming" ? "Opens " + esc(myShiftWin.startTime) : "Closed")})</span>` : ""}
         <span class="pill">GPS + Face</span>
         ${myRec && myRec.overtime_minutes > 0 ? formatOvertimeBadge(myRec.overtime_minutes) : ""}
       </div>
-      ${isAdminOrManagerUser(state.user) ? `<button type="button" class="sm" id="btnRotateShifts" title="Swap Shift A and Shift B now">Rotate A↔B</button>` : ""}
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <button type="button" class="${needsShiftSel ? "teal" : ""} sm" id="btnSelectMyShift">${needsShiftSel ? "Select Shift" : "Change Shift"}</button>
+        ${isAdminOrManagerUser(state.user) ? `<button type="button" class="sm" id="btnRotateShifts" title="Swap Shift A and Shift B now">Rotate A↔B</button>` : ""}
+      </div>
     </div>
+    ${needsShiftSel ? `<div class="toast warn no-print" style="margin-bottom:10px"><span>Please select your Shift (A, B, or General) once before punching attendance.</span></div>` : ""}
+    ${myShiftCtrl.pendingShiftRequest ? `<div class="toast warn no-print" style="margin-bottom:10px"><span>Shift change to <b>Shift ${esc(myShiftCtrl.pendingShiftRequest.requestedShift)}</b> is pending Admin approval (changed within 7 days).</span></div>` : ""}
     <div class="att-bar-single no-print" style="margin-bottom:10px">
       <div class="att-bar-l">
         ${modIconBadge("attendance", "emerald", 20)}
@@ -10797,7 +10888,9 @@ function renderAttendanceTab(el){
         </div>
       </div>
       ${isTodayView ? (
-        needsFaceReg
+        needsShiftSel
+          ? `<button type="button" class="teal sm" id="btnSelectShiftFirst" style="height:36px;padding:0 12px">Select Shift First</button>`
+          : needsFaceReg
           ? `<button type="button" class="teal sm" id="btnRegisterFaceFirst" style="height:36px;padding:0 12px">${appIcon("face", 15)}<span>Register Face in Profile First</span></button>`
           : (!checkedIn
               ? `<button type="button" class="teal sm" id="btnGpsCheckIn" style="height:36px;padding:0 14px" ${(state.attendanceGpsBusy || !winCanIn)?"disabled":""}>${state.attendanceGpsBusy ? btnSpinnerHtml("Locating...") : (!winCanIn ? (winStatus === "upcoming" ? `Opens ${esc(myShiftWin.startTime)}` : "Window Closed") : (faceReqOn ? "Face + GPS Check In" : "Check In"))}</button>`
@@ -10829,6 +10922,7 @@ function renderAttendanceTab(el){
           <button type="button" class="seg-pill ${sub==="absent"?"active":""}" data-atttab="absent">Absent/Leave (${summary.absent + summary.onLeave})</button>
           <button type="button" class="seg-pill ${sub==="directory"?"active":""}" data-atttab="directory">All (${summary.totalStaff})</button>
           ${canReviewFace ? `<button type="button" class="seg-pill ${sub==="face_requests"?"active":""}" data-atttab="face_requests">Face Requests (${pendingFaceCnt})</button>` : ""}
+          ${isAdmin() ? `<button type="button" class="seg-pill ${sub==="shift_requests"?"active":""}" data-atttab="shift_requests">Shift Requests (${pendingShiftReqs.length})</button>` : ""}
         </div>
         <div class="tab-hdr-r">
           <button type="button" class="sm" id="btnAttCsv" title="Monthly CSV">${appIcon("download", 15)}<span>CSV</span></button>
@@ -10836,7 +10930,27 @@ function renderAttendanceTab(el){
         </div>
       </div>
 
-      ${sub === "face_requests" && canReviewFace ? `
+      ${sub === "shift_requests" && isAdmin() ? `
+        ${pendingShiftReqs.length ? `
+          <div class="lc2-list">
+            ${pendingShiftReqs.map(sq => `
+              <div class="ops-card st-warn">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
+                  <div style="min-width:0;flex:1">
+                    <div class="item-title">${esc(sq.staff_name)} <span class="pill teal">${esc(sq.department)}</span></div>
+                    <div class="item-meta">Shift <b>${esc(sq.current_shift)}</b> → <b>Shift ${esc(sq.requested_shift)}</b> · Requested: ${esc(sq.requested_at_ist || "—")}${sq.reason ? " · " + esc(sq.reason) : ""}</div>
+                  </div>
+                  <span class="pill warn">Early Change</span>
+                </div>
+                <div class="lv-actions">
+                  <button type="button" class="ok sm" style="flex:1" data-shreq-app="${esc(sq.user_id)}">Approve Shift</button>
+                  <button type="button" class="bad sm" style="flex:1" data-shreq-rej="${esc(sq.user_id)}">Reject</button>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        ` : emptyStateHtml("attendance", "No pending shift change requests", "Early shift change requests (within 7 days) will appear here for Admin approval")}
+      ` : sub === "face_requests" && canReviewFace ? `
         ${state.faceRequestsLoading ? `<div class="muted" style="margin:6px 2px">Loading face update requests...</div>` : ""}
         ${state.faceRequestsErr ? `<div class="toast err" style="margin-bottom:8px"><span>${esc(state.faceRequestsErr)}</span></div>` : ""}
         ${(state.faceRequests && state.faceRequests.length) ? `
@@ -11101,6 +11215,113 @@ function renderAttendanceTab(el){
         haptic("error"); render();
       });
   };
+
+  const openShiftSelectModal = () => {
+    const scheds = (cfg && cfg.shiftSchedules) || {
+      A: {label:"Shift A", display:"7:00 AM – 5:30 PM"},
+      B: {label:"Shift B", display:"2:00 PM – 12:30 AM"},
+      General: {label:"General Shift", display:"8:00 AM – 5:30 PM"}
+    };
+    const needApproval = !needsShiftSel && !myShiftCtrl.canDirectChange;
+    const bg = document.createElement("div");
+    bg.className = "modal-bg no-print";
+    bg.style.zIndex = "145";
+    bg.innerHTML = `
+      <div class="modal-box" style="max-width:400px">
+        <div class="card-hd" style="margin-bottom:8px">
+          <h2>${needsShiftSel ? "Select Your Shift" : "Change Your Shift"}</h2>
+          <button type="button" class="sm" id="btnShSelX">✕</button>
+        </div>
+        <div class="muted" style="margin-bottom:10px">
+          ${needsShiftSel
+            ? "Choose your shift once before punching attendance. You can change it again after 7 days."
+            : (needApproval
+                ? `Last shift change was ${myShiftCtrl.daysSinceChange || 0} day(s) ago (${myShiftCtrl.daysRemaining} day(s) left in 7-day window). Changing early requires Admin approval.`
+                : "7+ days passed since your last change — you can switch shifts immediately.")}
+        </div>
+        <label>Select Shift
+          <select id="inpUserShiftSel">
+            <option value="A" ${myShiftCtrl.currentShift==="A"?"selected":""}>Shift A (${esc((scheds.A && scheds.A.display) || "7:00 AM – 5:30 PM")})</option>
+            <option value="B" ${myShiftCtrl.currentShift==="B"?"selected":""}>Shift B (${esc((scheds.B && scheds.B.display) || "2:00 PM – 12:30 AM")})</option>
+            <option value="General" ${myShiftCtrl.currentShift==="General"?"selected":""}>General Shift (${esc((scheds.General && scheds.General.display) || "8:00 AM – 5:30 PM")})</option>
+          </select>
+        </label>
+        ${needApproval ? `<label>Reason for Early Shift Change (optional)<input type="text" id="inpUserShiftReason" placeholder="e.g. Line requirement / family reason"></label>` : ""}
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button type="button" style="flex:1" id="btnShSelCancel">Cancel</button>
+          <button type="button" class="teal" style="flex:2" id="btnShSelSubmit">${needsShiftSel ? "Confirm Shift" : (needApproval ? "Request Admin Approval" : "Save New Shift")}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(bg);
+    bg.querySelector("#btnShSelX").onclick = () => bg.remove();
+    bg.querySelector("#btnShSelCancel").onclick = () => bg.remove();
+    bg.querySelector("#btnShSelSubmit").onclick = () => {
+      const chosen = bg.querySelector("#inpUserShiftSel").value;
+      const reasonEl = bg.querySelector("#inpUserShiftReason");
+      const reason = reasonEl ? reasonEl.value.trim() : "";
+      const btn = bg.querySelector("#btnShSelSubmit");
+      btn.disabled = true; btn.innerHTML = btnSpinnerHtml("Saving...");
+      fetch("/api/attendance/shift/select", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({shift: chosen, reason})
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          if(!ok){
+            btn.disabled = false; btn.textContent = "Try Again";
+            notify("err", (j && j.error) || "Could not update shift.");
+            return;
+          }
+          bg.remove();
+          state.attendanceLoaded = false;
+          fetchAttendance(true, state.attendanceDate || todayISO());
+          if(j.mode === "pending_approval"){
+            notify("warn", "Shift change request sent to Admin for approval.");
+          } else {
+            if(state.user) state.user.shift = j.shift;
+            notify("ok", "Shift updated to Shift " + j.shift);
+          }
+        })
+        .catch(() => { btn.disabled = false; btn.textContent = "Retry"; notify("err", "Server unreachable."); });
+    };
+  };
+  if(document.getElementById("btnSelectMyShift")) document.getElementById("btnSelectMyShift").onclick = openShiftSelectModal;
+  if(document.getElementById("btnSelectShiftFirst")) document.getElementById("btnSelectShiftFirst").onclick = openShiftSelectModal;
+
+  el.querySelectorAll("[data-shreq-app]").forEach(btn => {
+    btn.onclick = () => {
+      btn.disabled = true; btn.innerHTML = btnSpinnerHtml("Approving...");
+      fetch("/api/attendance/shift/review", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({userId: btn.dataset.shreqApp, decision: "approve"})
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          if(!ok){ btn.disabled = false; btn.textContent = "Approve Shift"; notify("err", (j && j.error) || "Failed."); return; }
+          state.attendanceLoaded = false; fetchAttendance(true, state.attendanceDate || todayISO());
+          notify("ok", "Shift change approved");
+        })
+        .catch(() => { btn.disabled = false; btn.textContent = "Approve Shift"; notify("err", "Server unreachable."); });
+    };
+  });
+  el.querySelectorAll("[data-shreq-rej]").forEach(btn => {
+    btn.onclick = () => {
+      const remark = prompt("Reason for rejecting shift change (optional):", "");
+      if(remark === null) return;
+      btn.disabled = true; btn.innerHTML = btnSpinnerHtml("Rejecting...");
+      fetch("/api/attendance/shift/review", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({userId: btn.dataset.shreqRej, decision: "reject", remark: remark.trim()})
+      })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+          if(!ok){ btn.disabled = false; btn.textContent = "Reject"; notify("err", (j && j.error) || "Failed."); return; }
+          state.attendanceLoaded = false; fetchAttendance(true, state.attendanceDate || todayISO());
+          notify("warn", "Shift change rejected");
+        })
+        .catch(() => { btn.disabled = false; btn.textContent = "Reject"; notify("err", "Server unreachable."); });
+    };
+  });
   if(document.getElementById("btnGpsCheckIn")) document.getElementById("btnGpsCheckIn").onclick = () => doGpsPunch("in");
   if(document.getElementById("btnGpsCheckOut")) document.getElementById("btnGpsCheckOut").onclick = () => doGpsPunch("out");
 
@@ -12914,6 +13135,14 @@ function renderAdminTab(el){
             const enforce = cfg.enforceGeofence !== false;
             const reqFace = cfg.requireFacialVerification !== false;
             const faceTol = Number(cfg.faceMatchTolerance || 0.55);
+            const enfWin = cfg.enforceShiftWindow !== false;
+            const winMins = Number(cfg.checkInWindowMinutes || 60);
+            const shAStart = String(cfg.shiftAStart || "07:00");
+            const shAEnd = String(cfg.shiftAEnd || "17:30");
+            const shBStart = String(cfg.shiftBStart || "14:00");
+            const shBEnd = String(cfg.shiftBEnd || "00:30");
+            const shGStart = String(cfg.shiftGeneralStart || "08:00");
+            const shGEnd = String(cfg.shiftGeneralEnd || "17:30");
             advInner = `
               <div class="mod-subtoggle" style="margin-top:0;margin-bottom:8px">
                 <span style="font-weight:700;font-size:12.5px;color:var(--brand)">Enforce GPS Geofence</span>
@@ -12947,6 +13176,31 @@ function renderAdminTab(el){
                 </label>
                 <label class="span2">Face Match Tolerance (0.35 strict – 0.70 lenient, default 0.55)
                   <input type="number" step="0.01" min="0.30" max="0.80" id="attCfgFaceTol" value="${esc(faceTol)}">
+                </label>
+                <label>Shift A Start (IST)
+                  <input type="time" id="attCfgShAStart" value="${esc(shAStart)}">
+                </label>
+                <label>Shift A End (IST)
+                  <input type="time" id="attCfgShAEnd" value="${esc(shAEnd)}">
+                </label>
+                <label>Shift B Start (IST)
+                  <input type="time" id="attCfgShBStart" value="${esc(shBStart)}">
+                </label>
+                <label>Shift B End (IST)
+                  <input type="time" id="attCfgShBEnd" value="${esc(shBEnd)}">
+                </label>
+                <label>General Start (IST)
+                  <input type="time" id="attCfgShGStart" value="${esc(shGStart)}">
+                </label>
+                <label>General End (IST)
+                  <input type="time" id="attCfgShGEnd" value="${esc(shGEnd)}">
+                </label>
+                <label>Check-In Window (minutes)
+                  <input type="number" inputmode="numeric" id="attCfgWinMins" min="15" max="180" value="${esc(winMins)}">
+                </label>
+                <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:16px">
+                  <span style="font-weight:700;font-size:12px">Enforce Check-In Window</span>
+                  <input type="checkbox" id="attCfgEnfWin" ${enfWin ? "checked" : ""} style="width:18px;height:18px">
                 </label>
               </div>
               <div style="display:flex;align-items:center;gap:8px;margin-top:9px;margin-bottom:8px;flex-wrap:wrap">
@@ -13296,9 +13550,15 @@ function renderAdminTab(el){
       const tv = Number(faceTolEl.value || 0.55);
       obj.faceMatchTolerance = Number(Math.max(0.30, Math.min(0.80, isFinite(tv) ? tv : 0.55)).toFixed(2));
     }
+    const mapTime = [["attCfgShAStart","shiftAStart"],["attCfgShAEnd","shiftAEnd"],["attCfgShBStart","shiftBStart"],["attCfgShBEnd","shiftBEnd"],["attCfgShGStart","shiftGeneralStart"],["attCfgShGEnd","shiftGeneralEnd"]];
+    mapTime.forEach(([id, key]) => { const n = document.getElementById(id); if(n && n.value) obj[key] = n.value; });
+    const wmEl = document.getElementById("attCfgWinMins");
+    if(wmEl) obj.checkInWindowMinutes = Math.max(15, Math.min(180, Math.round(Number(wmEl.value || 60))));
+    const ewEl = document.getElementById("attCfgEnfWin");
+    if(ewEl) obj.enforceShiftWindow = !!ewEl.checked;
     ta.value = JSON.stringify(obj, null, 2);
   };
-  ["attCfgLat", "attCfgLng", "attCfgRadius", "attCfgCutoff", "attCfgEnforce", "attCfgFaceReq", "attCfgFaceTol"].forEach(id => {
+  ["attCfgLat", "attCfgLng", "attCfgRadius", "attCfgCutoff", "attCfgEnforce", "attCfgFaceReq", "attCfgFaceTol", "attCfgShAStart", "attCfgShAEnd", "attCfgShBStart", "attCfgShBEnd", "attCfgShGStart", "attCfgShGEnd", "attCfgWinMins", "attCfgEnfWin"].forEach(id => {
     const node = document.getElementById(id);
     if(node){ node.oninput = syncAttCfgToJson; node.onchange = syncAttCfgToJson; }
   });

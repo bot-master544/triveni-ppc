@@ -74,11 +74,11 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-p16"
-APP_UPDATE_TITLE = "Gemini 3.5 Flash-Lite AI Upgrade"
+APP_VERSION = "2026.12.29-p18"
+APP_UPDATE_TITLE = "App Update Available"
 APP_UPDATE_NOTES = (
-    "• Upgraded Vani AI Chat & Audio STT to gemini-3.5-flash-lite (with gemini-3.6-flash fallback).\n"
-    "• Removed deprecated sampling parameters (temperature) and added thinking-part filtering for clean JSON & text extraction."
+    "• Bug fixes and stability improvements.\n"
+    "• Security and performance enhancements."
 )
 
 NOTICE_CATEGORIES = ("Factory Circular", "Overtime Instruction", "Safety Alert", "Holiday Notice", "General")
@@ -4497,8 +4497,80 @@ def _get_effective_shift(base_shift, work_date_iso, cfg):
     return norm
 
 
-def _compute_shift_end_dt(work_date_iso, shift_key):
-    sched = SHIFT_SCHEDULES.get(shift_key, SHIFT_SCHEDULES["General"])
+def _valid_hhmm(val, default_val):
+    s = str(val or "").strip()
+    return s if re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", s) else default_val
+
+
+def _fmt_hhmm_str_12h(hhmm):
+    h, m = [int(x) for x in hhmm.split(":")]
+    dt = datetime(2026, 1, 1, h, m, 0)
+    return dt.strftime("%I:%M %p").lstrip("0")
+
+
+def _get_shift_schedules(cfg=None):
+    c = cfg if isinstance(cfg, dict) else {}
+    out = {}
+    key_map = {
+        "A": ("shiftAStart", "shiftAEnd", "Shift A"),
+        "B": ("shiftBStart", "shiftBEnd", "Shift B"),
+        "General": ("shiftGeneralStart", "shiftGeneralEnd", "General Shift"),
+    }
+    for k, (sk, ek, lbl) in key_map.items():
+        base = SHIFT_SCHEDULES[k]
+        st = _valid_hhmm(c.get(sk), base["start"])
+        en = _valid_hhmm(c.get(ek), base["end"])
+        sh, sm = [int(x) for x in st.split(":")]
+        eh, em = [int(x) for x in en.split(":")]
+        crosses = (eh * 60 + em) <= (sh * 60 + sm)
+        out[k] = {
+            "label": lbl,
+            "start": st,
+            "end": en,
+            "crosses_midnight": crosses,
+            "display": f"{_fmt_hhmm_str_12h(st)} – {_fmt_hhmm_str_12h(en)}",
+        }
+    return out
+
+
+def _get_user_shift_control(user_obj, today_iso):
+    u = user_obj if isinstance(user_obj, dict) else {}
+    selected = bool(u.get("shiftSelected"))
+    cur_shift = _normalize_base_shift(u.get("shift"))
+    changed_iso = str(u.get("shiftChangedAtIso") or "").strip()
+    pending_req = u.get("pendingShiftRequest") if isinstance(u.get("pendingShiftRequest"), dict) else None
+    days_since = None
+    if selected and re.fullmatch(r"\d{4}-\d{2}-\d{2}", changed_iso):
+        try:
+            d0 = datetime.strptime(changed_iso, "%Y-%m-%d").date()
+            d1 = datetime.strptime(today_iso, "%Y-%m-%d").date()
+            days_since = max(0, (d1 - d0).days)
+        except Exception:
+            days_since = 0
+    is_adm = str(u.get("role", "")).strip() == "admin"
+    if not selected:
+        can_direct = True
+        days_rem = 0
+    elif is_adm or (days_since is not None and days_since >= 7):
+        can_direct = True
+        days_rem = 0
+    else:
+        can_direct = False
+        days_rem = max(1, 7 - (days_since if days_since is not None else 0))
+    return {
+        "shiftSelected": selected,
+        "currentShift": cur_shift,
+        "shiftChangedAtIso": changed_iso,
+        "daysSinceChange": days_since,
+        "canDirectChange": can_direct,
+        "daysRemaining": days_rem,
+        "pendingShiftRequest": pending_req,
+    }
+
+
+def _compute_shift_end_dt(work_date_iso, shift_key, cfg=None):
+    scheds = _get_shift_schedules(cfg)
+    sched = scheds.get(shift_key, scheds["General"])
     eh, em = [int(x) for x in sched["end"].split(":")]
     d = datetime.strptime(work_date_iso, "%Y-%m-%d").date()
     if sched["crosses_midnight"]:
@@ -4506,9 +4578,9 @@ def _compute_shift_end_dt(work_date_iso, shift_key):
     return datetime(d.year, d.month, d.day, eh, em, 0, tzinfo=IST)
 
 
-def _compute_overtime_minutes(work_date_iso, shift_key, punch_out_dt):
+def _compute_overtime_minutes(work_date_iso, shift_key, punch_out_dt, cfg=None):
     try:
-        end_dt = _compute_shift_end_dt(work_date_iso, shift_key)
+        end_dt = _compute_shift_end_dt(work_date_iso, shift_key, cfg)
         diff_sec = (punch_out_dt - end_dt).total_seconds()
         if diff_sec > 0:
             return int(diff_sec // 60)
@@ -4516,21 +4588,23 @@ def _compute_overtime_minutes(work_date_iso, shift_key, punch_out_dt):
         pass
     return 0
 
+
 def _fmt_hhmm_12h(dt_obj):
     return dt_obj.strftime("%I:%M %p").lstrip("0")
 
 
 def _get_shift_window_info(shift_key, work_date_iso, now_dt, cfg):
-    """Return 1-hour check-in window status for Shift A (7:00-8:00 AM), Shift B (2:00-3:00 PM), General (8:00-9:00 AM)."""
+    """Return configurable check-in window status for Shift A, Shift B, and General."""
     norm = _normalize_base_shift(shift_key)
-    sched = SHIFT_SCHEDULES.get(norm, SHIFT_SCHEDULES["General"])
+    scheds = _get_shift_schedules(cfg)
+    sched = scheds.get(norm, scheds["General"])
     win_mins = max(15, min(180, int(cfg.get("checkInWindowMinutes", 60) or 60)))
     enforce_win = cfg.get("enforceShiftWindow", True) is not False
     d = datetime.strptime(work_date_iso, "%Y-%m-%d").date()
     sh_h, sh_m = [int(x) for x in sched["start"].split(":")]
     win_start = datetime(d.year, d.month, d.day, sh_h, sh_m, 0, tzinfo=IST)
     win_end = win_start + timedelta(minutes=win_mins)
-    shift_end = _compute_shift_end_dt(work_date_iso, norm)
+    shift_end = _compute_shift_end_dt(work_date_iso, norm, cfg)
 
     start_txt = _fmt_hhmm_12h(win_start)
     end_txt = _fmt_hhmm_12h(win_end)
@@ -4620,7 +4694,13 @@ def _get_attendance_config():
         "shiftRotationCycleOffset": rot_offset,
         "checkInWindowMinutes": max(15, min(180, int(cfg.get("checkInWindowMinutes", 60) or 60))),
         "enforceShiftWindow": cfg.get("enforceShiftWindow", True) is not False,
-        "shiftSchedules": SHIFT_SCHEDULES,
+        "shiftAStart": _valid_hhmm(cfg.get("shiftAStart"), SHIFT_SCHEDULES["A"]["start"]),
+        "shiftAEnd": _valid_hhmm(cfg.get("shiftAEnd"), SHIFT_SCHEDULES["A"]["end"]),
+        "shiftBStart": _valid_hhmm(cfg.get("shiftBStart"), SHIFT_SCHEDULES["B"]["start"]),
+        "shiftBEnd": _valid_hhmm(cfg.get("shiftBEnd"), SHIFT_SCHEDULES["B"]["end"]),
+        "shiftGeneralStart": _valid_hhmm(cfg.get("shiftGeneralStart"), SHIFT_SCHEDULES["General"]["start"]),
+        "shiftGeneralEnd": _valid_hhmm(cfg.get("shiftGeneralEnd"), SHIFT_SCHEDULES["General"]["end"]),
+        "shiftSchedules": _get_shift_schedules(cfg),
     }
 
 
@@ -4801,13 +4881,14 @@ def _evaluate_daily_attendance(data, work_date):
         dept_set.add(st_u["department"])
         rec = by_uid.get(st_u["user_id"])
         eff_shift = _get_effective_shift(st_u.get("shift"), work_date, cfg)
-        sched = SHIFT_SCHEDULES.get(eff_shift, SHIFT_SCHEDULES["General"])
+        scheds = cfg.get("shiftSchedules") or _get_shift_schedules(cfg)
+        sched = scheds.get(eff_shift, scheds["General"])
         if rec:
             rec["staff_name"] = st_u["staff_name"]
             rec["role"] = st_u["role"]
             rec["department"] = st_u["department"]
             rec["shift"] = rec.get("shift_name") or eff_shift
-            rec["shift_timing"] = SHIFT_SCHEDULES.get(rec["shift"], sched)["display"]
+            rec["shift_timing"] = scheds.get(rec["shift"], sched)["display"]
             rec["designation"] = st_u["designation"]
         else:
             win_info = _get_shift_window_info(eff_shift, work_date, now_dt, cfg)
@@ -5343,16 +5424,33 @@ def api_attendance_today():
             carry = _row_to_attendance(y_row)
             c_shift = carry.get("shift_name") or _get_effective_shift(actor.get("shift"), yest_iso, cfg)
             carry["shift"] = c_shift
-            carry["shift_timing"] = SHIFT_SCHEDULES.get(c_shift, SHIFT_SCHEDULES["General"])["display"]
+            carry["shift_timing"] = (cfg.get("shiftSchedules") or _get_shift_schedules(cfg)).get(c_shift, SHIFT_SCHEDULES["General"])["display"]
             carry["active_carryover"] = True
             my_rec = carry
 
+    my_shift_ctrl = _get_user_shift_control(actor, today_iso)
     my_eff_shift = (my_rec.get("shift") if my_rec else None) or _get_effective_shift(actor.get("shift"), work_date, cfg)
     my_shift_window = _get_shift_window_info(my_eff_shift, today_iso, now_dt, cfg)
     my_history = _get_my_attendance_history(my_uid, 30)
     my_face_prof = _get_user_face_profile(my_uid)
     can_review_face = _can_review_face_updates(data, actor)
     pending_face_cnt = _get_pending_face_updates_count() if can_review_face else 0
+    is_admin_actor = actor.get("role") == "admin"
+    pending_shift_reqs = []
+    if is_admin_actor:
+        for u in (data.get("users") or []):
+            pr = u.get("pendingShiftRequest") if isinstance(u, dict) else None
+            if isinstance(pr, dict) and pr.get("requestedShift"):
+                pending_shift_reqs.append({
+                    "user_id": str(u.get("id", "")),
+                    "staff_name": str(u.get("name") or u.get("loginId") or "Staff"),
+                    "department": _staff_department_label(u),
+                    "current_shift": _normalize_base_shift(u.get("shift")),
+                    "requested_shift": _normalize_base_shift(pr.get("requestedShift")),
+                    "reason": str(pr.get("reason") or ""),
+                    "requested_at_ist": str(pr.get("requestedAtIst") or ""),
+                    "days_since_last": pr.get("daysSinceLast"),
+                })
 
     if not can_view_all:
         return jsonify({
@@ -5361,7 +5459,9 @@ def api_attendance_today():
             "canReviewFaceUpdates": can_review_face,
             "pendingFaceCount": pending_face_cnt,
             "myFaceProfile": my_face_prof,
+            "myShiftControl": my_shift_ctrl,
             "myShiftWindow": my_shift_window,
+            "pendingShiftRequests": [],
             "workDate": work_date,
             "todayIst": today_iso,
             "nowIst": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST"),
@@ -5380,7 +5480,9 @@ def api_attendance_today():
         "canReviewFaceUpdates": can_review_face,
         "pendingFaceCount": pending_face_cnt,
         "myFaceProfile": my_face_prof,
+        "myShiftControl": my_shift_ctrl,
         "myShiftWindow": my_shift_window,
+        "pendingShiftRequests": pending_shift_reqs,
         "workDate": work_date,
         "todayIst": today_iso,
         "nowIst": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST"),
@@ -5513,6 +5615,11 @@ def api_attendance_punch():
     overtime_mins = 0
 
     if action == "in":
+        if not actor.get("shiftSelected"):
+            return jsonify({
+                "error": "Please select your shift (Shift A, Shift B, or General) once before punching attendance.",
+                "needsShiftSelect": True,
+            }), 400
         win_info = _get_shift_window_info(eff_shift_today, today_iso, now_dt, cfg)
         if not win_info["canCheckIn"]:
             return jsonify({
@@ -5536,7 +5643,8 @@ def api_attendance_punch():
             if existing and existing[2]:
                 conn.rollback()
                 return jsonify({"error": f"Already checked in today at {existing[2]}."}), 400
-            sched = SHIFT_SCHEDULES.get(eff_shift_today, SHIFT_SCHEDULES["General"])
+            scheds = cfg.get("shiftSchedules") or _get_shift_schedules(cfg)
+            sched = scheds.get(eff_shift_today, scheds["General"])
             sh_h, sh_m = [int(x) for x in sched["start"].split(":")]
             grace_dt = datetime(now_dt.year, now_dt.month, now_dt.day, sh_h, sh_m, 0, tzinfo=IST) + timedelta(minutes=15)
             punch_status = "Late" if now_dt > grace_dt else "Present"
@@ -5585,7 +5693,7 @@ def api_attendance_punch():
                 return jsonify({"error": f"Already checked out today at {existing[3]}."}), 400
             final_fv = 1 if (face_verified_flag == 1 or bool(existing[5])) else 0
             rec_shift = (existing[6] or "").strip() or _get_effective_shift(actor.get("shift"), target_work_date, cfg)
-            overtime_mins = _compute_overtime_minutes(target_work_date, rec_shift, now_dt)
+            overtime_mins = _compute_overtime_minutes(target_work_date, rec_shift, now_dt, cfg)
             conn.execute(
                 """
                 UPDATE staff_attendance
@@ -5638,6 +5746,138 @@ def api_attendance_punch():
         "onDutyToday": on_duty,
         "totalStaff": total_st,
     })
+
+@app.route("/api/attendance/shift/select", methods=["POST"])
+@require_module("staff_attendance")
+def api_attendance_shift_select():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor:
+        return jsonify({"error": "Authentication required."}), 401
+    body = request.get_json(silent=True) or {}
+    req_shift = _normalize_base_shift(body.get("shift"))
+    reason = str(body.get("reason") or "").strip()[:240]
+    now_dt = now_ist()
+    today_iso = now_dt.strftime("%Y-%m-%d")
+    ts_ist = now_dt.strftime("%d/%m/%Y, %I:%M %p IST")
+
+    uid = str(actor.get("id", "")).strip()
+    target_u = next((u for u in (data.get("users") or []) if str(u.get("id", "")) == uid), None)
+    if not target_u:
+        return jsonify({"error": "User record not found."}), 404
+
+    ctrl = _get_user_shift_control(target_u, today_iso)
+    if ctrl["shiftSelected"] and req_shift == ctrl["currentShift"]:
+        return jsonify({"error": f"You are already assigned to Shift {req_shift}."}), 400
+
+    if not ctrl["shiftSelected"] or ctrl["canDirectChange"]:
+        mode = "selected" if not ctrl["shiftSelected"] else "changed"
+        target_u["shift"] = req_shift
+        target_u["shiftSelected"] = True
+        target_u["shiftChangedAtIso"] = today_iso
+        target_u.pop("pendingShiftRequest", None)
+        data.setdefault("audit", []).insert(0, {
+            "id": f"shsel_{int(time.time()*1000)}",
+            "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+            "by": f"{target_u.get('name') or target_u.get('loginId')} ({target_u.get('role')})",
+            "action": "Shift Selected" if mode == "selected" else "Shift Changed",
+            "shop": _staff_department_label(target_u),
+            "ref": f"Shift {req_shift}",
+            "detail": f"Shift set to {req_shift} (7-day lock starts {today_iso})",
+        })
+        data["audit"] = data["audit"][:350]
+        save_doc("ppc/state", data)
+        return jsonify({
+            "ok": True,
+            "mode": mode,
+            "shift": req_shift,
+            "myShiftControl": _get_user_shift_control(target_u, today_iso),
+        })
+
+    target_u["pendingShiftRequest"] = {
+        "requestedShift": req_shift,
+        "currentShift": ctrl["currentShift"],
+        "reason": reason,
+        "requestedAtIst": ts_ist,
+        "daysSinceLast": ctrl["daysSinceChange"],
+    }
+    data.setdefault("notifications", []).insert(0, {
+        "id": f"nf_shreq_{int(time.time()*1000)}",
+        "type": "update",
+        "title": "Shift Change Approval Needed",
+        "detail": f"{target_u.get('name') or 'Staff'} requested Shift {ctrl['currentShift']} -> Shift {req_shift} (within 7 days).",
+        "roles": ["admin"],
+        "by": str(target_u.get("name") or "Staff"),
+        "byId": uid,
+        "at": now_dt.strftime("%I:%M %p"),
+        "date": today_iso,
+        "readBy": [uid],
+    })
+    data["notifications"] = data["notifications"][:80]
+    save_doc("ppc/state", data)
+    return jsonify({
+        "ok": True,
+        "mode": "pending_approval",
+        "shift": ctrl["currentShift"],
+        "requestedShift": req_shift,
+        "daysRemaining": ctrl["daysRemaining"],
+        "myShiftControl": _get_user_shift_control(target_u, today_iso),
+    })
+
+
+@app.route("/api/attendance/shift/review", methods=["POST"])
+@require_module("staff_attendance")
+def api_attendance_shift_review():
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or actor.get("role") != "admin":
+        return jsonify({"error": "Only Admin can approve or reject early shift changes."}), 403
+    body = request.get_json(silent=True) or {}
+    target_uid = str(body.get("userId") or "").strip()
+    decision = str(body.get("decision") or "").strip().lower()
+    remark = str(body.get("remark") or "").strip()[:240]
+    if decision not in ("approve", "reject"):
+        return jsonify({"error": "Decision must be 'approve' or 'reject'."}), 400
+
+    target_u = next((u for u in (data.get("users") or []) if str(u.get("id", "")) == target_uid), None)
+    if not target_u or not isinstance(target_u.get("pendingShiftRequest"), dict):
+        return jsonify({"error": "No pending shift change request found for this user."}), 404
+
+    pr = target_u["pendingShiftRequest"]
+    req_shift = _normalize_base_shift(pr.get("requestedShift"))
+    now_dt = now_ist()
+    today_iso = now_dt.strftime("%Y-%m-%d")
+    reviewer = str(actor.get("name") or "Admin")
+
+    if decision == "approve":
+        target_u["shift"] = req_shift
+        target_u["shiftSelected"] = True
+        target_u["shiftChangedAtIso"] = today_iso
+        target_u.pop("pendingShiftRequest", None)
+        title = "Shift Change Approved"
+        detail = f"Your shift has been updated to Shift {req_shift} by {reviewer}." + (f" ({remark})" if remark else "")
+    else:
+        target_u.pop("pendingShiftRequest", None)
+        title = "Shift Change Rejected"
+        detail = f"Your request for Shift {req_shift} was not approved by {reviewer}." + (f" ({remark})" if remark else "")
+
+    data.setdefault("notifications", []).insert(0, {
+        "id": f"nf_shrev_{int(time.time()*1000)}",
+        "type": "verify" if decision == "approve" else "update",
+        "title": title,
+        "detail": detail,
+        "roles": None,
+        "targetUserId": target_uid,
+        "by": reviewer,
+        "byId": str(actor.get("id", "")),
+        "at": now_dt.strftime("%I:%M %p"),
+        "date": today_iso,
+        "readBy": [],
+    })
+    data["notifications"] = data["notifications"][:80]
+    save_doc("ppc/state", data)
+    return jsonify({"ok": True, "decision": decision, "shift": target_u.get("shift")})
+
 
 
 
