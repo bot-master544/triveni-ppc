@@ -2041,30 +2041,6 @@ body:not(.has-bottom-nav) .toast-float-host{bottom:calc(18px + env(safe-area-ins
   padding:0 13px 7px;background:#132d4a;font-size:11px;color:#94adc7;
   display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 auto;
 }
-.vani-lang-pill{
-  height:30px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:800;
-  background:#0a1d33;border:1px solid rgba(45,212,191,.42);color:#5eead4;
-  display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;
-}
-.vani-lang-pill:active{transform:scale(.95)}
-.vani-hdr-mute{
-  width:30px;height:30px;min-width:30px;padding:0;border-radius:50%;
-  background:#0a1d33;border:1px solid var(--line-strong);color:#94adc7;
-  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
-}
-.vani-hdr-mute.voice-on{color:#2dd4bf;border-color:rgba(45,212,191,.45);background:rgba(20,184,166,.16)}
-.vani-confirm-card{
-  margin-top:9px;padding:10px 11px;border-radius:11px;
-  background:#132d4a;border:1px solid rgba(45,212,191,.42);
-  box-shadow:0 4px 14px rgba(4,12,24,.32);
-}
-.vani-confirm-lbl{font-size:12.5px;font-weight:700;color:#f8fafc;line-height:1.35;margin-bottom:8px}
-.vani-confirm-btns{display:flex;gap:7px;align-items:center}
-.vani-confirm-btns button{flex:1;height:34px;font-size:12.5px;border-radius:9px}
-.vani-confirm-status{font-size:11.5px;font-weight:700;margin-top:6px}
-.vani-confirm-status.ok{color:#34d399}
-.vani-confirm-status.err{color:#fb7185}
-.vani-confirm-status.muted{color:#94adc7}
 
 
 /* ============================================================================
@@ -2197,11 +2173,6 @@ body:not(.dark) .ai-input-field{background:#ffffff!important;border-color:#cbd5e
 body:not(.dark) .ai-circle-btn{background:#ffffff;border-color:#cbd5e1;color:#334155}
 body:not(.dark) .ai-circle-btn.voice-on{background:#e6faf6;border-color:#0d9488;color:#0f766e}
 body:not(.dark) .ai-circle-btn.send-btn{background:linear-gradient(135deg,#0d9488 0%,#0f766e 100%);border:0;color:#ffffff}
-body:not(.dark) .vani-lang-pill{background:#e6faf6;border-color:#0d9488;color:#0f766e}
-body:not(.dark) .vani-hdr-mute{background:#ffffff;border-color:#cbd5e1;color:#475569}
-body:not(.dark) .vani-hdr-mute.voice-on{background:#e6faf6;border-color:#0d9488;color:#0f766e}
-body:not(.dark) .vani-confirm-card{background:#f8fafc;border-color:#5eead4;box-shadow:0 2px 10px rgba(12,35,60,.08)}
-body:not(.dark) .vani-confirm-lbl{color:#0c233c}
 body:not(.dark) .toast-float.ok{background:#065f46;color:#ecfdf5}
 body:not(.dark) .toast-float.err{background:#9f1239;color:#fff1f2}
 body:not(.dark) .toast-float.warn{background:#92400e;color:#fffbeb}
@@ -13850,11 +13821,9 @@ function aiSpeakPair(enText, hiText){
   aiSpeakQueue(items);
 }
 
-function aiSpeak(text, forcedLang=null){
-  const langCode = forcedLang
-    ? (String(forcedLang).toLowerCase().startsWith("hi") ? "hi-IN" : "en-IN")
-    : (normalizeAiLang(state.aiLang) === "hi" ? "hi-IN" : "en-IN");
-  aiSpeakQueue([{text, lang: langCode, rate: 0.92}]);
+function aiSpeak(text){
+  const isHi = normalizeAiLang(state.aiLang) === "hi";
+  aiSpeakQueue([{text, lang: isHi ? "hi-IN" : "en-IN", rate: 0.92}]);
 }
 
 function aiStopListen(){
@@ -14096,7 +14065,7 @@ function applyAiFormPrefill(pf){
         if(b){ b.value = pf.bodyQty; b.dispatchEvent(new Event("input")); }
         if(d){ d.value = pf.doorQty; d.dispatchEvent(new Event("input")); }
       }
-      notify("ok", "Pre-filled by Vani — review & submit");
+      notify("ok", "Form pre-filled by Vani — verify numbers and tap Submit.");
     }catch(e){}
   }, 60);
 }
@@ -14901,62 +14870,41 @@ function getContextAiChips(mode){
     ];
   }
 
-  const chips = [];
-  const isMgrAdmin = canReviewLeaves();
-  if(isMgrAdmin){
-    if(isModuleEnabled("staff_leave") || isModuleEnabled("staff_attendance")){
-      chips.push({
-        q: isHi ? "कौन-कौन से अप्रूवल पेंडिंग हैं? (लीव और फेस अपडेट)" : "Show Pending Approvals (Leave & Face Updates)",
-        lbl: isHi ? "पेंडिंग अप्रूवल" : "Pending Approvals"
-      });
-    }
-    if(isModuleEnabled("staff_attendance") && canViewAllAttendance()){
-      chips.push({
-        q: isHi ? "आज कौन-कौन स्टाफ एब्सेंट या लीव पर है?" : "Who is Absent Staff Today?",
-        lbl: isHi ? "आज एब्सेंट स्टाफ" : "Absent Staff Today"
-      });
-    }
-  } else {
-    if(isModuleEnabled("staff_attendance")){
-      chips.push({
-        q: isHi ? "मेरी अटेंडेंस पंच करो" : "Punch Attendance",
-        lbl: isHi ? "अटेंडेंस पंच" : "Punch Attendance",
-        directAction: {type: "open_attendance_punch", requires_confirm: false, params: {}}
-      });
-    }
-  }
+  const chips = [
+    {q: isHi ? "आज का प्लांट स्टेटस बताओ" : "Today's Plant Status", lbl: isHi ? "आज का प्लांट स्टेटस" : "Today's Plant Status"}
+  ];
 
   if(isModuleEnabled("plant_complaints")){
-    chips.push({
-      q: isHi ? "नई कंप्लेंट दर्ज करनी है" : "Raise Complaint",
-      lbl: isHi ? "कंप्लेंट दर्ज करें" : "Raise Complaint",
-      directAction: {type: "prefill_complaint", requires_confirm: false, params: {}}
-    });
+    chips.push({q: isHi ? "अर्जेंट और ओपन कंप्लेंट बताओ" : "Urgent Complaints", lbl: isHi ? "अर्जेंट कंप्लेंट" : "Urgent Complaints"});
   }
-  if(!isMgrAdmin && isModuleEnabled("staff_leave")){
-    chips.push({
-      q: isHi ? "छुट्टी (लीव) के लिए अप्लाई करना है" : "Apply Leave",
-      lbl: isHi ? "लीव अप्लाई" : "Apply Leave",
-      directAction: {type: "prefill_leave", requires_confirm: false, params: {}}
-    });
+  if(isModuleEnabled("staff_attendance")){
+    if(canViewAllAttendance()){
+      chips.push({q: isHi ? "आज कौन-कौन एब्सेंट या लीव पर है?" : "Who is Absent today?", lbl: isHi ? "कौन एब्सेंट है?" : "Who is Absent?"});
+    } else {
+      chips.push({q: isHi ? "मेरी आज की अटेंडेंस स्टेटस बताओ" : "My Attendance status today", lbl: isHi ? "मेरी अटेंडेंस" : "My Attendance"});
+    }
   }
-  chips.push({
-    q: isHi ? "आज का प्रोडक्शन और टारगेट बताओ" : "Today's Production",
-    lbl: isHi ? "आज का प्रोडक्शन" : "Today's Production"
-  });
-  if(chips.length < 4 && isModuleEnabled("staff_attendance")){
-    chips.push({
-      q: isHi ? "मेरी अटेंडेंस पंच करो" : "Punch Attendance",
-      lbl: isHi ? "अटेंडेंस पंच" : "Punch Attendance",
-      directAction: {type: "open_attendance_punch", requires_confirm: false, params: {}}
-    });
+  if(isModuleEnabled("staff_leave")){
+    if(canReviewLeaves()){
+      chips.push({q: isHi ? "कितनी स्टाफ लीव पेंडिंग हैं?" : "Pending Leaves", lbl: isHi ? "पेंडिंग लीव" : "Pending Leaves"});
+    } else {
+      chips.push({q: isHi ? "मेरी लीव का स्टेटस क्या है?" : "My Leave Status", lbl: isHi ? "मेरी लीव स्टेटस" : "My Leave Status"});
+    }
   }
-  if(chips.length < 4 && isModuleEnabled("staff_leave")){
-    chips.push({
-      q: isHi ? "छुट्टी (लीव) के लिए अप्लाई करना है" : "Apply Leave",
-      lbl: isHi ? "लीव अप्लाई" : "Apply Leave",
-      directAction: {type: "prefill_leave", requires_confirm: false, params: {}}
-    });
+  if(chips.length < 4 && isModuleEnabled("machine_downtime")){
+    chips.push({q: isHi ? "अभी कौन सी मशीन डाउन है?" : "Active Machine Downtime", lbl: isHi ? "मशीन डाउनटाइम" : "Machine Downtime"});
+  }
+  if(chips.length < 4 && isModuleEnabled("plant_notice_board")){
+    chips.push({q: isHi ? "कोई नया प्लांट नोटिस है?" : "Unread Plant Notices", lbl: isHi ? "नए नोटिस" : "Unread Notices"});
+  }
+  if(chips.length < 4 && isModuleEnabled("staff_backup_coverage")){
+    chips.push({q: isHi ? "किस शॉप में बैकअप चाहिए?" : "Shops needing backup today", lbl: isHi ? "शॉप बैकअप" : "Shop Backup"});
+  }
+  if(chips.length < 4 && isModuleEnabled("qc_rework")){
+    chips.push({q: isHi ? "कितने QC रीवर्क ओपन हैं?" : "Open QC Rework", lbl: isHi ? "QC रीवर्क" : "Open QC Rework"});
+  }
+  if(chips.length < 4 && isModuleEnabled("shift_handover")){
+    chips.push({q: isHi ? "लेटेस्ट शिफ्ट हैंडओवर नोट्स बताओ" : "Latest Shift Handover notes", lbl: isHi ? "शिफ्ट हैंडओवर" : "Shift Handover"});
   }
   return chips.slice(0, 4);
 }
@@ -14969,329 +14917,6 @@ function sendAiFeedback(query, source, rating, btnEl){
     headers: {"Content-Type": "application/json"},
     body: JSON.stringify({query: String(query || "").slice(0, 240), source: source || "local", rating, lang: state.aiLang})
   }).catch(() => {});
-}
-
-function _vaniPickOption(list, val, fallback){
-  const raw = String(val || "").trim();
-  if(!raw) return fallback;
-  const low = raw.toLowerCase();
-  const exact = list.find(x => String(x).toLowerCase() === low);
-  if(exact) return exact;
-  const partial = list.find(x => String(x).toLowerCase().includes(low) || low.includes(String(x).toLowerCase()));
-  return partial || fallback;
-}
-
-function dispatchVaniAction(action, closeSheetOnly){
-  if(!action || !action.type || action.type === "none") return false;
-  const type = String(action.type).trim().toLowerCase();
-  const p = (action.params && typeof action.params === "object") ? action.params : {};
-  const closeSheet = () => {
-    aiStopListen();
-    if(typeof closeSheetOnly === "function") closeSheetOnly();
-    else { const m = document.querySelector(".ai-modal-bg"); if(m) m.remove(); }
-  };
-
-  if(type === "navigate"){
-    const targetTab = String(p.tab || "").trim().toLowerCase();
-    if(!targetTab) return false;
-    const modMap = {
-      complaints:"plant_complaints", attendance:"staff_attendance", leaves:"staff_leave",
-      wip:"wip_stage_handover", backup:"staff_backup_coverage", qc:"qc_rework",
-      downtime:"machine_downtime", handover:"shift_handover", notices:"plant_notice_board"
-    };
-    if(modMap[targetTab] && !isModuleEnabled(modMap[targetTab])){
-      notify("warn", "Module is currently switched OFF by Admin.");
-      return false;
-    }
-    if(targetTab === "admin" && !isAdmin()) return false;
-    if(targetTab === "members" && !canManageMembers()) return false;
-    if(targetTab === "reports" && !canViewReports()) return false;
-    closeSheet();
-    state.tab = targetTab;
-    state.menuOpen = false;
-    render();
-    return true;
-  }
-
-  if(type === "open_attendance_punch"){
-    if(!isModuleEnabled("staff_attendance")){ notify("warn", "Staff GPS Attendance is disabled by Admin."); return false; }
-    closeSheet();
-    state.tab = "attendance";
-    state.attendanceDate = todayISO();
-    state.menuOpen = false;
-    render();
-    const wantAction = String(p.action || "").trim().toLowerCase();
-    let tries = 0;
-    const triggerExistingPunch = () => {
-      const regBtn = document.getElementById("btnRegisterFaceFirst");
-      const inBtn = document.getElementById("btnGpsCheckIn");
-      const outBtn = document.getElementById("btnGpsCheckOut");
-      if(regBtn){ regBtn.click(); return; }
-      if(wantAction === "out" && outBtn){ outBtn.click(); return; }
-      if(wantAction === "in" && inBtn){ inBtn.click(); return; }
-      if(inBtn){ inBtn.click(); return; }
-      if(outBtn){ outBtn.click(); return; }
-      if(++tries < 15 && state.attendanceLoading){
-        setTimeout(triggerExistingPunch, 180);
-      } else {
-        notify("ok", "Attendance opened — tap Check In / Check Out when ready.");
-      }
-    };
-    setTimeout(triggerExistingPunch, 140);
-    return true;
-  }
-
-  if(type === "prefill_complaint"){
-    if(!isModuleEnabled("plant_complaints")){ notify("warn", "Plant Complaints is disabled by Admin."); return false; }
-    const dr = state.complaintDraft;
-    if(p.category) dr.category = _vaniPickOption(COMPLAINT_CATEGORIES, p.category, dr.category);
-    if(p.department) dr.department = _vaniPickOption(COMPLAINT_DEPARTMENTS, p.department, dr.department);
-    if(p.machine_or_station || p.machine) dr.machine = String(p.machine_or_station || p.machine).trim().slice(0, 100);
-    if(p.priority) dr.priority = _vaniPickOption(COMPLAINT_PRIORITIES, p.priority, dr.priority);
-    if(p.description) dr.description = String(p.description).trim().slice(0, 800);
-    if(p.assigned_to){
-      const maintOpts = getMaintenanceStaffOptions();
-      const matched = maintOpts.find(s => s.name.toLowerCase() === String(p.assigned_to).trim().toLowerCase() || s.name.toLowerCase().includes(String(p.assigned_to).trim().toLowerCase()));
-      if(matched) dr.assignedTo = matched.name;
-    }
-    closeSheet();
-    state.tab = "complaints";
-    state.menuOpen = false;
-    render();
-    setTimeout(() => {
-      openRaiseComplaintSheet();
-      notify("ok", "Pre-filled by Vani — review & submit");
-    }, 60);
-    return true;
-  }
-
-  if(type === "prefill_leave"){
-    if(!isModuleEnabled("staff_leave")){ notify("warn", "Staff Leave is disabled by Admin."); return false; }
-    const dr = state.leaveDraft;
-    if(p.leave_type) dr.leaveType = _vaniPickOption(LEAVE_TYPES, p.leave_type, dr.leaveType);
-    if(p.from_date && /^\d{4}-\d{2}-\d{2}$/.test(String(p.from_date))) dr.fromDate = String(p.from_date);
-    if(p.to_date && /^\d{4}-\d{2}-\d{2}$/.test(String(p.to_date))) dr.toDate = String(p.to_date);
-    else if(dr.leaveType === "Half-Day" || (p.from_date && !p.to_date)) dr.toDate = dr.fromDate;
-    if(p.reason) dr.reason = String(p.reason).trim().slice(0, 500);
-    closeSheet();
-    state.tab = "leaves";
-    state.menuOpen = false;
-    render();
-    setTimeout(() => {
-      openApplyLeaveSheet();
-      notify("ok", "Pre-filled by Vani — review & submit");
-    }, 60);
-    return true;
-  }
-
-  if(type === "prefill_production"){
-    const rawShop = String(p.shop || p.shopKey || "mc").trim().toLowerCase();
-    const shopKey = ["mc","fab","nc","fit"].includes(rawShop) ? rawShop : "mc";
-    const shift = String(p.shift || "A").toUpperCase() === "B" ? "B" : "A";
-    const model = normModel(p.model || "");
-    let lotId = "";
-    if(shopKey === "mc" || shopKey === "fab"){
-      const openLots = shopKey === "mc" ? machineShopOpenLots() : fabricationOpenLots();
-      const matchedLot = model ? openLots.find(l => normModel(l.model) === model || normModel(l.model).includes(model)) : openLots[0];
-      if(matchedLot) lotId = matchedLot.id;
-    }
-    closeSheet();
-    applyAiFormPrefill({
-      shopKey,
-      shift,
-      lotId,
-      model,
-      bodyQty: p.bodyQty !== undefined && p.bodyQty !== "" ? whole(p.bodyQty) : "",
-      doorQty: p.doorQty !== undefined && p.doorQty !== "" ? whole(p.doorQty) : ""
-    });
-    return true;
-  }
-
-  if(type === "prefill_wip"){
-    if(!isModuleEnabled("wip_stage_handover")){ notify("warn", "WIP Stage Handover is disabled by Admin."); return false; }
-    const dr = state.wipDraft;
-    if(p.from_stage) dr.fromStage = _vaniPickOption(WIP_STAGES, p.from_stage, dr.fromStage);
-    if(p.to_stage) dr.toStage = _vaniPickOption(WIP_STAGES, p.to_stage, dr.toStage);
-    if(dr.fromStage === dr.toStage) dr.toStage = WIP_NEXT_STAGE[dr.fromStage] || "Pre-Treatment";
-    if(p.model_or_batch || p.model) dr.model = String(p.model_or_batch || p.model).trim().toUpperCase().slice(0, 100);
-    if(p.sent_qty) dr.sentQty = String(whole(p.sent_qty));
-    if(p.remarks) dr.remarks = String(p.remarks).trim().slice(0, 400);
-    closeSheet();
-    state.tab = "wip";
-    state.wipSubTab = "log";
-    state.menuOpen = false;
-    render();
-    notify("ok", "Pre-filled by Vani — review & submit");
-    return true;
-  }
-
-  if(type === "prefill_qc"){
-    if(!isModuleEnabled("qc_rework")){ notify("warn", "QC & Rework is disabled by Admin."); return false; }
-    const dr = state.qcDraft;
-    if(p.defect_type) dr.defectType = _vaniPickOption(QC_DEFECT_TYPES, p.defect_type, dr.defectType);
-    if(p.department) dr.department = _vaniPickOption(COMPLAINT_DEPARTMENTS, p.department, dr.department);
-    if(p.model_or_batch || p.model) dr.model = String(p.model_or_batch || p.model).trim().toUpperCase().slice(0, 100);
-    if(p.qty) dr.qty = Math.max(1, whole(p.qty));
-    if(p.remarks) dr.remarks = String(p.remarks).trim().slice(0, 500);
-    closeSheet();
-    state.tab = "qc";
-    state.menuOpen = false;
-    render();
-    setTimeout(() => {
-      openLogQcSheet();
-      notify("ok", "Pre-filled by Vani — review & submit");
-    }, 60);
-    return true;
-  }
-
-  if(type === "prefill_downtime"){
-    if(!isModuleEnabled("machine_downtime")){ notify("warn", "Machine Downtime is disabled by Admin."); return false; }
-    const dr = state.dtDraft;
-    if(p.machine_id || p.machine) dr.machineId = String(p.machine_id || p.machine).trim().slice(0, 100);
-    if(p.department) dr.department = _vaniPickOption(COMPLAINT_DEPARTMENTS, p.department, dr.department);
-    if(!dr.startLocal) dr.startLocal = nowIstDatetimeLocal();
-    if(p.root_cause) dr.rootCause = String(p.root_cause).trim().slice(0, 500);
-    closeSheet();
-    state.tab = "downtime";
-    state.menuOpen = false;
-    render();
-    setTimeout(() => {
-      openLogDowntimeSheet();
-      notify("ok", "Pre-filled by Vani — review & submit");
-    }, 60);
-    return true;
-  }
-
-  if(type === "prefill_shift_handover"){
-    if(!isModuleEnabled("shift_handover")){ notify("warn", "Shift Handover is disabled by Admin."); return false; }
-    const dr = state.shDraft;
-    if(p.department) dr.department = _vaniPickOption(COMPLAINT_DEPARTMENTS, p.department, dr.department);
-    if(p.shift_name) dr.shiftName = _vaniPickOption(HANDOVER_SHIFTS, p.shift_name, dr.shiftName);
-    if(p.pending_jobs) dr.pendingJobs = String(p.pending_jobs).trim().slice(0, 1000);
-    if(p.machine_issues) dr.machineIssues = String(p.machine_issues).trim().slice(0, 1000);
-    if(p.next_shift_priority) dr.nextPriority = String(p.next_shift_priority).trim().slice(0, 1000);
-    closeSheet();
-    state.tab = "handover";
-    state.menuOpen = false;
-    render();
-    setTimeout(() => {
-      openNewShiftHandoverSheet();
-      notify("ok", "Pre-filled by Vani — review & submit");
-    }, 60);
-    return true;
-  }
-
-  if(type === "prefill_notice"){
-    if(!isModuleEnabled("plant_notice_board")){ notify("warn", "Plant Notice Board is disabled by Admin."); return false; }
-    if(!canReviewLeaves()){ notify("warn", "Only Admin or Manager can post plant notices."); return false; }
-    const dr = state.ntDraft;
-    if(p.title) dr.title = String(p.title).trim().slice(0, 140);
-    if(p.category) dr.category = _vaniPickOption(NOTICE_CATEGORIES, p.category, dr.category);
-    if(p.department) dr.department = String(p.department).trim().slice(0, 80);
-    if(p.body) dr.body = String(p.body).trim().slice(0, 2000);
-    if(typeof p.is_pinned === "boolean") dr.isPinned = p.is_pinned;
-    closeSheet();
-    state.tab = "notices";
-    state.menuOpen = false;
-    render();
-    setTimeout(() => {
-      openPostNoticeSheet();
-      notify("ok", "Pre-filled by Vani — review & submit");
-    }, 60);
-    return true;
-  }
-
-  return false;
-}
-
-function executeVaniWriteAction(action, cardEl, closeVaniFn){
-  if(!action || !action.type) return;
-  if(location.protocol === "file:"){
-    notify("warn", "Server connection required to execute actions.");
-    return;
-  }
-  const btnOk = cardEl.querySelector("[data-vani-confirm]");
-  const btnNo = cardEl.querySelector("[data-vani-cancel]");
-  const stEl = cardEl.querySelector(".vani-confirm-status");
-  if(btnOk){ btnOk.disabled = true; btnOk.innerHTML = btnSpinnerHtml("Running..."); }
-  if(btnNo) btnNo.disabled = true;
-  if(stEl){ stEl.className = "vani-confirm-status muted"; stEl.textContent = ""; }
-
-  fetch("/api/vani/execute", {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({action: action.type, params: action.params || {}})
-  })
-    .then(r => r.json().then(j => ({ok: r.ok, status: r.status, j})))
-    .then(({ok, status, j}) => {
-      if(status === 403 && j && j.error === "Module disabled by Admin"){
-        if(action.type === "toggle_module" || !isModuleEnabled("ai_assistant")){
-          fetchActiveModules();
-        }
-      }
-      if(!ok){
-        if(j && j.redirectAction === "open_attendance_punch"){
-          dispatchVaniAction({type: "open_attendance_punch", requires_confirm: false, params: action.params || {}}, closeVaniFn);
-          return;
-        }
-        if(btnOk){ btnOk.disabled = false; btnOk.textContent = "Confirm"; }
-        if(btnNo) btnNo.disabled = false;
-        const errMsg = (j && j.error) || "Action could not be completed.";
-        if(stEl){ stEl.className = "vani-confirm-status err"; stEl.textContent = errMsg; }
-        haptic("error");
-        notify("err", errMsg);
-        return;
-      }
-
-      action._done = "confirmed";
-      action._resultMsg = (j && j.reply) || "Action completed.";
-      if(btnOk) btnOk.remove();
-      if(btnNo) btnNo.remove();
-      if(stEl){ stEl.className = "vani-confirm-status ok"; stEl.textContent = "✓ " + action._resultMsg; }
-      haptic("success");
-      notify("ok", action._resultMsg);
-      aiSpeak(action._resultMsg);
-
-      const t = action.type;
-      if(t === "assign_complaint"){
-        state.complaintsLoaded = false;
-        if(state.tab === "complaints") fetchComplaints(true);
-      } else if(t === "approve_leave" || t === "reject_leave"){
-        state.leavesLoaded = false;
-        state.attendanceLoaded = false;
-        if(state.tab === "leaves") fetchLeaves(true);
-        if(state.tab === "attendance") fetchAttendance(true, state.attendanceDate);
-      } else if(t === "approve_face_update" || t === "reject_face_update"){
-        state.faceRequestsLoaded = false;
-        state.attendanceLoaded = false;
-        if(state.tab === "attendance" || state.tab === "members") fetchFaceUpdateRequests(true);
-      } else if(t === "assign_backup_staff"){
-        state.backupLoaded = false;
-        if(state.tab === "backup") fetchBackupCoverage(true, state.backupDate);
-      } else if(t === "toggle_module"){
-        if(j && j.activeModules && typeof j.activeModules === "object"){
-          state.activeModules = Object.assign({}, state.activeModules, j.activeModules);
-        }
-        if(j && j.configs && typeof j.configs === "object"){
-          state.moduleConfigs = Object.assign({}, state.moduleConfigs, j.configs);
-        }
-        saveCachedActiveModules();
-        state.adminModulesLoaded = false;
-        if(state.tab === "admin" && state.adminSubTab === "modules") fetchAdminModules(true);
-        if(!isModuleEnabled("ai_assistant") && typeof closeVaniFn === "function"){
-          setTimeout(() => { closeVaniFn(); render(); }, 900);
-        }
-      }
-      fetchActiveModules();
-      syncFromServer(true);
-      if(!isUserTyping()) render();
-    })
-    .catch(() => {
-      if(btnOk){ btnOk.disabled = false; btnOk.textContent = "Confirm"; }
-      if(btnNo) btnNo.disabled = false;
-      if(stEl){ stEl.className = "vani-confirm-status err"; stEl.textContent = "Server unreachable. Check internet connection."; }
-      notify("err", "Server unreachable.");
-    });
 }
 
 function openAiGuideModal(keepChat=false){
@@ -15308,8 +14933,6 @@ function openAiGuideModal(keepChat=false){
   const isGuest = !state.user;
   const mode = normalizeAiLang(state.aiLang);
   const isHi = mode === "hi";
-  const activeVoiceCode = isHi ? "hi-IN" : "en-IN";
-  _aiMicLang = activeVoiceCode;
   const uName = state.user ? state.user.name : "";
 
   if(!isGuest && location.protocol !== "file:" && _aiServerReady === null){
@@ -15334,17 +14957,17 @@ function openAiGuideModal(keepChat=false){
 
   const greetEn = isGuest
     ? "Hello! I am Vani. Ask for help registering, linking @TriveniUnit5Bot, verifying OTP, or signing in."
-    : `Hi ${uName}! I'm Vani. Ask plant status, pre-fill a form, or speak a command in English or Hindi.`;
+    : `Hello ${uName}! I am Vani, your plant operations assistant. Tap a quick chip or speak in English / Hindi.`;
   const greetHi = isGuest
     ? "नमस्ते! मैं वाणी हूँ। रजिस्ट्रेशन, @TriveniUnit5Bot लिंक, OTP या लॉगिन में मदद के लिए पूछें।"
-    : `नमस्ते ${uName}! मैं वाणी हूँ। प्लांट स्टेटस पूछें, फॉर्म भरवाएं या कोई काम बोलें।`;
+    : `नमस्ते ${uName}! मैं वाणी हूँ। आज का प्लांट स्टेटस, कंप्लेंट, अटेंडेंस या नोटिस पूछें — बोलकर या लिखकर।`;
 
   if(!keepChat){
-    _aiChatHistory = [{role:"bot", query:"", ans:{reply: isHi ? greetHi : greetEn, language: activeVoiceCode, textEn: greetEn, textHi: greetHi, goTab:null, labelEn:"", labelHi:"", source:"local"}}];
+    _aiChatHistory = [{role:"bot", query:"", ans:{textEn: greetEn, textHi: greetHi, goTab:null, labelEn:"", labelHi:"", source:"local"}}];
   }
 
   const chips = getContextAiChips(mode);
-  const micSupported = isSpeechRecogSupported();
+  const micSupported = isGuest ? isSpeechRecogSupported() : (isMediaRecorderSupported() || isSpeechRecogSupported());
 
   const bg = document.createElement("div");
   bg.className = "sheet-bg ai-modal-bg no-print";
@@ -15353,14 +14976,14 @@ function openAiGuideModal(keepChat=false){
       <div class="sheet-handle"></div>
       <div class="ai-sheet-hd">
         <div class="ai-sheet-hl">
-          ${modIconBadge("sparkle", "cyan", 18)}
-          <div class="sheet-title" style="font-size:15px">Vani</div>
+          ${modIconBadge("sparkle", "cyan", 19)}
+          <div style="min-width:0">
+            <div class="sheet-title" style="font-size:14.5px">${isHi ? "वाणी — प्लांट असिस्टेंट" : "Vani — Plant Assistant"}</div>
+            <div class="sheet-sub" style="font-size:11px">${isGuest ? "Staff Onboarding Help" : "Inside-Plant Operations (EN / हिं)"}</div>
+          </div>
         </div>
         <div class="ai-sheet-hr">
-          <button type="button" class="vani-lang-pill" id="btnVaniLangToggle" title="Switch language (en-IN / hi-IN)">${isHi ? "HI · हिं" : "EN · IN"}</button>
-          <button type="button" class="vani-hdr-mute ${state.aiVoice ? "voice-on" : ""}" id="btnAiVoice" title="${state.aiVoice ? "Mute voice" : "Unmute voice"}" aria-label="Toggle voice readout">
-            ${appIcon(state.aiVoice ? "volume" : "mute", 16)}
-          </button>
+          ${aiLangSegHtml()}
           <button type="button" class="sheet-close" id="btnAiClose" aria-label="Close">${appIcon("close", 16)}</button>
         </div>
       </div>
@@ -15368,16 +14991,19 @@ function openAiGuideModal(keepChat=false){
       <div class="ai-chat-area" id="aiChatBox"></div>
 
       <div class="ai-chips-row" id="aiChipsRow">
-        ${chips.map((c, idx) => `<button type="button" class="ai-qchip" data-chip-idx="${idx}">${esc(c.lbl)}</button>`).join("")}
+        ${chips.map(c => `<button type="button" class="ai-qchip" data-q="${esc(c.q)}">${esc(c.lbl)}</button>`).join("")}
       </div>
 
       <div class="ai-input-bar">
+        <button type="button" class="ai-circle-btn ${state.aiVoice ? "voice-on" : ""}" id="btnAiVoice" title="${state.aiVoice ? "Mute voice readout" : "Unmute voice readout"}" aria-label="Toggle voice readout">
+          ${appIcon(state.aiVoice ? "volume" : "mute", 18)}
+        </button>
         ${micSupported ? `
           <button type="button" class="ai-circle-btn mic-btn" id="btnAiMic" title="${isHi ? "बोलकर पूछें" : "Tap to Speak"}" aria-label="Voice input">
             ${appIcon("ai", 18)}
           </button>
         ` : ""}
-        <input type="text" class="ai-input-field" id="aiInput" placeholder="${isGuest ? (isHi ? "रजिस्ट्रेशन या OTP पूछें..." : "Ask registration or login help...") : (isHi ? "बोलें या लिखें..." : "Ask Vani or give a command...")}">
+        <input type="text" class="ai-input-field" id="aiInput" placeholder="${isGuest ? (isHi ? "रजिस्ट्रेशन या OTP पूछें..." : "Ask registration or login help...") : (isHi ? "अंग्रेजी या हिन्दी में पूछें..." : "Ask in English or Hindi...")}">
         <button type="button" class="ai-circle-btn send-btn" id="btnAiSend" title="${isHi ? "भेजें" : "Send"}" aria-label="Send">
           ${appIcon("send", 17)}
         </button>
@@ -15391,23 +15017,28 @@ function openAiGuideModal(keepChat=false){
   const statusNote = bg.querySelector("#aiStatusNote");
   const micBtn = bg.querySelector("#btnAiMic");
   const close = () => { aiStopSpeak(); aiStopListen(); bg.remove(); };
-  const closeKeepSpeech = () => { aiStopListen(); bg.remove(); };
 
   const renderStatusNote = (customMsg="") => {
     if(!statusNote) return;
-    statusNote.innerHTML = customMsg ? `<span>${esc(customMsg)}</span>` : "";
-  };
-  renderStatusNote();
-
-  const speakBotAns = (ans) => {
-    if(!ans) return;
-    if(ans.reply && ans.language){
-      aiSpeak(ans.reply, ans.language);
+    if(customMsg){
+      statusNote.innerHTML = `<span>${esc(customMsg)}</span>`;
       return;
     }
-    const preferred = isHi ? (ans.textHi || ans.reply || ans.textEn) : (ans.textEn || ans.reply || ans.textHi);
-    aiSpeak(preferred, activeVoiceCode);
+    if(micSupported && mode === "both" && !(_aiServerReady || (state.ai && state.ai.configured))){
+      const curLbl = _aiMicLang === "hi-IN" ? "हिन्दी (hi-IN)" : "English (en-IN)";
+      statusNote.innerHTML = `<span>Mic: <b>${curLbl}</b></span><button type="button" class="ai-mic-lang-link" id="btnSwapMicLang">Switch to ${_aiMicLang==="hi-IN"?"English":"हिन्दी"}</button>`;
+      const sw = bg.querySelector("#btnSwapMicLang");
+      if(sw){
+        sw.onclick = () => {
+          _aiMicLang = _aiMicLang === "hi-IN" ? "en-IN" : "hi-IN";
+          renderStatusNote();
+        };
+      }
+      return;
+    }
+    statusNote.innerHTML = "";
   };
+  renderStatusNote();
 
   const renderChatMsg = (item) => {
     if(item.role === "usr"){
@@ -15418,72 +15049,27 @@ function openAiGuideModal(keepChat=false){
       return uDiv;
     }
     const ans = item.ans || {};
-    const act = (ans.action && typeof ans.action === "object" && ans.action.type && ans.action.type !== "none") ? ans.action : null;
-    const isConfirmCard = !!(act && act.requires_confirm);
-    const bodyText = ans.reply
-      ? esc(ans.reply).replace(/
-/g, "<br>")
-      : formatAiReplyText(ans).html;
+    const fmt = formatAiReplyText(ans);
     const bDiv = document.createElement("div");
     bDiv.className = "ai-bubble bot";
-    const srcTag = ans.source === "gemini" ? "Vani AI" : "Local";
-
-    let actionBlockHtml = "";
-    if(isConfirmCard){
-      const doneSt = act._done;
-      actionBlockHtml = `
-        <div class="vani-confirm-card">
-          <div class="vani-confirm-lbl">${esc(act.confirm_label || act.type.replace(/_/g, " "))}</div>
-          ${!doneSt ? `
-            <div class="vani-confirm-btns">
-              <button type="button" class="teal sm" data-vani-confirm="1">Confirm</button>
-              <button type="button" class="sm" data-vani-cancel="1">Cancel</button>
-            </div>
-          ` : ""}
-          <div class="vani-confirm-status ${doneSt==="confirmed"?"ok":(doneSt==="cancelled"?"muted":"")}">${doneSt==="confirmed" ? esc("✓ " + (act._resultMsg || "Done")) : (doneSt==="cancelled" ? "Cancelled" : "")}</div>
-        </div>`;
-    } else if(act){
-      const uiLbl = act.confirm_label || ans.labelEn || (act.type === "open_attendance_punch" ? "Open Attendance Punch" : (act.type.startsWith("prefill_") ? "Open Pre-filled Form" : "Open"));
-      actionBlockHtml = `<div style="margin-top:8px"><button type="button" class="teal sm" data-vani-uiact="1">${esc(uiLbl)}</button></div>`;
-    } else if(ans.goTab || ans.authMode || ans.openInstall){
-      const fmt = formatAiReplyText(ans);
-      const actionKey = ans.goTab || ans.authMode || (ans.openInstall ? "__install__" : "");
-      if(fmt.btnLabel){
-        actionBlockHtml = `<div style="margin-top:8px"><button type="button" class="teal sm" data-aigo="${esc(actionKey)}">${esc(fmt.btnLabel)}</button></div>`;
-      }
-    }
-
-    bDiv.innerHTML = bodyText + actionBlockHtml + (item.query ? `
-      <div class="ai-msg-meta">
-        <span>${srcTag}</span>
-        <div class="ai-msg-actions">
-          <button type="button" class="ai-mini-btn" data-aireplay="1" title="Replay voice">${appIcon("volume", 13)}</button>
-          ${!isGuest ? `<button type="button" class="ai-mini-btn" data-aifb="up" title="Helpful">${appIcon("thumbUp", 13)}</button><button type="button" class="ai-mini-btn" data-aifb="down" title="Needs improvement">${appIcon("thumbDown", 13)}</button>` : ""}
-        </div>
-      </div>` : "");
+    const srcTag = ans.source === "gemini" ? "Gemini AI" : "Local";
+    const hasAction = !!(ans.goTab || ans.authMode || ans.openInstall);
+    const actionKey = ans.goTab || ans.authMode || (ans.openInstall ? "__install__" : "");
+    bDiv.innerHTML = fmt.html
+      + (hasAction && fmt.btnLabel ? `<div style="margin-top:8px"><button type="button" class="teal sm" data-aigo="${esc(actionKey)}">${esc(fmt.btnLabel)}</button></div>` : "")
+      + (item.query ? `
+        <div class="ai-msg-meta">
+          <span>${srcTag}</span>
+          <div class="ai-msg-actions">
+            <button type="button" class="ai-mini-btn" data-aireplay="1" title="Replay voice">${appIcon("volume", 13)}</button>
+            ${!isGuest ? `<button type="button" class="ai-mini-btn" data-aifb="up" title="Helpful">${appIcon("thumbUp", 13)}</button><button type="button" class="ai-mini-btn" data-aifb="down" title="Needs improvement">${appIcon("thumbDown", 13)}</button>` : ""}
+          </div>
+        </div>` : "");
     chatBox.appendChild(bDiv);
-
-    if(isConfirmCard){
-      const cardEl = bDiv.querySelector(".vani-confirm-card");
-      const cBtn = cardEl && cardEl.querySelector("[data-vani-confirm]");
-      const xBtn = cardEl && cardEl.querySelector("[data-vani-cancel]");
-      if(cBtn) cBtn.onclick = () => executeVaniWriteAction(act, cardEl, closeKeepSpeech);
-      if(xBtn) xBtn.onclick = () => {
-        act._done = "cancelled";
-        if(cBtn) cBtn.remove();
-        xBtn.remove();
-        const st = cardEl.querySelector(".vani-confirm-status");
-        if(st){ st.className = "vani-confirm-status muted"; st.textContent = "Cancelled"; }
-      };
-    }
-    const uiBtn = bDiv.querySelector("[data-vani-uiact]");
-    if(uiBtn && act){
-      uiBtn.onclick = () => dispatchVaniAction(act, closeKeepSpeech);
-    }
     const goBtn = bDiv.querySelector("[data-aigo]");
     if(goBtn){
       goBtn.onclick = () => {
-        if(ans.prefill){ closeKeepSpeech(); applyAiFormPrefill(ans.prefill); return; }
+        if(ans.prefill){ close(); applyAiFormPrefill(ans.prefill); return; }
         if(ans.openInstall){ close(); triggerInstallApp(); return; }
         if(ans.authMode){
           state.authMode = ans.authMode;
@@ -15491,11 +15077,11 @@ function openAiGuideModal(keepChat=false){
           close(); render(); return;
         }
         state.tab = goBtn.dataset.aigo;
-        closeKeepSpeech(); render();
+        close(); render();
       };
     }
     const repBtn = bDiv.querySelector("[data-aireplay]");
-    if(repBtn) repBtn.onclick = () => speakBotAns(ans);
+    if(repBtn) repBtn.onclick = () => aiSpeakPair(ans.textEn, ans.textHi);
     bDiv.querySelectorAll("[data-aifb]").forEach(fbBtn => {
       fbBtn.onclick = () => sendAiFeedback(item.query, ans.source || "local", fbBtn.dataset.aifb, fbBtn);
     });
@@ -15516,7 +15102,7 @@ function openAiGuideModal(keepChat=false){
     if(localAns.langChanged){
       _aiChatHistory.push({role:"bot", query:q, ans:localAns});
       openAiGuideModal(true);
-      speakBotAns(localAns);
+      aiSpeakPair(localAns.textEn, localAns.textHi);
       return;
     }
 
@@ -15525,7 +15111,7 @@ function openAiGuideModal(keepChat=false){
       _aiChatHistory.push({role:"bot", query:q, ans:localAns});
       renderChatMsg({role:"bot", query:q, ans:localAns});
       chatBox.scrollTop = chatBox.scrollHeight;
-      speakBotAns(localAns);
+      aiSpeakPair(localAns.textEn, localAns.textHi);
       if(localAns.autoAction === "dark"){
         try{ localStorage.setItem("triveni.ppc.theme", "dark"); }catch(e){}
         applyTheme();
@@ -15540,6 +15126,7 @@ function openAiGuideModal(keepChat=false){
       return;
     }
 
+    // Show clean "Thinking..." animated dots bubble while querying Gemini backend
     const thinkingDiv = document.createElement("div");
     thinkingDiv.className = "ai-bubble bot";
     thinkingDiv.innerHTML = `<span class="ai-thinking"><span>${isHi ? "सोच रही हूँ..." : "Thinking..."}</span><span class="ai-dots"><i></i><i></i><i></i></span></span>`;
@@ -15548,13 +15135,13 @@ function openAiGuideModal(keepChat=false){
 
     const compactHist = _aiChatHistory.slice(-5).map(h => ({
       role: h.role === "usr" ? "user" : "assistant",
-      text: h.role === "usr" ? h.text : (h.ans ? (h.ans.reply || h.ans.textEn || h.ans.textHi || "") : "")
+      text: h.role === "usr" ? h.text : (h.ans ? (h.ans.textEn || h.ans.textHi || "") : "")
     }));
 
     const endpoint = isGuest ? "/api/ai/public-chat" : "/api/ai/chat";
     const reqPayload = isGuest
-      ? {query: q, lang: isHi ? "hi" : "en", authMode: state.authMode, history: compactHist}
-      : {query: q, lang: isHi ? "hi" : "en", activeTab: state.tab, history: compactHist};
+      ? {query: q, lang: state.aiLang, authMode: state.authMode, history: compactHist}
+      : {query: q, lang: state.aiLang, activeTab: state.tab, history: compactHist};
 
     fetch(endpoint, {
       method: "POST",
@@ -15574,15 +15161,10 @@ function openAiGuideModal(keepChat=false){
         }
         if(ok && j && j.ok){
           _aiServerReady = true;
-          const actObj = (j.action && typeof j.action === "object" && j.action.type && j.action.type !== "none") ? j.action : null;
-          const replyStr = j.reply || (isHi ? (j.textHi || j.textEn) : (j.textEn || j.textHi)) || localAns.textEn;
           const cloudAns = {
             confident: true, source: "gemini",
-            reply: replyStr,
-            language: j.language || activeVoiceCode,
-            action: actObj,
-            textEn: j.textEn || replyStr,
-            textHi: j.textHi || replyStr,
+            textEn: j.textEn || localAns.textEn,
+            textHi: j.textHi || localAns.textHi,
             goTab: isGuest ? null : (j.goTab || null),
             authMode: isGuest ? (j.authMode || null) : null,
             labelEn: j.labelEn || "",
@@ -15591,78 +15173,136 @@ function openAiGuideModal(keepChat=false){
           _aiChatHistory.push({role:"bot", query:q, ans:cloudAns});
           renderChatMsg({role:"bot", query:q, ans:cloudAns});
           chatBox.scrollTop = chatBox.scrollHeight;
-          speakBotAns(cloudAns);
-          if(!isGuest && actObj && !actObj.requires_confirm){
-            setTimeout(() => dispatchVaniAction(actObj, closeKeepSpeech), 380);
-          }
+          aiSpeakPair(cloudAns.textEn, cloudAns.textHi);
           return;
         }
         if(j && j.reason === "no_key") _aiServerReady = false;
         _aiChatHistory.push({role:"bot", query:q, ans:localAns});
         renderChatMsg({role:"bot", query:q, ans:localAns});
         chatBox.scrollTop = chatBox.scrollHeight;
-        speakBotAns(localAns);
+        aiSpeakPair(localAns.textEn, localAns.textHi);
       })
       .catch(() => {
         thinkingDiv.remove();
         _aiChatHistory.push({role:"bot", query:q, ans:localAns});
         renderChatMsg({role:"bot", query:q, ans:localAns});
         chatBox.scrollTop = chatBox.scrollHeight;
-        speakBotAns(localAns);
+        aiSpeakPair(localAns.textEn, localAns.textHi);
       });
   };
 
-  bg.querySelector("#btnVaniLangToggle").onclick = () => {
-    const nextLang = isHi ? "en" : "hi";
-    _aiMicLang = nextLang === "hi" ? "hi-IN" : "en-IN";
-    saveUserAiPref(nextLang, state.aiVoice);
-    openAiGuideModal(true);
+  bg.querySelectorAll("[data-ailang]").forEach(btn => {
+    btn.onclick = () => {
+      const nextLang = normalizeAiLang(btn.dataset.ailang);
+      saveUserAiPref(nextLang, state.aiVoice);
+      openAiGuideModal(true);
+    };
+  });
+
+  const startCloudRecorder = () => {
+    if(isGuest || location.protocol === "file:" || !isMediaRecorderSupported()){
+      renderStatusNote(isHi ? "यह ब्राउज़र वॉइस माइक सपोर्ट नहीं करता।" : "Voice mic not supported in this browser.");
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({audio: true})
+      .then(stream => {
+        _aiRecStream = stream;
+        const picked = pickRecorderMime();
+        const opts = picked.mime ? {mimeType: picked.mime} : undefined;
+        const rec = opts ? new MediaRecorder(stream, opts) : new MediaRecorder(stream);
+        _aiRecorder = rec;
+        _aiListening = true;
+        const chunks = [];
+        rec.ondataavailable = (ev) => { if(ev.data && ev.data.size > 0) chunks.push(ev.data); };
+        rec.onstop = () => {
+          _aiListening = false;
+          clearTimeout(_aiRecTimer);
+          micBtn.classList.remove("listening");
+          try{ stream.getTracks().forEach(t => t.stop()); }catch(e){}
+          _aiRecStream = null;
+          _aiRecorder = null;
+          if(!chunks.length){ renderStatusNote(); return; }
+          const mimeOut = (rec.mimeType || picked.mime || "audio/webm").split(";")[0];
+          const blob = new Blob(chunks, {type: mimeOut});
+          const ext = mimeOut.includes("mp4") ? ".m4a" : (mimeOut.includes("ogg") ? ".ogg" : ".webm");
+          renderStatusNote(isHi ? "आवाज़ समझ रही हूँ..." : "Transcribing voice...");
+          const fd = new FormData();
+          fd.append("audio", blob, "clip" + ext);
+          fd.append("lang", state.aiLang);
+          fetch("/api/ai/stt", {method: "POST", body: fd})
+            .then(r => r.json().then(j => ({ok: r.ok, status: r.status, j})))
+            .then(({ok, status, j}) => {
+              renderStatusNote();
+              if(status === 403 && j && j.error === "Module disabled by Admin"){
+                state.activeModules.ai_assistant = false; saveCachedActiveModules(); close(); render(); notify("warn", "AI Assistant disabled by Admin"); return;
+              }
+              if(ok && j && j.ok && j.text){
+                _aiServerReady = true;
+                ask(j.text);
+              }else{
+                if(j && j.reason === "no_key") _aiServerReady = false;
+                renderStatusNote((j && j.error) || (isHi ? "आवाज़ साफ सुनाई नहीं दी — दोबारा बोलें।" : "Could not hear clearly — try again."));
+              }
+            })
+            .catch(() => {
+              renderStatusNote(isHi ? "ऑफ़लाइन — दोबारा प्रयास करें।" : "Offline — please try again.");
+            });
+        };
+        rec.start();
+        micBtn.classList.add("listening");
+        renderStatusNote(isHi ? "सुन रही हूँ... रोकने के लिए माइक टैप करें" : "Listening... tap mic to stop");
+        _aiRecTimer = setTimeout(() => {
+          if(_aiRecorder && _aiRecorder.state === "recording") _aiRecorder.stop();
+        }, 8000);
+      })
+      .catch(() => {
+        renderStatusNote(isHi ? "माइक्रोफ़ोन की अनुमति (Allow) दें।" : "Allow microphone permission in browser settings.");
+      });
   };
 
   const startBrowserSpeechSync = () => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if(!SR) return;
+    if(!SR){ startCloudRecorder(); return; }
     try{
       const rec = new SR();
       _aiRecog = rec;
       _aiListening = true;
-      let finalAccum = "";
       let latestTranscript = "";
       let submitted = false;
-      rec.lang = activeVoiceCode;
+      rec.lang = _aiMicLang || (isHi ? "hi-IN" : "en-IN");
       rec.continuous = false;
       rec.interimResults = true;
       rec.maxAlternatives = 1;
       micBtn.classList.add("listening");
-      renderStatusNote(isHi ? "हिन्दी में बोलें... सुन रही हूँ" : "Listening... speak now");
+      renderStatusNote(rec.lang === "hi-IN" ? "हिन्दी में बोलें... सुन रही हूँ" : "Listening... speak now");
       rec.onresult = (ev) => {
         let interim = "";
+        let finalTxt = "";
         for(let i = ev.resultIndex; i < ev.results.length; i++){
-          const res = ev.results[i];
-          const t = (res && res[0] && res[0].transcript) ? res[0].transcript : "";
-          if(res && res.isFinal) finalAccum += t + " ";
+          const t = ev.results[i][0] ? ev.results[i][0].transcript : "";
+          if(ev.results[i].isFinal) finalTxt += t;
           else interim += t;
         }
-        latestTranscript = (finalAccum + interim).trim();
+        latestTranscript = (finalTxt || interim).trim();
         if(latestTranscript){
           inp.value = latestTranscript;
           renderStatusNote(latestTranscript);
         }
-        if(finalAccum.trim() && !submitted){
+        if(finalTxt.trim() && !submitted){
           submitted = true;
           aiStopListen();
           micBtn.classList.remove("listening");
           inp.value = "";
           renderStatusNote();
-          ask(finalAccum.trim());
+          ask(finalTxt.trim());
         }
       };
       rec.onerror = (ev) => {
-        const code = ev && ev.error ? String(ev.error) : "";
+        const code = ev && ev.error ? ev.error : "";
         aiStopListen();
         micBtn.classList.remove("listening");
-        if(code === "no-speech" || code === "aborted"){
-          renderStatusNote();
+        if((code === "service-not-allowed" || code === "network" || code === "audio-capture") && _aiServerReady === true && isMediaRecorderSupported()){
+          startCloudRecorder();
           return;
         }
         renderStatusNote(code === "not-allowed"
@@ -15683,20 +15323,27 @@ function openAiGuideModal(keepChat=false){
     }catch(e){
       aiStopListen();
       micBtn.classList.remove("listening");
-      renderStatusNote(isHi ? "माइक्रोफ़ोन शुरू नहीं हो सका।" : "Could not start microphone.");
+      if(_aiServerReady === true && isMediaRecorderSupported()){ startCloudRecorder(); }
+      else{ renderStatusNote(isHi ? "माइक्रोफ़ोन शुरू नहीं हो सका।" : "Could not start microphone."); }
     }
   };
 
   if(micBtn){
     micBtn.onclick = () => {
       if(_aiListening){
+        if(_aiRecorder && _aiRecorder.state === "recording"){
+          clearTimeout(_aiRecTimer);
+          _aiRecorder.stop();
+          return;
+        }
         aiStopListen();
         micBtn.classList.remove("listening");
         renderStatusNote();
         return;
       }
       aiStopSpeak();
-      startBrowserSpeechSync();
+      if(isSpeechRecogSupported()) startBrowserSpeechSync();
+      else startCloudRecorder();
     };
   }
 
@@ -15706,20 +15353,12 @@ function openAiGuideModal(keepChat=false){
     saveUserAiPref(state.aiLang, !state.aiVoice);
     if(!state.aiVoice) aiStopSpeak();
     const vb = bg.querySelector("#btnAiVoice");
-    vb.innerHTML = appIcon(state.aiVoice ? "volume" : "mute", 16);
-    vb.className = "vani-hdr-mute " + (state.aiVoice ? "voice-on" : "");
-    vb.title = state.aiVoice ? "Mute voice" : "Unmute voice";
+    vb.innerHTML = appIcon(state.aiVoice ? "volume" : "mute", 18);
+    vb.className = "ai-circle-btn " + (state.aiVoice ? "voice-on" : "");
+    vb.title = state.aiVoice ? "Mute voice readout" : "Unmute voice readout";
   };
-  bg.querySelectorAll("[data-chip-idx]").forEach(ch => {
-    ch.onclick = () => {
-      const c = chips[Number(ch.dataset.chipIdx)];
-      if(!c) return;
-      if(c.directAction){
-        dispatchVaniAction(c.directAction, closeKeepSpeech);
-        return;
-      }
-      ask(c.q);
-    };
+  bg.querySelectorAll(".ai-qchip").forEach(ch => {
+    ch.onclick = () => ask(ch.dataset.q);
   });
   bg.querySelector("#btnAiSend").onclick = () => {
     const val = inp.value.trim();

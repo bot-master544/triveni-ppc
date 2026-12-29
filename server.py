@@ -72,12 +72,11 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-p11"
-APP_UPDATE_TITLE = "Vani AI Backend Upgrade — Role-Safe Context & Action Execution"
+APP_VERSION = "2026.12.29-p10"
+APP_UPDATE_TITLE = "Admin & Manager Face Approval Queue Everywhere"
 APP_UPDATE_NOTES = (
-    "• Upgraded Vani live plant context with strict role privacy, enabled-only module filtering, Maintenance assignees, and pending face-update metadata.\n"
-    "• Added structured JSON action output in /api/ai/chat with server-side confirmation enforcement.\n"
-    "• Added protected POST /api/vani/execute endpoint for confirmed inside-plant operations."
+    "• Explicitly enabled Face Update Approval for both Admin and Manager across Home alert banner, Members tab, Notifications, and Attendance tab.\n"
+    "• Updated all Face Update status labels and notifications to reflect Admin / Manager approval."
 )
 
 NOTICE_CATEGORIES = ("Factory Circular", "Overtime Instruction", "Safety Alert", "Holiday Notice", "General")
@@ -2484,15 +2483,6 @@ def _build_ai_plant_context(data, actor):
         if stats["availBody"] >= 100 or stats["availDoor"] >= 100:
             bottlenecks.append(f"{label} (B:{stats['availBody']}/D:{stats['availDoor']})")
 
-    can_review_face = _can_review_face_updates(data, actor)
-    today_actual_by_shop = {
-        sk: {
-            "body": today_out[sk]["shiftA_B"] + today_out[sk]["shiftB_B"],
-            "door": today_out[sk]["shiftA_D"] + today_out[sk]["shiftB_D"],
-        }
-        for sk in ("mc", "fab", "nc", "fit")
-    }
-
     ctx = {
         "todayIst": today,
         "nowIst": now_dt.strftime("%I:%M %p IST"),
@@ -2500,10 +2490,8 @@ def _build_ai_plant_context(data, actor):
             "name": actor_name,
             "role": actor_role,
             "department": actor_dept,
-            "isAdmin": actor_role == "admin",
             "isAdminOrManager": is_mgr_or_admin,
             "canViewAllAttendance": can_view_all_att,
-            "canReviewFaceUpdates": can_review_face,
         },
         "enabledModules": enabled_mods,
         "disabledModules": disabled_mods,
@@ -2514,10 +2502,6 @@ def _build_ai_plant_context(data, actor):
             "achievedBody": fit_all["doneBody"],
             "achievedDoor": fit_all["doneDoor"],
             "achievedPct": ach_pct,
-            "todayTargetVsActualByShop": {
-                "target": {"body": target_b, "door": target_d},
-                "actualToday": today_actual_by_shop,
-            },
             "todayOutputByShop": today_out,
             "shopBalances": {
                 "machineShopRem": f"B{mc_rem_b}/D{mc_rem_d}",
@@ -2528,12 +2512,6 @@ def _build_ai_plant_context(data, actor):
             "bottlenecks": bottlenecks,
         },
     }
-
-    if actor_role == "admin":
-        ctx["adminModules"] = [
-            {"key": m_k, "label": (PLANT_MODULE_META.get(m_k) or {}).get("label", m_k), "enabled": bool(flags.get(m_k, False))}
-            for m_k, _, _, _ in DEFAULT_PLANT_MODULES
-        ]
 
     if is_mgr_or_admin or _user_has_perm(data, actor, "verifyReports"):
         ctx["production"]["pendingVerifications"] = sum(1 for s in subs if not s.get("verified"))
@@ -2560,39 +2538,30 @@ def _build_ai_plant_context(data, actor):
                 tot_stop = conn.execute(
                     "SELECT COUNT(*) FROM plant_complaints WHERE status IN ('Open', 'In-Progress') AND priority = 'Line-Stoppage'"
                 ).fetchone()[0]
-            maint_staff = _get_maintenance_staff_list(data)
             ctx["complaints"] = {
                 "activeCount": int(tot_act or 0),
                 "urgentCount": int(tot_urg or 0),
                 "lineStoppageCount": int(tot_stop or 0),
-                "maintenanceStaff": [
-                    {"id": m["id"], "name": m["name"], "role": m["role"]}
-                    for m in maint_staff[:20]
-                ],
                 "topOpen": [
                     {
                         "id": r[0], "machine": r[1], "department": r[2],
                         "category": r[3], "priority": r[4], "status": r[5],
-                        "assignedTo": r[6] or "",
                     }
-                    for r in c_rows[:8]
+                    for r in c_rows[:5]
                 ],
             }
         except Exception:
             pass
 
-    # ---- 3. STAFF ATTENDANCE & FACE PROFILE / REQUESTS (ONLY IF ENABLED; STRICT ROLE PRIVACY) ----
+    # ---- 3. STAFF ATTENDANCE (ONLY IF ENABLED; ROLE-GATED: ADMIN, MANAGER & INCHARGE) ----
     if flags.get("staff_attendance"):
         try:
-            att_cfg, att_recs, att_sum, _, past_cutoff = _evaluate_daily_attendance(data, today)
+            _, att_recs, att_sum, _, past_cutoff = _evaluate_daily_attendance(data, today)
             my_att = next((r for r in att_recs if r["user_id"] == actor_uid), None)
-            my_face = _get_user_face_profile(actor_uid)
             if can_view_all_att:
-                present_list = [f"{r['staff_name']} ({r['department']})" for r in att_recs if r["status"] == "Present"][:12]
-                late_list = [f"{r['staff_name']} ({r['department']})" for r in att_recs if r["status"] == "Late"][:10]
-                absent_list = [f"{r['staff_name']} ({r['department']})" for r in att_recs if r["status"] == "Absent"][:12]
-                leave_list = [f"{r['staff_name']} ({r['department']})" for r in att_recs if r["status"] == "On Leave"][:12]
-                not_in_list = [f"{r['staff_name']} ({r['department']})" for r in att_recs if r["status"] == "Not Checked In"][:10]
+                absent_list = [f"{r['staff_name']} ({r['department']})" for r in att_recs if r["status"] == "Absent"][:10]
+                leave_list = [f"{r['staff_name']} ({r['department']})" for r in att_recs if r["status"] == "On Leave"][:10]
+                not_in_list = [f"{r['staff_name']} ({r['department']})" for r in att_recs if r["status"] == "Not Checked In"][:8]
                 ctx["staffAttendance"] = {
                     "scope": "plant_wide_staff",
                     "totalStaff": att_sum["totalStaff"],
@@ -2604,11 +2573,6 @@ def _build_ai_plant_context(data, actor):
                     "absent": att_sum["absent"],
                     "notCheckedIn": att_sum["notCheckedIn"],
                     "pastCutoff": past_cutoff,
-                    "requireFacialVerification": bool(att_cfg.get("requireFacialVerification", True)),
-                    "myStatus": my_att["status"] if my_att else "Not Checked In",
-                    "myFaceStatus": my_face["face_status"],
-                    "presentStaff": present_list,
-                    "lateStaff": late_list,
                     "absentStaff": absent_list,
                     "onLeaveStaff": leave_list,
                     "notCheckedInStaff": not_in_list,
@@ -2619,38 +2583,6 @@ def _build_ai_plant_context(data, actor):
                     "myStatus": my_att["status"] if my_att else "Not Checked In",
                     "myCheckIn": my_att["check_in_ist"] if my_att else "",
                     "myCheckOut": my_att["check_out_ist"] if my_att else "",
-                    "myFaceVerified": bool(my_att.get("face_verified")) if my_att else False,
-                    "myFaceStatus": my_face["face_status"],
-                    "requireFacialVerification": bool(att_cfg.get("requireFacialVerification", True)),
-                }
-
-            # Face Update Requests: metadata ONLY, visible strictly to Admin / Manager
-            if can_review_face:
-                staff_by_uid = {s["user_id"]: s for s in _get_plant_staff_list(data)}
-                with get_conn() as conn:
-                    f_rows = conn.execute(
-                        """
-                        SELECT user_id, staff_name, department, pending_requested_at_ist
-                        FROM staff_face_profiles
-                        WHERE face_status = 'update_pending' AND pending_face_descriptor != ''
-                        ORDER BY pending_requested_at_ist DESC
-                        LIMIT 10
-                        """
-                    ).fetchall()
-                    f_cnt = conn.execute(
-                        "SELECT COUNT(*) FROM staff_face_profiles WHERE face_status = 'update_pending' AND pending_face_descriptor != ''"
-                    ).fetchone()[0]
-                ctx["faceUpdateRequests"] = {
-                    "pendingCount": int(f_cnt or 0),
-                    "pendingList": [
-                        {
-                            "user_id": r[0],
-                            "staff": staff_by_uid[r[0]]["staff_name"] if r[0] in staff_by_uid else (r[1] or "Staff"),
-                            "department": staff_by_uid[r[0]]["department"] if r[0] in staff_by_uid else (r[2] or "Plant Management"),
-                            "requestedAtIst": r[3] or "",
-                        }
-                        for r in f_rows
-                    ],
                 }
         except Exception:
             pass
@@ -2659,27 +2591,12 @@ def _build_ai_plant_context(data, actor):
     if flags.get("staff_leave"):
         try:
             with get_conn() as conn:
-                m_rows = conn.execute(
-                    """
-                    SELECT id, leave_type, from_date, to_date, total_days, status, reviewed_by
-                    FROM staff_leaves WHERE staff_id = ?
-                    ORDER BY id DESC LIMIT 4
-                    """,
-                    (actor_uid,),
-                ).fetchall()
-                my_lv_list = [
-                    {
-                        "id": r[0], "type": r[1], "from": r[2], "to": r[3],
-                        "days": r[4], "status": r[5], "reviewedBy": r[6] or "",
-                    }
-                    for r in m_rows
-                ]
                 if is_mgr_or_admin:
                     p_rows = conn.execute(
                         """
-                        SELECT id, staff_name, department, leave_type, from_date, to_date, total_days, reason
+                        SELECT id, staff_name, department, leave_type, from_date, to_date, total_days
                         FROM staff_leaves WHERE status = 'Pending'
-                        ORDER BY id DESC LIMIT 10
+                        ORDER BY id DESC LIMIT 8
                         """
                     ).fetchall()
                     p_cnt = conn.execute("SELECT COUNT(*) FROM staff_leaves WHERE status = 'Pending'").fetchone()[0]
@@ -2690,16 +2607,28 @@ def _build_ai_plant_context(data, actor):
                             {
                                 "id": r[0], "staff": r[1], "department": r[2],
                                 "type": r[3], "from": r[4], "to": r[5], "days": r[6],
-                                "reason": (r[7] or "")[:80],
                             }
-                            for r in p_rows[:8]
+                            for r in p_rows[:5]
                         ],
-                        "myRecentLeaves": my_lv_list,
                     }
                 else:
+                    m_rows = conn.execute(
+                        """
+                        SELECT id, leave_type, from_date, to_date, total_days, status, reviewed_by
+                        FROM staff_leaves WHERE staff_id = ?
+                        ORDER BY id DESC LIMIT 4
+                        """,
+                        (actor_uid,),
+                    ).fetchall()
                     ctx["staffLeave"] = {
                         "scope": "self_only",
-                        "myRecentLeaves": my_lv_list,
+                        "myRecentLeaves": [
+                            {
+                                "id": r[0], "type": r[1], "from": r[2], "to": r[3],
+                                "days": r[4], "status": r[5], "reviewedBy": r[6] or "",
+                            }
+                            for r in m_rows
+                        ],
                     }
         except Exception:
             pass
@@ -2712,27 +2641,14 @@ def _build_ai_plant_context(data, actor):
             for o in bk.get("ownerships", []):
                 if o.get("needs_backup"):
                     if is_mgr_or_admin:
-                        unattended.append({
-                            "ownership_id": o["id"],
-                            "shop": o["shop_name"],
-                            "line": o["line_name"],
-                            "shift": o["shift_name"],
-                            "primaryStaff": o["primary_staff_name"],
-                            "primaryStatus": o["primary_status"],
-                        })
+                        unattended.append(f"{o['shop_name']} ({o['line_name']}) — {o['primary_staff_name']} {o['primary_status']}")
                     else:
                         unattended.append(f"{o['shop_name']} ({o['line_name']})")
-            bk_ctx = {
+            ctx["backupCoverage"] = {
                 "needsBackupCount": int(bk.get("needsBackupCount", 0)),
                 "coveredCount": int(bk.get("coveredCount", 0)),
-                "unattendedShops": unattended[:8],
+                "unattendedShops": unattended[:6],
             }
-            if is_mgr_or_admin:
-                bk_ctx["availableStaff"] = [
-                    {"user_id": s["user_id"], "name": s["staff_name"], "department": s["department"]}
-                    for s in (bk.get("staff") or [])[:25]
-                ]
-            ctx["backupCoverage"] = bk_ctx
         except Exception:
             pass
 
@@ -3218,122 +3134,6 @@ def api_ai_public_chat():
     })
 
 
-VANI_UI_ACTIONS = {
-    "none",
-    "navigate",
-    "open_attendance_punch",
-    "prefill_complaint",
-    "prefill_leave",
-    "prefill_production",
-    "prefill_wip",
-    "prefill_qc",
-    "prefill_downtime",
-    "prefill_shift_handover",
-    "prefill_notice",
-}
-VANI_WRITE_ACTIONS = {
-    "assign_complaint",
-    "approve_leave",
-    "reject_leave",
-    "approve_face_update",
-    "reject_face_update",
-    "assign_backup_staff",
-    "toggle_module",
-}
-VANI_ACTION_REQUIRED_MODULE = {
-    "open_attendance_punch": "staff_attendance",
-    "prefill_complaint": "plant_complaints",
-    "prefill_leave": "staff_leave",
-    "prefill_wip": "wip_stage_handover",
-    "prefill_qc": "qc_rework",
-    "prefill_downtime": "machine_downtime",
-    "prefill_shift_handover": "shift_handover",
-    "prefill_notice": "plant_notice_board",
-    "assign_complaint": "plant_complaints",
-    "approve_leave": "staff_leave",
-    "reject_leave": "staff_leave",
-    "approve_face_update": "staff_attendance",
-    "reject_face_update": "staff_attendance",
-    "assign_backup_staff": "staff_backup_coverage",
-}
-VANI_ACTION_DEFAULT_TAB = {
-    "open_attendance_punch": "attendance",
-    "prefill_complaint": "complaints",
-    "prefill_leave": "leaves",
-    "prefill_production": "mc",
-    "prefill_wip": "wip",
-    "prefill_qc": "qc",
-    "prefill_downtime": "downtime",
-    "prefill_shift_handover": "handover",
-    "prefill_notice": "notices",
-    "assign_complaint": "complaints",
-    "approve_leave": "leaves",
-    "reject_leave": "leaves",
-    "approve_face_update": "attendance",
-    "reject_face_update": "attendance",
-    "assign_backup_staff": "backup",
-    "toggle_module": "admin",
-}
-
-
-def _sanitize_vani_action(data, actor, raw_action, flags=None):
-    """Validate & enforce requires_confirm, module enablement, and role permissions on Gemini action JSON."""
-    noop = {"type": "none", "requires_confirm": False, "confirm_label": "", "params": {}}
-    if not isinstance(raw_action, dict):
-        return noop
-    a_type = str(raw_action.get("type") or "none").strip().lower()
-    if a_type in ("mark_attendance", "punch_attendance", "attendance_punch"):
-        a_type = "open_attendance_punch"
-    if a_type not in VANI_UI_ACTIONS and a_type not in VANI_WRITE_ACTIONS:
-        return noop
-    if a_type == "none":
-        return noop
-
-    params = raw_action.get("params")
-    if not isinstance(params, dict):
-        params = {}
-    else:
-        params = dict(params)
-    for fk in ("image", "photo", "base64", "frame", "snapshot", "faceDescriptor", "descriptor"):
-        params.pop(fk, None)
-
-    req_mod = VANI_ACTION_REQUIRED_MODULE.get(a_type)
-    if req_mod:
-        mod_on = bool(flags.get(req_mod)) if isinstance(flags, dict) else is_module_enabled(req_mod)
-        if not mod_on:
-            return noop
-
-    if a_type in ("approve_leave", "reject_leave") and not _can_review_leaves(data, actor):
-        return noop
-    if a_type in ("approve_face_update", "reject_face_update") and not _can_review_face_updates(data, actor):
-        return noop
-    if a_type == "assign_backup_staff" and not _is_admin_or_manager_role(data, actor):
-        return noop
-    if a_type == "prefill_notice" and not _can_manage_notices(data, actor):
-        return noop
-    if a_type == "toggle_module" and actor.get("role") != "admin":
-        return noop
-
-    if a_type == "navigate":
-        raw_tab = str(params.get("tab") or "").strip().lower()
-        allowed_tab = _ai_tab_allowed(data, actor, raw_tab) if raw_tab else None
-        if not allowed_tab:
-            return noop
-        params["tab"] = allowed_tab
-
-    is_write = a_type in VANI_WRITE_ACTIONS
-    confirm_label = str(raw_action.get("confirm_label") or "").strip()[:140]
-    if is_write and not confirm_label:
-        confirm_label = a_type.replace("_", " ").title()
-
-    return {
-        "type": a_type,
-        "requires_confirm": True if is_write else False,
-        "confirm_label": confirm_label,
-        "params": params,
-    }
-
-
 @app.route("/api/ai/chat", methods=["POST"])
 @require_module("ai_assistant")
 def api_ai_chat():
@@ -3357,99 +3157,51 @@ def api_ai_chat():
     active_tab = str(body.get("activeTab", "home")).strip().lower()
     history = body.get("history") if isinstance(body.get("history"), list) else []
 
-    flags, _ = get_active_modules_map()
     plant_ctx = _build_ai_plant_context(data, actor)
     sys_prompt = (
-        "You are Vani (वाणी), the action-capable Inside-Plant Operations AI voice assistant for Triveni Almirah plant staff (supervisors, incharges, managers, admins).\n"
-        "STRICT SAFETY & SCOPE RULES:\n"
-        "- Focus strictly on Inside-Plant Operations: Production, Plant Complaints, Staff GPS Attendance, Staff Leave, Face Update Requests, Backup Coverage, QC Rework, Machine Downtime, WIP Handover, Shift Handover, and Plant Notice Board.\n"
+        "You are Vani (वाणी), the Inside-Plant Operations voice assistant for Triveni Almirah plant staff (supervisors, incharges, managers, admins).\n"
+        "SCOPE RULES (STRICT):\n"
+        "- Focus strictly on Inside-Plant Operations (Production, Complaints, Staff GPS Attendance, Staff Leave, Shop Backup Coverage, QC Rework, Machine Downtime, WIP Handover, Shift Handover, and Plant Notice Board).\n"
         "- NEVER mention or invent Raw Material Stock, Purchase Orders, vendor invoices, or shop-floor worker/operator roll-calls.\n"
-        "- Use ONLY enabled modules present in LIVE_PLANT_JSON. If a requested module is in disabledModules, politely say Admin has switched it OFF and set action.type='none'.\n"
-        "- ROLE PRIVACY: If user.canViewAllAttendance is false, NEVER share other staff attendance or headcounts. If user.isAdminOrManager is false, NEVER share other staff leaves or face update requests.\n"
-        "- NEVER invent IDs, ticket numbers, machine IDs, or staff names not present in LIVE_PLANT_JSON. If required details are missing, ask a 1-line follow-up question with action.type='none'.\n"
-        "- ATTENDANCE SECURITY LOCK: NEVER mark attendance directly. For any check-in/check-out/attendance punch request, always return action.type='open_attendance_punch' (requires_confirm=false) so the phone runs GPS + live zero-image face scan.\n"
-        "- COMPLAINT ASSIGNMENT: Only assign complaints to active Maintenance department staff listed in complaints.maintenanceStaff.\n"
-        "- CONFIRMATION RULE: requires_confirm MUST be false ONLY for UI/read actions (none, navigate, open_attendance_punch, prefill_complaint, prefill_leave, prefill_production, prefill_wip, prefill_qc, prefill_downtime, prefill_shift_handover, prefill_notice). requires_confirm MUST be true for ALL database write actions (assign_complaint, approve_leave, reject_leave, approve_face_update, reject_face_update, assign_backup_staff, toggle_module).\n"
-        "- VOICE-FRIENDLY STYLE: Keep reply short and spoken-friendly (max 2-3 crisp lines). Match user language (Hindi/Hinglish/English) and set language to 'hi-IN' or 'en-IN'.\n"
-        "ACTION PARAMS GUIDE:\n"
-        "- navigate: {tab:'home|mc|fab|nc|fit|lots|stock|targets|complaints|attendance|leaves|wip|backup|qc|downtime|handover|notices|reports|members|admin'}\n"
-        "- open_attendance_punch: {action:'in|out'}\n"
-        "- prefill_complaint: {category, department, machine_or_station, priority, assigned_to, description}\n"
-        "- prefill_leave: {leave_type:'Casual|Sick|Emergency|Half-Day', from_date:'YYYY-MM-DD', to_date:'YYYY-MM-DD', reason}\n"
-        "- prefill_production: {shop:'mc|fab|nc|fit', model, bodyQty, doorQty, shift:'A|B'}\n"
-        "- prefill_wip: {from_stage, to_stage, model_or_batch, sent_qty, remarks}\n"
-        "- prefill_qc: {defect_type, department, model_or_batch, qty, remarks}\n"
-        "- prefill_downtime: {machine_id, department, root_cause}\n"
-        "- prefill_shift_handover: {department, shift_name, pending_jobs, machine_issues, next_shift_priority}\n"
-        "- prefill_notice: {title, category, department, body, is_pinned}\n"
-        "- assign_complaint: {complaint_id, assigned_to, status:'In-Progress'}\n"
-        "- approve_leave: {leave_id, review_remarks}\n"
-        "- reject_leave: {leave_id, review_remarks}\n"
-        "- approve_face_update: {user_id, staff_name, remark}\n"
-        "- reject_face_update: {user_id, staff_name, remark}\n"
-        "- assign_backup_staff: {ownership_id, backup_staff_id, work_date, reason}\n"
-        "- toggle_module: {module_key, is_enabled:true|false}\n"
-        "Return ONLY valid JSON with exact schema:\n"
-        '{"reply":"short spoken-friendly reply (max 2-3 lines)","language":"hi-IN or en-IN","textEn":"concise English reply","textHi":"संक्षिप्त हिन्दी/हिंग्लिश उत्तर","action":{"type":"none|navigate|open_attendance_punch|prefill_complaint|prefill_leave|prefill_production|prefill_wip|prefill_qc|prefill_downtime|prefill_shift_handover|prefill_notice|assign_complaint|approve_leave|reject_leave|approve_face_update|reject_face_update|assign_backup_staff|toggle_module","requires_confirm":false,"confirm_label":"short 1-line summary","params":{}}}\n'
+        "- Use ONLY the enabled modules present in LIVE_PLANT_JSON below. If the user asks about a module listed in disabledModules, politely state it is currently switched OFF by Admin.\n"
+        "- ROLE PRIVACY: If user.canViewAllAttendance is false, NEVER share other staff members' attendance or plant-wide headcount; if user.isAdminOrManager is false, NEVER share other staff members' leave details—answer only using their own status and general shop operations.\n"
+        "- Never invent numbers, machine IDs, or names. Never reveal passwords, PINs, mobile numbers, or tokens.\n"
+        "- VOICE-FRIENDLY STYLE: Keep replies crisp, natural, and shop-floor friendly (2-3 short lines max per language unless asked for details).\n"
+        "Return ONLY valid JSON with keys:\n"
+        '{"textEn":"concise English answer","textHi":"संक्षिप्त, स्वाभाविक हिन्दी/हिंग्लिश (Devanagari) उत्तर","goTab":"home|mc|fab|nc|fit|lots|stock|targets|complaints|attendance|leaves|wip|backup|qc|downtime|handover|notices|reports|members|admin|null","labelEn":"short button label or empty","labelHi":"छोटा बटन लेबल या खाली"}\n'
         f"Active tab: {active_tab}. Preferred user language: {lang}.\n"
         f"LIVE_PLANT_JSON={json.dumps(plant_ctx, ensure_ascii=False, separators=(',', ':'))}"
     )
 
-    ok, raw_reply, model, err = _call_gemini_chat(api_key, sys_prompt, history, query, max_tokens=1024, json_mode=True)
+    ok, raw_reply, model, err = _call_gemini_chat(api_key, sys_prompt, history, query, max_tokens=420, json_mode=True)
     if not ok:
         code = 429 if err == "rate_limit" else 502
         return jsonify({"ok": False, "fallback": True, "reason": "rate_limit" if err == "rate_limit" else "upstream", "error": err}), code
 
     parsed = _extract_ai_json(raw_reply)
     if parsed:
-        reply_txt = str(parsed.get("reply") or "").strip()[:500]
         text_en = str(parsed.get("textEn") or parsed.get("text") or "").strip()[:500]
         text_hi = str(parsed.get("textHi") or "").strip()[:500]
-        if not reply_txt:
-            reply_txt = text_hi if lang == "hi" else (text_en or text_hi)
-        if not text_en:
-            text_en = reply_txt or text_hi
-        if not text_hi:
-            text_hi = reply_txt or text_en
-        raw_lang = str(parsed.get("language") or "").strip()
-        out_lang = "hi-IN" if raw_lang.lower().startswith("hi") else ("en-IN" if raw_lang.lower().startswith("en") else ("hi-IN" if lang == "hi" else "en-IN"))
-
-        action_obj = _sanitize_vani_action(data, actor, parsed.get("action"), flags=flags)
-        if action_obj["type"] == "none" and parsed.get("goTab"):
-            legacy_tab = str(parsed.get("goTab") or "").strip().lower()
-            allowed_legacy = _ai_tab_allowed(data, actor, legacy_tab) if legacy_tab not in ("", "null", "none") else None
-            if allowed_legacy:
-                action_obj = {
-                    "type": "navigate",
-                    "requires_confirm": False,
-                    "confirm_label": str(parsed.get("labelEn") or f"Open {allowed_legacy}").strip()[:80],
-                    "params": {"tab": allowed_legacy},
-                }
-
-        go_tab = None
-        if action_obj["type"] == "navigate":
-            go_tab = action_obj["params"].get("tab")
-        elif action_obj["type"] in VANI_ACTION_DEFAULT_TAB:
-            go_tab = _ai_tab_allowed(data, actor, VANI_ACTION_DEFAULT_TAB[action_obj["type"]])
-
-        lbl_en = str(parsed.get("labelEn") or action_obj.get("confirm_label") or "").strip()[:45] if go_tab else ""
-        lbl_hi = str(parsed.get("labelHi") or lbl_en).strip()[:45] if go_tab else ""
+        go_tab = str(parsed.get("goTab") or "").strip().lower()
+        if go_tab in ("null", "none", ""):
+            go_tab = None
+        go_tab = _ai_tab_allowed(data, actor, go_tab) if go_tab else None
+        lbl_en = str(parsed.get("labelEn") or "").strip()[:45] if go_tab else ""
+        lbl_hi = str(parsed.get("labelHi") or "").strip()[:45] if go_tab else ""
+        if not text_en and text_hi:
+            text_en = text_hi
+        if not text_hi and text_en:
+            text_hi = text_en
     else:
         clean_raw = str(raw_reply).strip()[:500]
-        reply_txt = clean_raw
         text_en = clean_raw
         text_hi = clean_raw
-        out_lang = "hi-IN" if lang == "hi" else "en-IN"
-        action_obj = {"type": "none", "requires_confirm": False, "confirm_label": "", "params": {}}
         go_tab = None
         lbl_en = ""
         lbl_hi = ""
 
     return jsonify({
         "ok": True,
-        "reply": reply_txt,
-        "language": out_lang,
-        "action": action_obj,
         "textEn": text_en,
         "textHi": text_hi,
         "goTab": go_tab,
@@ -3458,487 +3210,6 @@ def api_ai_chat():
         "model": model,
         "source": "gemini",
     })
-
-
-@app.route("/api/vani/execute", methods=["POST"])
-@require_module("ai_assistant")
-def api_vani_execute():
-    """Protected execution endpoint for confirmed Vani write actions (strict role + module + existing validation)."""
-    data, _, _ = get_or_init_state()
-    actor = _get_current_user(data)
-    if not actor:
-        return jsonify({"error": "Authentication required."}), 401
-
-    body = request.get_json(silent=True) or {}
-    action_type = str(body.get("action") or body.get("type") or "").strip().lower()
-    params = body.get("params")
-    if not isinstance(params, dict):
-        params = {}
-
-    # Security Lock: NEVER mark attendance directly on the server via Vani
-    if action_type in ("mark_attendance", "punch_attendance", "attendance_punch", "open_attendance_punch"):
-        return jsonify({
-            "error": "Vani cannot mark attendance directly. Use GPS + live facial verification on your phone.",
-            "redirectAction": "open_attendance_punch",
-        }), 400
-
-    if action_type not in VANI_WRITE_ACTIONS:
-        return jsonify({"error": f"Unsupported Vani execution action '{action_type}'."}), 400
-
-    req_mod = VANI_ACTION_REQUIRED_MODULE.get(action_type)
-    if req_mod and not is_module_enabled(req_mod):
-        return jsonify({"error": "Module disabled by Admin"}), 403
-
-    now_dt = now_ist()
-    ts_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
-    actor_name = str(actor.get("name") or actor.get("loginId") or "Staff").strip()
-    actor_uid = str(actor.get("id", "")).strip()
-    actor_role = str(actor.get("role", "")).strip()
-
-    # ---- 1. ASSIGN COMPLAINT (Strictly Maintenance Department Staff Only) ----
-    if action_type == "assign_complaint":
-        try:
-            cid = int(params.get("complaint_id") or params.get("id") or 0)
-        except Exception:
-            cid = 0
-        if cid <= 0:
-            return jsonify({"error": "Valid complaint_id is required."}), 400
-        assigned_raw = str(params.get("assigned_to") or params.get("assignee") or "").strip()[:80]
-        if not assigned_raw:
-            return jsonify({"error": "Select a Maintenance staff member to assign."}), 400
-        resolved_name, assign_err = _resolve_maintenance_assignee(data, assigned_raw)
-        if assign_err:
-            return jsonify({"error": assign_err}), 400
-
-        req_status = str(params.get("status") or "").strip()
-        if req_status and req_status not in ("Open", "In-Progress"):
-            return jsonify({"error": "Status must be Open or In-Progress."}), 400
-
-        with get_conn() as conn:
-            conn.execute("BEGIN IMMEDIATE")
-            row = conn.execute(
-                "SELECT id, status, department, machine_or_station FROM plant_complaints WHERE id = ?",
-                (cid,),
-            ).fetchone()
-            if not row:
-                conn.rollback()
-                return jsonify({"error": f"Complaint #{cid} not found."}), 404
-            if row[1] == "Closed":
-                conn.rollback()
-                return jsonify({"error": f"Complaint #{cid} is already Closed."}), 400
-            final_status = req_status or ("In-Progress" if row[1] == "Open" else row[1])
-            conn.execute(
-                "UPDATE plant_complaints SET assigned_to = ?, status = ? WHERE id = ?",
-                (resolved_name, final_status, cid),
-            )
-            updated_row = conn.execute(
-                "SELECT id, category, department, machine_or_station, priority, description, "
-                "before_photo, status, assigned_to, raised_by, created_at_ist, after_photo, "
-                "resolution_remarks, closed_by, closed_at_ist, created_ts, created_date "
-                "FROM plant_complaints WHERE id = ?",
-                (cid,),
-            ).fetchone()
-            conn.commit()
-
-        comp = _row_to_complaint(updated_row)
-        data.setdefault("audit", []).insert(0, {
-            "id": f"vcmp_{int(time.time()*1000)}",
-            "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
-            "by": f"{actor_name} ({actor_role})",
-            "action": "Complaint Assigned (Vani)",
-            "shop": comp["department"],
-            "ref": f"#{cid} · {comp['machine_or_station']}",
-            "detail": f"Assigned to {resolved_name} ({final_status})",
-        })
-        data["audit"] = data["audit"][:350]
-        save_doc("ppc/state", data)
-        return jsonify({
-            "ok": True,
-            "action": action_type,
-            "complaint": comp,
-            "activeCount": _get_active_complaints_count(),
-            "reply": f"Complaint #{cid} ({comp['machine_or_station']}) assigned to {resolved_name} ({final_status}).",
-        })
-
-    # ---- 2. APPROVE / REJECT LEAVE (Strictly Admin or Manager Only + Attendance Auto-Sync + Telegram) ----
-    if action_type in ("approve_leave", "reject_leave"):
-        if not _can_review_leaves(data, actor):
-            return jsonify({"error": "Only Manager or Admin can approve leaves"}), 403
-        try:
-            leave_id = int(params.get("leave_id") or params.get("id") or 0)
-        except Exception:
-            leave_id = 0
-        if leave_id <= 0:
-            return jsonify({"error": "Valid leave_id is required."}), 400
-        new_status = "Approved" if action_type == "approve_leave" else "Rejected"
-        remarks = str(params.get("review_remarks") or params.get("remarks") or params.get("reason") or "").strip()[:400]
-        if new_status == "Rejected" and len(remarks) < 3:
-            return jsonify({"error": "Remarks (at least 3 characters) are required when rejecting a leave."}), 400
-
-        with get_conn() as conn:
-            conn.execute("BEGIN IMMEDIATE")
-            row = conn.execute(
-                """
-                SELECT id, staff_id, staff_name, department, leave_type, from_date, to_date,
-                       total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist
-                FROM staff_leaves WHERE id = ?
-                """,
-                (leave_id,),
-            ).fetchone()
-            if not row:
-                conn.rollback()
-                return jsonify({"error": f"Leave #{leave_id} not found."}), 404
-            if row[9] != "Pending":
-                conn.rollback()
-                return jsonify({"error": f"Leave #{leave_id} is already {row[9]}."}), 400
-            conn.execute(
-                """
-                UPDATE staff_leaves
-                SET status = ?, reviewed_by = ?, review_remarks = ?, reviewed_at_ist = ?
-                WHERE id = ?
-                """,
-                (new_status, actor_name, remarks, ts_ist, leave_id),
-            )
-            updated_row = conn.execute(
-                """
-                SELECT id, staff_id, staff_name, department, leave_type, from_date, to_date,
-                       total_days, reason, status, reviewed_by, review_remarks, created_at_ist, reviewed_at_ist,
-                       approver_id, approver_name
-                FROM staff_leaves WHERE id = ?
-                """,
-                (leave_id,),
-            ).fetchone()
-            conn.commit()
-
-        leave_rec = _row_to_leave(updated_row)
-        att_synced = False
-        synced_dates = []
-        if new_status == "Approved":
-            att_synced, synced_dates = _sync_approved_leave_to_attendance(data, leave_rec, actor_name)
-
-        date_lbl = leave_rec["from_date"] if leave_rec["from_date"] == leave_rec["to_date"] else f"{leave_rec['from_date']} to {leave_rec['to_date']}"
-        days_lbl = "0.5 day" if leave_rec["total_days"] == 0.5 else f"{leave_rec['total_days']} day{'s' if leave_rec['total_days'] != 1 else ''}"
-        data.setdefault("audit", []).insert(0, {
-            "id": f"vlvr_{int(time.time()*1000)}",
-            "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
-            "by": f"{actor_name} ({actor_role})",
-            "action": f"Leave {new_status} (Vani)",
-            "shop": leave_rec["department"],
-            "ref": f"#{leave_id} · {leave_rec['staff_name']}",
-            "detail": f"{leave_rec['leave_type']} ({date_lbl}){' · Attendance synced' if att_synced else ''}",
-        })
-        data["audit"] = data["audit"][:350]
-        notif_detail = f"Your {leave_rec['leave_type']} leave ({date_lbl} · {days_lbl}) was {new_status} by {actor_name}."
-        if remarks:
-            notif_detail += f"\nRemarks: {remarks}"
-        if att_synced:
-            notif_detail += "\nAttendance automatically marked as On Leave."
-        data.setdefault("notifications", []).insert(0, {
-            "id": f"nf_vlvr_{int(time.time()*1000)}",
-            "type": "verify" if new_status == "Approved" else "update",
-            "title": f"Leave #{leave_id} {new_status}",
-            "detail": notif_detail,
-            "roles": None,
-            "targetUserId": leave_rec["staff_id"],
-            "by": actor_name,
-            "byId": actor_uid,
-            "at": now_dt.strftime("%I:%M %p"),
-            "date": now_dt.strftime("%Y-%m-%d"),
-            "readBy": [] if leave_rec["staff_id"] != actor_uid else [actor_uid],
-        })
-        data["notifications"] = data["notifications"][:80]
-        save_doc("ppc/state", data)
-
-        tg_sent = _send_applicant_telegram_leave_alert(
-            data,
-            leave_rec["staff_id"],
-            f"Leave #{leave_id} {new_status}",
-            notif_detail,
-            actor_name=actor_name,
-        )
-        return jsonify({
-            "ok": True,
-            "action": action_type,
-            "leave": leave_rec,
-            "attendanceSynced": att_synced,
-            "syncedDates": synced_dates,
-            "telegramSent": tg_sent,
-            "pendingCount": _get_pending_leaves_count(),
-            "reply": f"Leave #{leave_id} for {leave_rec['staff_name']} marked {new_status}." + (" Attendance synced as On Leave." if att_synced else ""),
-        })
-
-    # ---- 3. APPROVE / REJECT FACE UPDATE (Strictly Admin or Manager Only + Zero Images + Telegram) ----
-    if action_type in ("approve_face_update", "reject_face_update"):
-        if not _can_review_face_updates(data, actor):
-            return jsonify({"error": "Only Admin or Manager can review face update requests"}), 403
-        target_uid = str(params.get("user_id") or "").strip()
-        target_name_q = str(params.get("staff_name") or params.get("staff") or "").strip().lower()
-        remark = str(params.get("remark") or params.get("remarks") or "").strip()[:300]
-        decision = "approve" if action_type == "approve_face_update" else "reject"
-
-        with get_conn() as conn:
-            conn.execute("BEGIN IMMEDIATE")
-            if not target_uid and target_name_q:
-                cand_rows = conn.execute(
-                    """
-                    SELECT user_id, staff_name FROM staff_face_profiles
-                    WHERE face_status = 'update_pending' AND pending_face_descriptor != ''
-                    """
-                ).fetchall()
-                for cr in cand_rows:
-                    if str(cr[1] or "").strip().lower() == target_name_q:
-                        target_uid = cr[0]
-                        break
-            if not target_uid:
-                conn.rollback()
-                return jsonify({"error": "Specify which staff member's pending face update to review."}), 400
-
-            row = conn.execute(
-                """
-                SELECT user_id, staff_name, department, face_descriptor, pending_face_descriptor, face_status
-                FROM staff_face_profiles
-                WHERE user_id = ?
-                """,
-                (target_uid,),
-            ).fetchone()
-            if not row or row[5] != "update_pending" or not str(row[4] or "").strip():
-                conn.rollback()
-                return jsonify({"error": "No pending face update request found for this staff member."}), 404
-
-            staff_name = row[1] or "Staff"
-            dept_val = row[2] or "Plant Management"
-            if decision == "approve":
-                conn.execute(
-                    """
-                    UPDATE staff_face_profiles
-                    SET face_descriptor = pending_face_descriptor,
-                        pending_face_descriptor = '',
-                        pending_requested_at_ist = '',
-                        face_status = 'active',
-                        face_updated_by = ?,
-                        face_updated_at_ist = ?,
-                        last_review_remark = ?
-                    WHERE user_id = ?
-                    """,
-                    (actor_name, ts_ist, remark, target_uid),
-                )
-            else:
-                conn.execute(
-                    """
-                    UPDATE staff_face_profiles
-                    SET pending_face_descriptor = '',
-                        pending_requested_at_ist = '',
-                        face_status = 'active',
-                        last_review_remark = ?
-                    WHERE user_id = ?
-                    """,
-                    (remark or f"Rejected by {actor_name}", target_uid),
-                )
-            conn.commit()
-
-        act_label = "Face Update Approved" if decision == "approve" else "Face Update Rejected"
-        notif_detail = (
-            f"Your facial profile update was APPROVED by {actor_name}. Your new face scan is now active for attendance."
-            if decision == "approve"
-            else f"Your facial profile update was REJECTED by {actor_name}. Your previous face scan remains active."
-        )
-        if remark:
-            notif_detail += f"\nRemark: {remark}"
-
-        data.setdefault("audit", []).insert(0, {
-            "id": f"vfrev_{int(time.time()*1000)}",
-            "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
-            "by": f"{actor_name} ({actor_role})",
-            "action": f"{act_label} (Vani)",
-            "shop": dept_val,
-            "ref": staff_name,
-            "detail": remark or act_label,
-        })
-        data["audit"] = data["audit"][:350]
-        data.setdefault("notifications", []).insert(0, {
-            "id": f"nf_vfrev_{int(time.time()*1000)}",
-            "type": "verify" if decision == "approve" else "update",
-            "title": act_label,
-            "detail": notif_detail,
-            "roles": None,
-            "targetUserId": target_uid,
-            "by": actor_name,
-            "byId": actor_uid,
-            "at": now_dt.strftime("%I:%M %p"),
-            "date": now_dt.strftime("%Y-%m-%d"),
-            "readBy": [] if target_uid != actor_uid else [actor_uid],
-        })
-        data["notifications"] = data["notifications"][:80]
-        save_doc("ppc/state", data)
-
-        tg_sent = _send_applicant_telegram_leave_alert(
-            data,
-            target_uid,
-            act_label,
-            notif_detail,
-            actor_name=actor_name,
-        )
-        return jsonify({
-            "ok": True,
-            "action": action_type,
-            "decision": decision,
-            "telegramSent": tg_sent,
-            "pendingCount": _get_pending_face_updates_count(),
-            "reply": f"Face profile update for {staff_name} {('approved' if decision == 'approve' else 'rejected')}.",
-        })
-
-    # ---- 4. ASSIGN BACKUP STAFF (Strictly Manager or Admin Only) ----
-    if action_type == "assign_backup_staff":
-        if not _is_admin_or_manager_role(data, actor):
-            return jsonify({"error": "Only Manager or Admin can assign backup staff."}), 403
-        try:
-            oid = int(params.get("ownership_id") or 0)
-        except Exception:
-            oid = 0
-        shop_q = str(params.get("shop_name") or params.get("shop") or "").strip().lower()
-        backup_uid = str(params.get("backup_staff_id") or "").strip()
-        backup_name_q = str(params.get("backup_staff_name") or params.get("staff_name") or "").strip().lower()
-        work_date = str(params.get("work_date") or now_dt.strftime("%Y-%m-%d")).strip()
-        reason = str(params.get("reason") or "Assigned via Vani").strip()[:250]
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", work_date):
-            return jsonify({"error": "Invalid date format. Use YYYY-MM-DD."}), 400
-
-        staff_list = _get_plant_staff_list(data)
-        bk_u = next((s for s in staff_list if s["user_id"] == backup_uid), None)
-        if not bk_u and backup_name_q:
-            bk_u = next((s for s in staff_list if s["staff_name"].lower() == backup_name_q), None)
-        if not bk_u:
-            return jsonify({"error": "Selected backup staff member not found."}), 404
-
-        with get_conn() as conn:
-            conn.execute("BEGIN IMMEDIATE")
-            if oid > 0:
-                own = conn.execute(
-                    "SELECT id, shop_name, line_name, shift_name, primary_staff_id, primary_staff_name FROM staff_shop_ownership WHERE id = ?",
-                    (oid,),
-                ).fetchone()
-            elif shop_q:
-                own = conn.execute(
-                    "SELECT id, shop_name, line_name, shift_name, primary_staff_id, primary_staff_name FROM staff_shop_ownership WHERE LOWER(shop_name) = ? LIMIT 1",
-                    (shop_q,),
-                ).fetchone()
-            else:
-                own = None
-            if not own:
-                conn.rollback()
-                return jsonify({"error": "Shop ownership record not found."}), 404
-            if own[4] == bk_u["user_id"]:
-                conn.rollback()
-                return jsonify({"error": "Backup staff cannot be the same as the primary staff member."}), 400
-
-            conn.execute(
-                """
-                INSERT INTO staff_backup_assignments (
-                    ownership_id, work_date, shop_name, line_name, shift_name,
-                    primary_staff_id, primary_staff_name, backup_staff_id, backup_staff_name,
-                    reason, assigned_by, assigned_at_ist
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(ownership_id, work_date) DO UPDATE SET
-                    backup_staff_id = excluded.backup_staff_id,
-                    backup_staff_name = excluded.backup_staff_name,
-                    reason = excluded.reason,
-                    assigned_by = excluded.assigned_by,
-                    assigned_at_ist = excluded.assigned_at_ist
-                """,
-                (own[0], work_date, own[1], own[2], own[3], own[4], own[5], bk_u["user_id"], bk_u["staff_name"], reason, actor_name, ts_ist),
-            )
-            conn.commit()
-
-        data.setdefault("audit", []).insert(0, {
-            "id": f"vbk_{int(time.time()*1000)}",
-            "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
-            "by": f"{actor_name} ({actor_role})",
-            "action": "Backup Staff Assigned (Vani)",
-            "shop": own[1],
-            "ref": f"{own[2]} · {work_date}",
-            "detail": f"Backup: {bk_u['staff_name']} (covering {own[5]})",
-        })
-        data["audit"] = data["audit"][:350]
-        data.setdefault("notifications", []).insert(0, {
-            "id": f"nf_vbk_{int(time.time()*1000)}",
-            "type": "update",
-            "title": f"Backup Coverage Assigned ({own[1]})",
-            "detail": f"You are assigned backup for {own[1]} ({own[2]}, Shift {own[3]}) on {work_date}, covering {own[5]}.",
-            "roles": None,
-            "targetUserId": bk_u["user_id"],
-            "by": actor_name,
-            "byId": actor_uid,
-            "at": now_dt.strftime("%I:%M %p"),
-            "date": now_dt.strftime("%Y-%m-%d"),
-            "readBy": [] if bk_u["user_id"] != actor_uid else [actor_uid],
-        })
-        data["notifications"] = data["notifications"][:80]
-        save_doc("ppc/state", data)
-        return jsonify({
-            "ok": True,
-            "action": action_type,
-            "shop_name": own[1],
-            "backup_staff_name": bk_u["staff_name"],
-            "work_date": work_date,
-            "reply": f"{bk_u['staff_name']} assigned as backup for {own[1]} ({own[2]}) on {work_date}.",
-        })
-
-    # ---- 5. TOGGLE MODULE (Strictly Admin Only + module_audit_log) ----
-    if action_type == "toggle_module":
-        if actor.get("role") != "admin":
-            return jsonify({"error": "Only Admin can toggle plant modules."}), 403
-        m_key = str(params.get("module_key") or "").strip()
-        if not m_key:
-            return jsonify({"error": "module_key is required."}), 400
-        if "is_enabled" not in params or not isinstance(params.get("is_enabled"), bool):
-            return jsonify({"error": "Boolean is_enabled (true/false) is required."}), 400
-        new_enabled = 1 if params["is_enabled"] else 0
-
-        with get_conn() as conn:
-            conn.execute("BEGIN IMMEDIATE")
-            row = conn.execute(
-                "SELECT is_enabled FROM module_settings WHERE module_key = ?",
-                (m_key,),
-            ).fetchone()
-            if not row:
-                conn.rollback()
-                return jsonify({"error": f"Unknown module_key '{m_key}'."}), 400
-            old_enabled = int(row[0])
-            if old_enabled != new_enabled:
-                conn.execute(
-                    """
-                    UPDATE module_settings
-                    SET is_enabled = ?, updated_by = ?, updated_at_ist = ?
-                    WHERE module_key = ?
-                    """,
-                    (new_enabled, actor_name, ts_ist, m_key),
-                )
-                conn.execute(
-                    """
-                    INSERT INTO module_audit_log (module_key, new_state, admin_name, timestamp_ist)
-                    VALUES (?, ?, ?, ?)
-                    """,
-                    (m_key, "ON" if new_enabled == 1 else "OFF", actor_name, ts_ist),
-                )
-                conn.execute(
-                    "DELETE FROM module_audit_log WHERE id NOT IN (SELECT id FROM module_audit_log ORDER BY id DESC LIMIT 300)"
-                )
-            conn.commit()
-
-        flags_now, configs_now = get_active_modules_map()
-        mod_lbl = (PLANT_MODULE_META.get(m_key) or {}).get("label", m_key)
-        state_lbl = "ON" if new_enabled == 1 else "OFF"
-        return jsonify({
-            "ok": True,
-            "action": action_type,
-            "module_key": m_key,
-            "is_enabled": bool(new_enabled),
-            "activeModules": flags_now,
-            "configs": configs_now,
-            "reply": f"{mod_lbl} switched {state_lbl}. All existing records remain preserved.",
-        })
-
-    return jsonify({"error": "Unhandled action."}), 400
 
 
 @app.route("/api/ai/feedback", methods=["POST"])
