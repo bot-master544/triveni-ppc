@@ -47,8 +47,8 @@ ALLOWED_PATHS = {"ppc/state", "ppc_v8/state", "ppc_v7/state", "ppc_v6/state", "a
 MAX_BACKUPS = 14
 OTP_TTL_SECONDS = 600  # 10 minutes
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
-GEMINI_CHAT_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
-GEMINI_STT_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+GEMINI_CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash"]
+GEMINI_STT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash"]
 AI_MAX_AUDIO_BYTES = 2 * 1024 * 1024  # 2 MB cap (~10s mobile clip is ~50-200 KB)
 AI_RATE_LIMIT_PER_MIN = 12  # per-user guard for free-tier RPM
 AI_VALID_TABS = {
@@ -74,12 +74,11 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-p15"
-APP_UPDATE_TITLE = "Facial Recognition Auto-Capture (Hands-Free Scan)"
+APP_VERSION = "2026.12.29-p16"
+APP_UPDATE_TITLE = "Gemini 3.5 Flash-Lite AI Upgrade"
 APP_UPDATE_NOTES = (
-    "• Added hands-free Auto-Capture to Facial Recognition (Attendance Check-In/Out & Profile Registration).\n"
-    "• Automatically checks single-face framing, distance, lighting confidence, and steadiness inside the oval, then auto-captures the 128-float vector with zero images stored.\n"
-    "• Keeps a manual Capture Now fallback button and live progress bar."
+    "• Upgraded Vani AI Chat & Audio STT to gemini-3.5-flash-lite (with gemini-3.6-flash fallback).\n"
+    "• Removed deprecated sampling parameters (temperature) and added thinking-part filtering for clean JSON & text extraction."
 )
 
 NOTICE_CATEGORIES = ("Factory Circular", "Overtime Instruction", "Safety Alert", "Holiday Notice", "General")
@@ -3214,7 +3213,11 @@ def _extract_gemini_text(body):
         return ""
     content = cands[0].get("content") or {}
     parts = content.get("parts") or []
-    texts = [str(p.get("text", "")) for p in parts if isinstance(p, dict) and p.get("text")]
+    texts = [
+        str(p.get("text", ""))
+        for p in parts
+        if isinstance(p, dict) and p.get("text") and not p.get("thought")
+    ]
     return "".join(texts).strip()
 
 
@@ -3230,7 +3233,6 @@ def _call_gemini_chat(api_key, sys_prompt, history, query, max_tokens=420, json_
     contents.append({"role": "user", "parts": [{"text": query}]})
 
     gen_cfg = {
-        "temperature": 0.25,
         "maxOutputTokens": max_tokens,
     }
     if json_mode:
@@ -3293,7 +3295,7 @@ def _call_gemini_stt(api_key, audio_bytes, mime_type, lang):
                 {"inline_data": {"mime_type": mime_type, "data": b64_audio}},
             ],
         }],
-        "generationConfig": {"temperature": 0.0, "maxOutputTokens": 120},
+        "generationConfig": {"maxOutputTokens": 200},
     }
     last_err = ""
     saw_429 = False
@@ -3390,7 +3392,7 @@ def api_ai_test():
         "Reply with exactly OK.",
         [],
         "Ping",
-        max_tokens=16,
+        max_tokens=64,
         json_mode=False,
     )
     if not ok:
