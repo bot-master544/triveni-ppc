@@ -3931,7 +3931,7 @@ function playNotifChime(){
   }catch(e){}
 }
 
-const CLIENT_APP_VERSION = "2026.12.29-p24";
+const CLIENT_APP_VERSION = "2026.12.29-p25";
 let _appUpdateModalShownFor = "";
 let _swRegistration = null;
 let _swRefreshing = false;
@@ -8070,9 +8070,16 @@ function render(){
 
   const body = document.getElementById("pageBody");
   if(state.prevTab !== state.tab){
-    state.tabAnim = (state.tab === "home" && state.prevTab) ? "slide-left" : "slide-right";
+    if(state.prevTab && !_isNavigatingBack){
+      pushNavStep(state.prevTab, state.prevAdminSubTab || "menu");
+    }
+    state.tabAnim = (_isNavigatingBack || (state.tab === "home" && state.prevTab)) ? "slide-left" : "slide-right";
     state.prevTab = state.tab;
+    state.prevAdminSubTab = state.adminSubTab || "menu";
+    _isNavigatingBack = false;
     body.classList.add(state.tabAnim);
+  } else {
+    state.prevAdminSubTab = state.adminSubTab || "menu";
   }
   if(state.tab === "home") renderHomeTab(body);
   else if(state.tab === "mc") renderMachineShopTab(body);
@@ -16757,8 +16764,18 @@ function openAiGuideModal(keepChat=false){
   };
 }
 
-/* === ANDROID SYSTEM BACK BUTTON HANDLER === */
+/* === ANDROID / BROWSER 1-STEP BACK BUTTON HANDLER === */
 let _lastBackExitAt = 0;
+let _navHistoryStack = [];
+let _isNavigatingBack = false;
+
+function pushNavStep(tabKey, adminSub="menu"){
+  if(!tabKey) return;
+  const top = _navHistoryStack.length ? _navHistoryStack[_navHistoryStack.length - 1] : null;
+  if(top && top.tab === tabKey && top.adminSubTab === adminSub) return;
+  _navHistoryStack.push({tab: tabKey, adminSubTab: adminSub || "menu"});
+  if(_navHistoryStack.length > 30) _navHistoryStack.shift();
+}
 
 function initAndroidBackHandler(){
   if(!window.history || !history.pushState) return;
@@ -16784,6 +16801,14 @@ function initAndroidBackHandler(){
 
     const submitPop = document.querySelector(".submit-pop-bg");
     if(submitPop){ submitPop.remove(); keepInApp(); return; }
+
+    const faceModal = document.querySelector(".face-scan-bg");
+    if(faceModal){
+      const cancelBtn = faceModal.querySelector("#btnFaceCancel, #btnFaceX");
+      if(cancelBtn) cancelBtn.click(); else faceModal.remove();
+      keepInApp();
+      return;
+    }
 
     const aiModal = document.querySelector(".ai-modal-bg");
     if(aiModal){ aiStopSpeak(); aiStopListen(); aiModal.remove(); keepInApp(); return; }
@@ -16826,14 +16851,52 @@ function initAndroidBackHandler(){
         keepInApp();
         return;
       }
-    } else if(state.tab !== "home"){
-      state.tab = "home";
-      state.showEntries = false;
-      state.showExtraForm = false;
-      state.toast = null;
-      render();
-      keepInApp();
-      return;
+    } else {
+      // Step back 1 level inside the current screen first
+      if(state.showExtraForm){
+        state.showExtraForm = false;
+        render();
+        keepInApp();
+        return;
+      }
+      if(state.showEntries){
+        state.showEntries = false;
+        render();
+        keepInApp();
+        return;
+      }
+      if(state.tab === "admin" && state.adminSubTab && state.adminSubTab !== "menu"){
+        state.adminSubTab = "menu";
+        render();
+        keepInApp();
+        return;
+      }
+      // Step back 1 screen in navigation history (instead of jumping straight to Home)
+      while(_navHistoryStack.length){
+        const prev = _navHistoryStack.pop();
+        if(prev && prev.tab && prev.tab !== state.tab){
+          _isNavigatingBack = true;
+          state.tab = prev.tab;
+          if(prev.tab === "admin") state.adminSubTab = prev.adminSubTab || "menu";
+          state.showEntries = false;
+          state.showExtraForm = false;
+          state.toast = null;
+          render();
+          keepInApp();
+          return;
+        }
+      }
+      // Only return to Home when no earlier step remains
+      if(state.tab !== "home"){
+        _isNavigatingBack = true;
+        state.tab = "home";
+        state.showEntries = false;
+        state.showExtraForm = false;
+        state.toast = null;
+        render();
+        keepInApp();
+        return;
+      }
     }
 
     const now = Date.now();

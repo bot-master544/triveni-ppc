@@ -74,7 +74,7 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-p24"
+APP_VERSION = "2026.12.29-p25"
 APP_UPDATE_TITLE = "App Update Available"
 APP_UPDATE_NOTES = (
     "• Bug fixes and stability improvements.\n"
