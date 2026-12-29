@@ -2453,6 +2453,22 @@ input,select,textarea{min-width:0;max-width:100%}
 }
 .face-status-bar.ok{color:var(--ok);border-color:rgba(16,185,129,.45);background:var(--ok-bg)}
 .face-status-bar.err{color:var(--bad);border-color:rgba(251,113,133,.45);background:var(--bad-bg)}
+.face-auto-badge{
+  position:absolute;top:10px;left:10px;z-index:3;
+  background:rgba(7,20,36,.74);border:1px solid rgba(45,212,191,.45);
+  color:#ccfbf1;font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:999px;
+  backdrop-filter:blur(4px);letter-spacing:.2px;
+}
+.face-auto-badge.locked{border-color:#10b981;color:#a7f3d0;background:rgba(6,78,59,.78)}
+.face-auto-prog{
+  width:100%;height:6px;border-radius:999px;overflow:hidden;
+  background:var(--line);margin:0 0 8px;
+}
+.face-auto-prog-fill{
+  height:100%;width:0%;border-radius:999px;
+  background:linear-gradient(90deg,#14b8a6,#10b981);
+  transition:width .22s ease;
+}
 
 
 .greeting-strip{
@@ -4321,12 +4337,9 @@ function syncFromServer(forceFull){
           try{ localStorage.setItem(LS_KEY, JSON.stringify(buildPayload())); }catch(e){}
           if(state.user){
             const refreshedMe = state.users.find(u => u.id === state.user.id);
-            if(refreshedMe && !refreshedMe.blocked && !refreshedMe.pending){
+            if(refreshedMe){
               state.user = refreshedMe;
               loadUserAiPref(refreshedMe);
-            }else{
-              state.user = null;
-              try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){}
             }
           }
           if(_initialSyncDone && state.user){
@@ -4911,8 +4924,9 @@ function fetchFaceUpdateRequests(silent=false){
 
 function openFaceScanModal(opts){
   const title = opts.title || "Facial Verification";
-  const subtitle = opts.subtitle || "Zero image stored — live 128-number scan only";
-  const actionLabel = opts.actionLabel || "Scan & Verify";
+  const subtitle = opts.subtitle || "Auto-capture ON — align face inside oval (zero photo saved)";
+  const actionLabel = opts.actionLabel || "Capture Now";
+  const autoCapture = opts.autoCapture !== false;
   const onDescriptor = opts.onDescriptor;
   const onCancel = opts.onCancel;
 
@@ -4924,9 +4938,12 @@ function openFaceScanModal(opts){
   let busy = false;
   let detectTimer = null;
   let modelsReady = false;
+  let stableHits = 0;
+  let lastCenter = null;
+  const REQUIRED_STABLE_HITS = 3;
 
   const stopCamera = () => {
-    if(detectTimer){ clearInterval(detectTimer); detectTimer = null; }
+    if(detectTimer){ clearTimeout(detectTimer); detectTimer = null; }
     if(stream){
       try{ stream.getTracks().forEach(t => t.stop()); }catch(e){}
       stream = null;
@@ -4951,11 +4968,13 @@ function openFaceScanModal(opts){
 
       <div class="face-cam-stage">
         <video id="faceCamVideo" class="face-cam-video" autoplay playsinline muted></video>
+        <div id="faceAutoBadge" class="face-auto-badge">${autoCapture ? "Auto-Capture ON" : "Manual Scan"}</div>
         <div class="face-oval-mask">
           <div id="faceOvalRing" class="face-oval-ring"></div>
         </div>
       </div>
 
+      <div class="face-auto-prog"><div id="faceAutoProgFill" class="face-auto-prog-fill"></div></div>
       <div id="faceStatusBar" class="face-status-bar">Starting front camera &amp; loading face engine...</div>
 
       <div style="display:flex;gap:8px;margin-top:8px">
@@ -4967,14 +4986,21 @@ function openFaceScanModal(opts){
 
   const videoEl = bg.querySelector("#faceCamVideo");
   const ringEl = bg.querySelector("#faceOvalRing");
+  const badgeEl = bg.querySelector("#faceAutoBadge");
+  const progFillEl = bg.querySelector("#faceAutoProgFill");
   const statusEl = bg.querySelector("#faceStatusBar");
   const capBtn = bg.querySelector("#btnFaceCapture");
+
+  const setProgress = pct => {
+    if(progFillEl) progFillEl.style.width = Math.max(0, Math.min(100, Number(pct || 0))) + "%";
+  };
 
   const setStatus = (msg, tone="") => {
     statusEl.textContent = msg;
     statusEl.className = "face-status-bar" + (tone ? " " + tone : "");
     ringEl.classList.toggle("locked", tone === "ok");
     ringEl.classList.toggle("err", tone === "err");
+    if(badgeEl) badgeEl.classList.toggle("locked", tone === "ok");
   };
 
   const closeModal = (cancelled=false) => {
@@ -4987,6 +5013,138 @@ function openFaceScanModal(opts){
 
   bg.querySelector("#btnFaceX").onclick = () => closeModal(true);
   bg.querySelector("#btnFaceCancel").onclick = () => closeModal(true);
+
+  const captureFaceVector = async (isAuto=false) => {
+    if(busy || closed || !modelsReady || !window.faceapi) return;
+    busy = true;
+    if(detectTimer){ clearTimeout(detectTimer); detectTimer = null; }
+    capBtn.disabled = true;
+    capBtn.innerHTML = btnSpinnerHtml(isAuto ? "Auto-Capturing..." : "Scanning...");
+    setProgress(100);
+    setStatus(isAuto ? "Auto-capturing — hold still..." : "Hold still — extracting 128-float face vector...", "ok");
+    try{
+      const faceapi = window.faceapi;
+      const detOpts = new faceapi.TinyFaceDetectorOptions({inputSize: 224, scoreThreshold: 0.45});
+      const res = await faceapi
+        .detectSingleFace(videoEl, detOpts)
+        .withFaceLandmarks(true)
+        .withFaceDescriptor();
+      if(closed) return;
+      if(!res || !res.descriptor || res.descriptor.length !== 128){
+        busy = false;
+        stableHits = 0;
+        lastCenter = null;
+        setProgress(0);
+        capBtn.disabled = false;
+        capBtn.textContent = actionLabel;
+        setStatus("No clear face detected — face the light inside the oval...", "err");
+        haptic("error");
+        if(autoCapture && !closed) scheduleNextDetect(900);
+        return;
+      }
+      const vector = Array.from(res.descriptor, v => Number(Number(v).toFixed(6)));
+      stopCamera();
+      setStatus("Captured! Camera closed — verifying...", "ok");
+      haptic("success");
+      if(typeof onDescriptor === "function"){
+        onDescriptor(vector, () => closeModal(false), errMsg => {
+          closeModal(false);
+          if(errMsg) notify("err", errMsg);
+        });
+      } else {
+        closeModal(false);
+      }
+    }catch(e){
+      busy = false;
+      stableHits = 0;
+      lastCenter = null;
+      setProgress(0);
+      capBtn.disabled = false;
+      capBtn.textContent = actionLabel;
+      setStatus("Could not analyze face — retrying in clear lighting...", "err");
+      haptic("error");
+      if(autoCapture && !closed) scheduleNextDetect(1000);
+    }
+  };
+
+  let detOptsLive = null;
+  const runDetectLoop = async () => {
+    detectTimer = null;
+    if(closed || busy || !modelsReady || !window.faceapi) return;
+    if(!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth || !videoEl.videoHeight){
+      scheduleNextDetect(300);
+      return;
+    }
+    try{
+      const faceapi = window.faceapi;
+      if(!detOptsLive) detOptsLive = new faceapi.TinyFaceDetectorOptions({inputSize: 224, scoreThreshold: 0.5});
+      const dets = await faceapi.detectAllFaces(videoEl, detOptsLive);
+      if(closed || busy) return;
+
+      if(!dets || !dets.length){
+        stableHits = 0;
+        lastCenter = null;
+        setProgress(0);
+        setStatus("Position your face inside the oval");
+      } else if(dets.length > 1){
+        stableHits = 0;
+        lastCenter = null;
+        setProgress(0);
+        setStatus("Multiple faces detected — only 1 person in frame", "err");
+      } else {
+        const det = dets[0];
+        const b = det.box;
+        const vw = videoEl.videoWidth;
+        const vh = videoEl.videoHeight;
+        const wRatio = b.width / vw;
+        const hRatio = b.height / vh;
+        const cx = (b.x + b.width / 2) / vw;
+        const cy = (b.y + b.height / 2) / vh;
+        const score = Number(det.score || 0);
+
+        if(wRatio < 0.22 || hRatio < 0.22){
+          stableHits = 0; lastCenter = null; setProgress(10);
+          setStatus("Move slightly closer to the camera");
+        } else if(wRatio > 0.88 || hRatio > 0.88){
+          stableHits = 0; lastCenter = null; setProgress(10);
+          setStatus("Move slightly back from the camera");
+        } else if(cx < 0.22 || cx > 0.78 || cy < 0.20 || cy > 0.80){
+          stableHits = 0; lastCenter = null; setProgress(15);
+          setStatus("Center your face inside the oval");
+        } else if(score < 0.60){
+          stableHits = 0; lastCenter = null; setProgress(20);
+          setStatus("Face the light clearly");
+        } else {
+          const steady = !lastCenter || (Math.abs(cx - lastCenter.x) < 0.065 && Math.abs(cy - lastCenter.y) < 0.065);
+          lastCenter = {x: cx, y: cy};
+          if(!autoCapture){
+            setProgress(100);
+            setStatus("Face aligned — tap " + actionLabel, "ok");
+          } else if(!steady){
+            stableHits = Math.max(1, stableHits);
+            setProgress(Math.round((stableHits / REQUIRED_STABLE_HITS) * 90));
+            setStatus("Face locked — hold still...", "ok");
+          } else {
+            stableHits++;
+            const pct = Math.round((stableHits / REQUIRED_STABLE_HITS) * 95);
+            setProgress(pct);
+            if(stableHits >= REQUIRED_STABLE_HITS){
+              await captureFaceVector(true);
+              return;
+            }
+            setStatus(`Face locked — auto-capturing (${stableHits}/${REQUIRED_STABLE_HITS})...`, "ok");
+          }
+        }
+      }
+    }catch(e){}
+    if(!closed && !busy) scheduleNextDetect(340);
+  };
+
+  const scheduleNextDetect = (ms=340) => {
+    if(closed || busy) return;
+    if(detectTimer) clearTimeout(detectTimer);
+    detectTimer = setTimeout(runDetectLoop, ms);
+  };
 
   const startCameraAndModels = async () => {
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
@@ -5008,21 +5166,8 @@ function openFaceScanModal(opts){
       if(closed){ stopCamera(); return; }
       modelsReady = true;
       capBtn.disabled = false;
-      setStatus("Position face inside oval");
-
-      const detOpts = new faceapi.TinyFaceDetectorOptions({inputSize: 224, scoreThreshold: 0.5});
-      detectTimer = setInterval(async () => {
-        if(closed || busy || !modelsReady || !videoEl || videoEl.readyState < 2) return;
-        try{
-          const det = await faceapi.detectSingleFace(videoEl, detOpts);
-          if(closed || busy) return;
-          if(det){
-            setStatus("Face detected — tap " + actionLabel, "ok");
-          } else {
-            setStatus("Position face inside oval");
-          }
-        }catch(e){}
-      }, 650);
+      setStatus(autoCapture ? "Position face inside oval — will auto-capture" : "Position face inside oval");
+      scheduleNextDetect(320);
     }catch(err){
       stopCamera();
       let msg = "Could not start front camera.";
@@ -5039,47 +5184,7 @@ function openFaceScanModal(opts){
     }
   };
 
-  capBtn.onclick = async () => {
-    if(busy || closed || !modelsReady || !window.faceapi) return;
-    busy = true;
-    capBtn.disabled = true;
-    capBtn.innerHTML = btnSpinnerHtml("Scanning...");
-    setStatus("Hold still — extracting 128-float face vector...");
-    try{
-      const faceapi = window.faceapi;
-      const detOpts = new faceapi.TinyFaceDetectorOptions({inputSize: 224, scoreThreshold: 0.45});
-      const res = await faceapi
-        .detectSingleFace(videoEl, detOpts)
-        .withFaceLandmarks(true)
-        .withFaceDescriptor();
-      if(closed) return;
-      if(!res || !res.descriptor || res.descriptor.length !== 128){
-        busy = false;
-        capBtn.disabled = false;
-        capBtn.textContent = actionLabel;
-        setStatus("No clear face detected — face the light inside the oval and retry.", "err");
-        haptic("error");
-        return;
-      }
-      const vector = Array.from(res.descriptor, v => Number(Number(v).toFixed(6)));
-      stopCamera();
-      setStatus("Scan complete — camera closed. Verifying...", "ok");
-      if(typeof onDescriptor === "function"){
-        onDescriptor(vector, () => closeModal(false), errMsg => {
-          closeModal(false);
-          if(errMsg) notify("err", errMsg);
-        });
-      } else {
-        closeModal(false);
-      }
-    }catch(e){
-      busy = false;
-      capBtn.disabled = false;
-      capBtn.textContent = actionLabel;
-      setStatus("Could not analyze face. Try again in clear lighting.", "err");
-      haptic("error");
-    }
-  };
+  capBtn.onclick = () => captureFaceVector(false);
 
   startCameraAndModels();
 }
@@ -7474,7 +7579,6 @@ function renderHomeTab(el){
   const maxVal = state.showHomeChart ? Math.max(10, ...days.map(d => Math.max(d.a, d.b))) : 10;
 
   el.innerHTML = `
-    ${renderTimeGreetingHtml()}
     ${(canApproveMembers() && state.users.some(u => u.pending)) ? `
       <div class="toast warn no-print" style="cursor:pointer" data-go="members">
         <span>${state.users.filter(u => u.pending).length} pending member approval(s)</span>
@@ -7510,6 +7614,7 @@ function renderHomeTab(el){
         ${stages.map(s => {
           const isBn = s.key !== "mc" && (s.avB >= 100 || s.avD >= 100);
           return `
+    ${renderTimeGreetingHtml()}
             <div class="home-flow-row ${isBn ? "bottleneck" : ""}" data-go="${s.key}">
               <div class="home-flow-l">
                 ${modIconBadge(s.key, isBn ? "rose" : s.accent, 19)}
@@ -10642,11 +10747,8 @@ function renderAttendanceTab(el){
   if(sub === "face_requests" && canReviewFace && !state.faceRequestsLoaded && !state.faceRequestsLoading){
     fetchFaceUpdateRequests(true);
   }
-  const cfg = ad.config || {geofenceMeters:150, enforceGeofence:true, requireFacialVerification:true, faceMatchTolerance:0.55, coordsConfigured:false};
-  const faceReqOn = true;
-  const checkInWindow = ad.checkInWindow || null;
-  const myRec = ad.myRecord || null;
-  const myShift = (myRec && myRec.shift) || (checkInWindow && checkInWindow.shift) || (state.user && state.user.shift) || "General";
+  const cfg = ad.config || {geofenceMeters:150, cutoffTimeIst:"10:30", enforceGeofence:true, requireFacialVerification:true, faceMatchTolerance:0.55, coordsConfigured:false};
+  const faceReqOn = cfg.requireFacialVerification !== false;
   const myFace = ad.myFaceProfile || state.myFaceProfile || {face_status:"not_registered", has_active_face:false};
   const needsFaceReg = faceReqOn && !myFace.has_active_face;
   const pendingFaceCnt = canReviewFace ? (state.faceRequestsLoaded ? state.faceRequests.length : Number(ad.pendingFaceCount || state.pendingFaceUpdatesCount || 0)) : 0;
@@ -10654,10 +10756,15 @@ function renderAttendanceTab(el){
   const summary = (canSeeAll && ad.summary) ? ad.summary : {totalStaff:0, onDuty:0, present:0, late:0, halfDay:0, onLeave:0, absent:0, notCheckedIn:0};
   const records = canSeeAll && Array.isArray(ad.records) ? ad.records : [];
   const depts = canSeeAll ? Array.from(new Set([...(Array.isArray(ad.departments) ? ad.departments : []), "Maintenance"])).sort() : [];
+  const myRec = ad.myRecord || null;
+  const myShiftWin = ad.myShiftWindow || null;
   const myHistory = Array.isArray(ad.myHistory) ? ad.myHistory : [];
   const isTodayView = (state.attendanceDate || todayISO()) === todayISO();
   const checkedIn = !!(myRec && myRec.check_in_ist);
   const checkedOut = !!(myRec && myRec.check_out_ist);
+  const winCanIn = !myShiftWin || myShiftWin.canCheckIn !== false;
+  const winStatus = myShiftWin ? myShiftWin.status : "open";
+  const winPillCls = winStatus === "open" ? "ok" : (winStatus === "upcoming" ? "teal" : "bad");
 
   const filtered = canSeeAll
     ? (state.attendanceDeptFilter ? records.filter(r => r.department === state.attendanceDeptFilter) : records)
@@ -10674,8 +10781,9 @@ function renderAttendanceTab(el){
   el.innerHTML = `
     <div class="card" style="padding:10px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-        <span class="pill teal">${esc("Shift " + myShift)}${myRec && myRec.shift_timing ? " · " + esc(myRec.shift_timing) : ""}</span>
-        <span class="pill">15-Day A↔B Rotation</span>
+        <span class="pill teal">${esc((myRec && myRec.shift) ? ("Shift " + myRec.shift) : ("Shift " + (state.user.shift || "General")))}${myRec && myRec.shift_timing ? " · " + esc(myRec.shift_timing) : ""}</span>
+        ${myShiftWin ? `<span class="pill ${winPillCls}">Check-In: ${esc(myShiftWin.windowDisplay)} IST (${winStatus === "open" ? "Open" : (winStatus === "upcoming" ? "Opens " + esc(myShiftWin.startTime) : "Closed")})</span>` : `<span class="pill">1-Hr Check-In Window</span>`}
+        <span class="pill">GPS + Face</span>
         ${myRec && myRec.overtime_minutes > 0 ? formatOvertimeBadge(myRec.overtime_minutes) : ""}
       </div>
       ${isAdminOrManagerUser(state.user) ? `<button type="button" class="sm" id="btnRotateShifts" title="Swap Shift A and Shift B now">Rotate A↔B</button>` : ""}
@@ -10684,17 +10792,17 @@ function renderAttendanceTab(el){
       <div class="att-bar-l">
         ${modIconBadge("attendance", "emerald", 20)}
         <div style="min-width:0;flex:1">
-          <div class="att-bar-title">${checkedOut ? `Checked Out (${myRec.status})` : (checkedIn ? `Checked In (${myRec.status})` : "Ready to Check In")}</div>
-          <div class="att-bar-sub">${checkedIn ? esc(shortTimeLabel(myRec.check_in_ist)) + (checkedOut ? " → " + esc(shortTimeLabel(myRec.check_out_ist)) : " • Tap to Check Out") + (myRec.face_verified ? " • Face Verified" : "") : `${checkInWindow ? (checkInWindow.isOpen ? "Check-in open until " + esc(checkInWindow.endLabel) : (checkInWindow.opensLater ? "Opens " + esc(checkInWindow.startLabel) : "Window closed at " + esc(checkInWindow.endLabel))) + " IST • " : ""}Radius ${cfg.geofenceMeters} m • GPS + Face Verification`}</div>
+          <div class="att-bar-title">${checkedOut ? `Checked Out (${myRec.status})` : (checkedIn ? `Checked In (${myRec.status})${myRec.active_carryover ? " · Active Shift B" : ""}` : (winCanIn ? "Ready to Check In" : (winStatus === "upcoming" ? `Check-In Opens at ${esc(myShiftWin.startTime)}` : "Check-In Window Closed")))}</div>
+          <div class="att-bar-sub">${checkedIn ? esc(shortTimeLabel(myRec.check_in_ist)) + (checkedOut ? " → " + esc(shortTimeLabel(myRec.check_out_ist)) : " • Verify GPS + Face to Check Out") + (myRec.face_verified ? " • Face Verified" : "") : `${myShiftWin ? esc(myShiftWin.message) + " • " : ""}GPS ${cfg.geofenceMeters} m${faceReqOn ? " • Face Scan ON" : ""}`}</div>
         </div>
       </div>
       ${isTodayView ? (
         needsFaceReg
           ? `<button type="button" class="teal sm" id="btnRegisterFaceFirst" style="height:36px;padding:0 12px">${appIcon("face", 15)}<span>Register Face in Profile First</span></button>`
           : (!checkedIn
-              ? `<button type="button" class="teal sm" id="btnGpsCheckIn" style="height:36px;padding:0 14px" ${state.attendanceGpsBusy || (checkInWindow && !checkInWindow.isOpen)?"disabled":""}>${state.attendanceGpsBusy ? btnSpinnerHtml("Locating...") : (checkInWindow && !checkInWindow.isOpen ? "Window Closed" : (faceReqOn ? "Verify & Check In" : "Check In"))}</button>`
+              ? `<button type="button" class="teal sm" id="btnGpsCheckIn" style="height:36px;padding:0 14px" ${(state.attendanceGpsBusy || !winCanIn)?"disabled":""}>${state.attendanceGpsBusy ? btnSpinnerHtml("Locating...") : (!winCanIn ? (winStatus === "upcoming" ? `Opens ${esc(myShiftWin.startTime)}` : "Window Closed") : (faceReqOn ? "Face + GPS Check In" : "Check In"))}</button>`
               : (!checkedOut
-                  ? `<button type="button" class="primary sm" id="btnGpsCheckOut" style="height:36px;padding:0 14px" ${state.attendanceGpsBusy?"disabled":""}>${state.attendanceGpsBusy ? btnSpinnerHtml("Locating...") : (faceReqOn ? "Verify & Check Out" : "Check Out")}</button>`
+                  ? `<button type="button" class="primary sm" id="btnGpsCheckOut" style="height:36px;padding:0 14px" ${state.attendanceGpsBusy?"disabled":""}>${state.attendanceGpsBusy ? btnSpinnerHtml("Locating...") : (faceReqOn ? "Face + GPS Check Out" : "Check Out")}</button>`
                   : `<span class="pill ok">Done</span>`))
       ) : `<button type="button" class="sm" id="btnAttBackToday">Today</button>`}
     </div>
@@ -10773,7 +10881,7 @@ function renderAttendanceTab(el){
                       <span class="pill ${pCls}">${esc(r.status)}</span>
                     </div>
                     <div class="lc2-row2">
-                      <span>${esc(r.department)}</span><span>•</span><span>${esc(tInfo)}</span>${r.face_verified ? `<span>•</span><span style="color:var(--ok);font-weight:700">Face OK</span>` : ""}
+                      <span>${esc(r.department)}</span><span>•</span><span>Shift ${esc(r.shift || "General")}</span><span>•</span><span>${esc(tInfo)}</span>${r.face_verified ? `<span>•</span><span style="color:var(--ok);font-weight:700">Face OK</span>` : ""}${r.overtime_minutes > 0 ? formatOvertimeBadge(r.overtime_minutes) : ""}
                     </div>
                   </div>
                   <span class="lc2-chev">${appIcon("chevronRight", 16)}</span>
@@ -10954,6 +11062,12 @@ function renderAttendanceTab(el){
   const doGpsPunch = action => {
     if(state.attendanceGpsBusy) return;
     if(location.protocol === "file:"){ notify("warn", "GPS check-in requires server connection."); return; }
+    if(action === "in" && myShiftWin && myShiftWin.canCheckIn === false){
+      state.attendanceGpsErr = myShiftWin.message + ". Check-In is open for 1 hour (" + myShiftWin.windowDisplay + " IST).";
+      notify("warn", state.attendanceGpsErr);
+      render();
+      return;
+    }
     if(needsFaceReg){
       notify("warn", "Register your face in Profile first.");
       openMyProfileModal();
@@ -10970,7 +11084,7 @@ function renderAttendanceTab(el){
         }
         openFaceScanModal({
           title: action === "in" ? "Verify Face — Check In" : "Verify Face — Check Out",
-          subtitle: "GPS locked. Position your face inside the oval to verify (no photo saved).",
+          subtitle: "GPS locked. Align your face in the oval for automatic capture (no photo saved).",
           actionLabel: action === "in" ? "Verify & Check In" : "Verify & Check Out",
           onDescriptor: (vector, doneClose, failClose) => {
             submitAttendancePunch(action, pos, vector, doneClose);
@@ -12796,11 +12910,27 @@ function renderAdminTab(el){
             const pLat = (cfg.plantLat !== undefined && cfg.plantLat !== null) ? cfg.plantLat : 0;
             const pLng = (cfg.plantLng !== undefined && cfg.plantLng !== null) ? cfg.plantLng : 0;
             const radM = Number(cfg.geofenceMeters || 150);
+            const cutoff = String(cfg.cutoffTimeIst || "10:30");
+            const enforce = cfg.enforceGeofence !== false;
+            const reqFace = cfg.requireFacialVerification !== false;
             const faceTol = Number(cfg.faceMatchTolerance || 0.55);
             advInner = `
+              <div class="mod-subtoggle" style="margin-top:0;margin-bottom:8px">
+                <span style="font-weight:700;font-size:12.5px;color:var(--brand)">Enforce GPS Geofence</span>
+                <label class="tgl-sw">
+                  <input type="checkbox" id="attCfgEnforce" ${enforce ? "checked" : ""}>
+                  <span class="tgl-track"></span>
+                </label>
+              </div>
               <div class="mod-subtoggle" style="margin-top:0;margin-bottom:9px">
-                <div style="font-weight:700;font-size:12.5px;color:var(--brand)">GPS geofence and facial verification are required for every check-in and check-out.</div>
-                <span class="muted" style="font-size:11px">Face vectors only; no face images are saved.</span>
+                <div>
+                  <div style="font-weight:700;font-size:12.5px;color:var(--brand)">Require Facial Verification for Attendance</div>
+                  <div class="muted" style="font-size:11px">Zero images stored · Turning OFF preserves saved face vectors</div>
+                </div>
+                <label class="tgl-sw">
+                  <input type="checkbox" id="attCfgFaceReq" ${reqFace ? "checked" : ""}>
+                  <span class="tgl-track"></span>
+                </label>
               </div>
               <div class="form-grid">
                 <label>Plant Latitude
@@ -12812,8 +12942,8 @@ function renderAdminTab(el){
                 <label>Radius (meters)
                   <input type="number" inputmode="numeric" id="attCfgRadius" min="10" max="50000" value="${esc(radM)}">
                 </label>
-                <label class="span2">Check-in window (IST)
-                  <input type="text" value="Shift A: 7–8 AM · Shift B: 2–3 PM · General: 8–9 AM" readonly>
+                <label>Cutoff Time (IST)
+                  <input type="time" id="attCfgCutoff" value="${esc(cutoff)}">
                 </label>
                 <label class="span2">Face Match Tolerance (0.35 strict – 0.70 lenient, default 0.55)
                   <input type="number" step="0.01" min="0.30" max="0.80" id="attCfgFaceTol" value="${esc(faceTol)}">
@@ -13152,19 +13282,23 @@ function renderAdminTab(el){
     const latEl = document.getElementById("attCfgLat");
     const lngEl = document.getElementById("attCfgLng");
     const radEl = document.getElementById("attCfgRadius");
+    const cutEl = document.getElementById("attCfgCutoff");
+    const enfEl = document.getElementById("attCfgEnforce");
+    const faceReqEl = document.getElementById("attCfgFaceReq");
     const faceTolEl = document.getElementById("attCfgFaceTol");
     if(latEl) obj.plantLat = Number(latEl.value || 0);
     if(lngEl) obj.plantLng = Number(lngEl.value || 0);
     if(radEl) obj.geofenceMeters = Math.max(10, Math.round(Number(radEl.value || 150)));
-    obj.enforceGeofence = true;
-    obj.requireFacialVerification = true;
+    if(cutEl && cutEl.value) obj.cutoffTimeIst = cutEl.value;
+    if(enfEl) obj.enforceGeofence = !!enfEl.checked;
+    if(faceReqEl) obj.requireFacialVerification = !!faceReqEl.checked;
     if(faceTolEl){
       const tv = Number(faceTolEl.value || 0.55);
       obj.faceMatchTolerance = Number(Math.max(0.30, Math.min(0.80, isFinite(tv) ? tv : 0.55)).toFixed(2));
     }
     ta.value = JSON.stringify(obj, null, 2);
   };
-  ["attCfgLat", "attCfgLng", "attCfgRadius", "attCfgFaceTol"].forEach(id => {
+  ["attCfgLat", "attCfgLng", "attCfgRadius", "attCfgCutoff", "attCfgEnforce", "attCfgFaceReq", "attCfgFaceTol"].forEach(id => {
     const node = document.getElementById(id);
     if(node){ node.oninput = syncAttCfgToJson; node.onchange = syncAttCfgToJson; }
   });
@@ -13775,80 +13909,144 @@ function hasHindiVoice(){
   return !!pickSpeechVoice("hi-IN");
 }
 
-function cleanSpeechText(text){
-  // Strip emojis, arrows, and < > (prevents iOS 26 / macOS 26 Safari speechSynthesis freeze bug)
-  return String(text || "")
-    .replace(/[<>]/g, " ")
-    .replace(/[🦉🤖📲📄⬇🖨⚙🛡🧩📋💾🔔🏠🏭📦📊✓→←•*🎙🔇🔊▶✕⚠👍👎]/g, " ")
-    .replace(/\u2630/g, "Menu ")
-    .replace(/[ \t]+/g, " ")
-    .trim();
+let _aiWatchdogTimer = null;
+
+function detectSpeechLang(text, fallbackLang){
+  const s = String(text || "");
+  const hasDevanagari = /[\u0900-\u097F]/.test(s);
+  const hasLatin = /[A-Za-z]/.test(s);
+  if(hasDevanagari) return "hi-IN";
+  if(hasLatin) return "en-IN";
+  return fallbackLang || "en-IN";
 }
 
-function splitSpeechSegments(text){
+function cleanSpeechText(text, langHint){
+  let s = String(text || "");
+  const isHi = /[\u0900-\u097F]/.test(s) || String(langHint || "").toLowerCase().startsWith("hi");
+  // Remove URLs & markdown formatting so TTS never reads raw symbols
+  s = s
+    .replace(/https?:\/\/\S+/gi, " ")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/__([^_]+)__/g, "$1")
+    .replace(/`+([^`]+)`+/g, "$1")
+    .replace(/^\s*#{1,6}\s+/gm, "")
+    .replace(/[<>]/g, " ")
+    .replace(/\u2630/g, "Menu ")
+    .replace(/\s*[•▪▸►◆★☆✓✔✕✖→←↑↓]\s*/g, ", ")
+    .replace(/\s*↔\s*/g, isHi ? " और " : " and ")
+    .replace(/(\d{1,2}:\d{2}\s*(?:AM|PM)?)\s*[–—-]\s*(\d{1,2}:\d{2}\s*(?:AM|PM)?)/gi, isHi ? "$1 से $2" : "$1 to $2")
+    .replace(/\s*·\s*/g, ", ")
+    .replace(/\s*\|\s*/g, ", ")
+    .replace(/\s*&\s*/g, isHi ? " और " : " and ")
+    // Strip all Unicode emojis / pictographs safely (prevents iOS/macOS Safari freeze)
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu, " ")
+    .replace(/[*_~#^]/g, " ")
+    .replace(/([!?]){2,}/g, "$1")
+    .replace(/\s+([,.;:!?।])/g, "$1")
+    .replace(/[ \t]+/g, " ")
+    .trim();
+  return s;
+}
+
+function _isSpeechAbbrev(buf){
+  return /\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|No|Rs|Pvt|Ltd|Dept|vs|etc|approx|min|hr|hrs|fig|e\.g|i\.e|a\.m|p\.m)\.$/i.test(buf.trim());
+}
+
+function _splitLongClause(seg, lang, finalPause){
+  const MAX_LEN = 148;
+  if(seg.length <= MAX_LEN) return [{text: seg, lang, pauseMs: finalPause}];
+  const out = [];
+  let rem = seg.trim();
+  const conjRe = lang.startsWith("hi")
+    ? /\s+(?=और|लेकिन|या|क्योंकि|तो|कि|परंतु|तथा|एवं)/
+    : /\s+(?=(?:and|but|or|because|so|while|which|that|however)\b)/i;
+  while(rem.length > MAX_LEN){
+    const slice = rem.slice(0, MAX_LEN);
+    let cut = -1;
+    // Prefer natural conjunction break near the middle/end
+    const m = slice.slice(45).search(conjRe);
+    if(m !== -1) cut = 45 + m;
+    if(cut === -1) cut = slice.lastIndexOf(" ");
+    if(cut < 30) cut = MAX_LEN;
+    const part = rem.slice(0, cut).trim();
+    if(part) out.push({text: part, lang, pauseMs: 210});
+    rem = rem.slice(cut).trim();
+  }
+  if(rem) out.push({text: rem, lang, pauseMs: finalPause});
+  return out;
+}
+
+function splitSpeechSegments(text, defaultLang){
   const raw = String(text || "").replace(/\r\n?/g, "\n");
   const paragraphs = raw.split(/\n+/);
   const segments = [];
-  const hasSpokenChar = s => s.replace(/[\s.,।'"()\[\]\-–—:;!?]/g, "").length > 0;
+  const hasSpokenChar = s => s.replace(/[\s.,।॥'"()\[\]\-–—:;!?]/g, "").length > 0;
 
-  for(const rawPara of paragraphs){
-    const para = cleanSpeechText(rawPara);
+  for(let pIdx = 0; pIdx < paragraphs.length; pIdx++){
+    const para = cleanSpeechText(paragraphs[pIdx], defaultLang);
     if(!para) continue;
     let buf = "";
+    const paraStartLen = segments.length;
+
     for(let i = 0; i < para.length; i++){
       const ch = para[i];
       const prev = i > 0 ? para[i - 1] : "";
       const next = i + 1 < para.length ? para[i + 1] : "";
       buf += ch;
 
-      let shouldPause = false;
+      let pauseMs = 0;
       if(ch === ","){
-        // Keep numeric separators like 1,000 together; pause 0.5s after normal commas
-        if(!(/\d/.test(prev) && /\d/.test(next))){
-          shouldPause = true;
-        }
+        // Keep numeric separators (1,000) intact; short natural breath after normal commas
+        if(!(/\d/.test(prev) && /\d/.test(next))) pauseMs = 260;
+      }else if(ch === ";" || ch === "—"){
+        pauseMs = 300;
+      }else if(ch === ":"){
+        // Keep clock times like 7:00 or ratios like 1:2 intact; pause after label colons
+        if(!(/\d/.test(prev) && /\d/.test(next))) pauseMs = 280;
+      }else if(ch === "–"){
+        if(!(/\d/.test(prev) && /\d/.test(next))) pauseMs = 240;
       }else if(ch === "."){
-        // Consume ellipsis ("...") as a single pause
-        while(i + 1 < para.length && para[i + 1] === "."){
-          i++;
-          buf += para[i];
-        }
+        while(i + 1 < para.length && para[i + 1] === "."){ i++; buf += para[i]; }
         const afterDot = i + 1 < para.length ? para[i + 1] : "";
         const isDecimalOrDate = /\d/.test(prev) && /\d/.test(afterDot);
         const isListIndex = (/^\s*['"(\[]?\d{1,2}\.$/.test(buf) || /['"(\[]\d{1,2}\.$/.test(buf)) && afterDot === " ";
-        if(!isDecimalOrDate && !isListIndex){
-          shouldPause = true;
+        if(!isDecimalOrDate && !isListIndex && !_isSpeechAbbrev(buf)){
+          pauseMs = 520;
         }
-      }else if(/[!?।;]/.test(ch)){
-        // Sentence endings in English and Hindi; semicolons get a natural pause too.
-        shouldPause = true;
-      }else if(ch === ":" && !(/\d/.test(prev) && /\d/.test(next))){
-        shouldPause = true;
+      }else if(ch === "!" || ch === "?" || ch === "।" || ch === "॥"){
+        pauseMs = 540;
       }
 
-      if(shouldPause){
-        while(i + 1 < para.length && /['")\]”]/.test(para[i + 1])){
+      if(pauseMs > 0){
+        while(i + 1 < para.length && /['")\]”’]/.test(para[i + 1])){
           i++;
           buf += para[i];
         }
         const seg = buf.trim();
-        if(seg && hasSpokenChar(seg)) segments.push(seg);
+        if(seg && hasSpokenChar(seg)){
+          const segLang = detectSpeechLang(seg, defaultLang);
+          _splitLongClause(seg, segLang, pauseMs).forEach(x => segments.push(x));
+        }
         buf = "";
       }
     }
     const tail = buf.trim();
-    if(tail && hasSpokenChar(tail)) segments.push(tail);
+    if(tail && hasSpokenChar(tail)){
+      const segLang = detectSpeechLang(tail, defaultLang);
+      _splitLongClause(tail, segLang, 560).forEach(x => segments.push(x));
+    }
+    // Slightly longer pause at the end of a paragraph / bullet line
+    if(segments.length > paraStartLen && pIdx < paragraphs.length - 1){
+      segments[segments.length - 1].pauseMs = Math.max(segments[segments.length - 1].pauseMs, 660);
+    }
   }
   return segments;
-}
-
-function speechLanguageForText(text, fallbackLang){
-  return /[\u0900-\u097f]/.test(String(text || "")) ? "hi-IN" : (fallbackLang || "en-IN");
 }
 
 function aiStopSpeak(){
   _aiSpeakGen++;
   if(_aiSpeakTimer){ clearTimeout(_aiSpeakTimer); _aiSpeakTimer = null; }
+  if(_aiWatchdogTimer){ clearTimeout(_aiWatchdogTimer); _aiWatchdogTimer = null; }
   _activeUtterance = null;
   try{ if("speechSynthesis" in window) window.speechSynthesis.cancel(); }catch(e){}
 }
@@ -13857,12 +14055,20 @@ function aiSpeakQueue(items){
   try{
     if(!state.aiVoice || !("speechSynthesis" in window)) return;
     const queue = [];
-    (Array.isArray(items) ? items : []).forEach(it => {
+    (Array.isArray(items) ? items : []).forEach((it, itemIdx) => {
       if(!it || !it.text) return;
-      const lang = it.lang || "en-IN";
-      const rate = it.rate || 0.92;
-      splitSpeechSegments(it.text).forEach(seg => {
-        queue.push({text: seg, lang: speechLanguageForText(seg, lang), rate});
+      const baseLang = it.lang || detectSpeechLang(it.text, "en-IN");
+      const segs = splitSpeechSegments(it.text, baseLang);
+      segs.forEach((seg, sIdx) => {
+        const segLang = seg.lang || baseLang;
+        const rate = it.rate || (segLang.startsWith("hi") ? 0.90 : 0.93);
+        const isLastOfItem = sIdx === segs.length - 1 && itemIdx < items.length - 1;
+        queue.push({
+          text: seg.text,
+          lang: segLang,
+          rate,
+          pauseMs: isLastOfItem ? Math.max(seg.pauseMs, 680) : seg.pauseMs,
+        });
       });
     });
     if(!queue.length) return;
@@ -13872,6 +14078,7 @@ function aiSpeakQueue(items){
 
     const speakNext = () => {
       _aiSpeakTimer = null;
+      if(_aiWatchdogTimer){ clearTimeout(_aiWatchdogTimer); _aiWatchdogTimer = null; }
       if(myGen !== _aiSpeakGen || !state.aiVoice || idx >= queue.length){
         _activeUtterance = null;
         return;
@@ -13883,49 +14090,70 @@ function aiSpeakQueue(items){
       const matched = pickSpeechVoice(cur.lang);
       if(matched) u.voice = matched;
       u.rate = cur.rate;
-      u.pitch = 1.08;
+      u.pitch = 1.02;
       u.volume = 1.0;
-      u.onend = () => {
-        if(myGen !== _aiSpeakGen) return;
+
+      let settled = false;
+      const advance = (delayMs) => {
+        if(settled || myGen !== _aiSpeakGen) return;
+        settled = true;
+        if(_aiWatchdogTimer){ clearTimeout(_aiWatchdogTimer); _aiWatchdogTimer = null; }
         if(idx >= queue.length){
           _activeUtterance = null;
           return;
         }
-        // 0.5 sec rest after ",", ".", Hindi "।", and paragraph/language change
-        _aiSpeakTimer = setTimeout(speakNext, AI_SPEECH_PAUSE_MS);
+        _aiSpeakTimer = setTimeout(speakNext, Math.max(120, Number(delayMs || 300)));
       };
+
+      u.onend = () => advance(cur.pauseMs);
       u.onerror = (ev) => {
         if(myGen !== _aiSpeakGen) return;
         const err = ev && ev.error ? String(ev.error) : "";
-        if(err === "interrupted" || err === "canceled") return; // Normal on Android Chrome cancel()
-        if(idx >= queue.length){
-          _activeUtterance = null;
-          return;
-        }
-        _aiSpeakTimer = setTimeout(speakNext, AI_SPEECH_PAUSE_MS);
+        if(err === "interrupted" || err === "canceled") return;
+        advance(260);
       };
+
+      // Chrome/Android/Safari stall watchdog if browser silently drops onend
+      const estMs = Math.max(4500, Math.min(22000, cur.text.length * 145 + 2200));
+      _aiWatchdogTimer = setTimeout(() => {
+        if(!settled && myGen === _aiSpeakGen){
+          try{ window.speechSynthesis.cancel(); }catch(e){}
+          advance(240);
+        }
+      }, estMs);
+
+      try{
+        if(window.speechSynthesis.paused) window.speechSynthesis.resume();
+      }catch(e){}
       window.speechSynthesis.speak(u);
     };
-    // 0.5 sec rest before starting speech
-    _aiSpeakTimer = setTimeout(speakNext, AI_SPEECH_PAUSE_MS);
+    // Short settle delay after cancel() so Android Chrome never drops the first sentence
+    _aiSpeakTimer = setTimeout(speakNext, 160);
   }catch(e){}
 }
 
 function aiSpeakPair(enText, hiText){
   const mode = normalizeAiLang(state.aiLang);
+  const enClean = String(enText || "").trim();
+  const hiClean = String(hiText || "").trim();
   const items = [];
-  if(mode === "en" || mode === "both"){
-    if(enText) items.push({text: enText, lang: "en-IN", rate: 0.93});
-  }
-  if(mode === "hi" || mode === "both"){
-    if(hiText) items.push({text: hiText, lang: "hi-IN", rate: 0.92});
+  if(mode === "en"){
+    if(enClean) items.push({text: enClean, lang: detectSpeechLang(enClean, "en-IN"), rate: 0.93});
+    else if(hiClean) items.push({text: hiClean, lang: detectSpeechLang(hiClean, "hi-IN"), rate: 0.90});
+  }else if(mode === "hi"){
+    if(hiClean) items.push({text: hiClean, lang: detectSpeechLang(hiClean, "hi-IN"), rate: 0.90});
+    else if(enClean) items.push({text: enClean, lang: detectSpeechLang(enClean, "en-IN"), rate: 0.93});
+  }else{
+    if(enClean) items.push({text: enClean, lang: detectSpeechLang(enClean, "en-IN"), rate: 0.93});
+    if(hiClean && hiClean !== enClean) items.push({text: hiClean, lang: detectSpeechLang(hiClean, "hi-IN"), rate: 0.90});
   }
   aiSpeakQueue(items);
 }
 
 function aiSpeak(text){
-  const isHi = normalizeAiLang(state.aiLang) === "hi";
-  aiSpeakQueue([{text, lang: isHi ? "hi-IN" : "en-IN", rate: 0.92}]);
+  const pref = normalizeAiLang(state.aiLang) === "hi" ? "hi-IN" : "en-IN";
+  const lang = detectSpeechLang(text, pref);
+  aiSpeakQueue([{text, lang, rate: lang.startsWith("hi") ? 0.90 : 0.93}]);
 }
 
 function aiStopListen(){

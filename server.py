@@ -74,12 +74,12 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-p13"
-APP_UPDATE_TITLE = "15-Day Shift Rotation (A/B/General) & Automatic Overtime"
+APP_VERSION = "2026.12.29-p15"
+APP_UPDATE_TITLE = "Facial Recognition Auto-Capture (Hands-Free Scan)"
 APP_UPDATE_NOTES = (
-    "• Added 3 plant shifts: Shift A (7:00 AM–5:30 PM), Shift B (2:00 PM–12:30 AM), and General (8:00 AM–5:30 PM).\n"
-    "• Added 15-day automatic Shift A ↔ B rotation (General stays fixed) with Admin/Manager manual rotate control.\n"
-    "• Punching out after shift end time now automatically calculates and saves Overtime minutes (including Shift B post-midnight punch-outs)."
+    "• Added hands-free Auto-Capture to Facial Recognition (Attendance Check-In/Out & Profile Registration).\n"
+    "• Automatically checks single-face framing, distance, lighting confidence, and steadiness inside the oval, then auto-captures the 128-float vector with zero images stored.\n"
+    "• Keeps a manual Capture Now fallback button and live progress bar."
 )
 
 NOTICE_CATEGORIES = ("Factory Circular", "Overtime Instruction", "Safety Alert", "Holiday Notice", "General")
@@ -4464,19 +4464,6 @@ SHIFT_SCHEDULES = {
     "B":       {"label": "Shift B",       "start": "14:00", "end": "00:30", "crosses_midnight": True,  "display": "2:00 PM – 12:30 AM"},
     "General": {"label": "General Shift", "start": "08:00", "end": "17:30", "crosses_midnight": False, "display": "8:00 AM – 5:30 PM"},
 }
-ATTENDANCE_CHECKIN_WINDOW_MINUTES = 60
-
-
-def _attendance_checkin_window(shift_key, work_date_iso):
-    sched = SHIFT_SCHEDULES.get(shift_key, SHIFT_SCHEDULES["General"])
-    sh, sm = [int(x) for x in sched["start"].split(":")]
-    day = datetime.strptime(work_date_iso, "%Y-%m-%d").date()
-    starts_at = datetime(day.year, day.month, day.day, sh, sm, tzinfo=IST)
-    return starts_at, starts_at + timedelta(minutes=ATTENDANCE_CHECKIN_WINDOW_MINUTES)
-
-
-def _attendance_time_label(value):
-    return value.strftime("%I:%M %p").lstrip("0")
 
 
 def _normalize_base_shift(raw_shift):
@@ -4527,6 +4514,64 @@ def _compute_overtime_minutes(work_date_iso, shift_key, punch_out_dt):
         pass
     return 0
 
+def _fmt_hhmm_12h(dt_obj):
+    return dt_obj.strftime("%I:%M %p").lstrip("0")
+
+
+def _get_shift_window_info(shift_key, work_date_iso, now_dt, cfg):
+    """Return 1-hour check-in window status for Shift A (7:00-8:00 AM), Shift B (2:00-3:00 PM), General (8:00-9:00 AM)."""
+    norm = _normalize_base_shift(shift_key)
+    sched = SHIFT_SCHEDULES.get(norm, SHIFT_SCHEDULES["General"])
+    win_mins = max(15, min(180, int(cfg.get("checkInWindowMinutes", 60) or 60)))
+    enforce_win = cfg.get("enforceShiftWindow", True) is not False
+    d = datetime.strptime(work_date_iso, "%Y-%m-%d").date()
+    sh_h, sh_m = [int(x) for x in sched["start"].split(":")]
+    win_start = datetime(d.year, d.month, d.day, sh_h, sh_m, 0, tzinfo=IST)
+    win_end = win_start + timedelta(minutes=win_mins)
+    shift_end = _compute_shift_end_dt(work_date_iso, norm)
+
+    start_txt = _fmt_hhmm_12h(win_start)
+    end_txt = _fmt_hhmm_12h(win_end)
+    shift_end_txt = _fmt_hhmm_12h(shift_end)
+    win_display = f"{start_txt} – {end_txt}"
+
+    if now_dt < win_start:
+        status = "upcoming"
+        mins_to_open = max(1, int(math.ceil((win_start - now_dt).total_seconds() / 60.0)))
+        if mins_to_open >= 60:
+            h_rem, m_rem = divmod(mins_to_open, 60)
+            wait_str = f"{h_rem}h {m_rem}m" if m_rem else f"{h_rem}h"
+        else:
+            wait_str = f"{mins_to_open}m"
+        msg = f"{sched['label']} check-in opens at {start_txt} IST (in {wait_str})"
+        can_in = not enforce_win
+    elif now_dt <= win_end:
+        status = "open"
+        mins_left = max(1, int(math.ceil((win_end - now_dt).total_seconds() / 60.0)))
+        msg = f"Window Open ({win_display} IST · {mins_left} min left)"
+        can_in = True
+    else:
+        status = "closed"
+        msg = f"{sched['label']} 1-hr check-in window ({win_display} IST) closed"
+        can_in = not enforce_win
+
+    return {
+        "shift": norm,
+        "label": sched["label"],
+        "shiftDisplay": sched["display"],
+        "startTime": start_txt,
+        "windowEndTime": end_txt,
+        "shiftEndTime": shift_end_txt,
+        "windowDisplay": win_display,
+        "windowMinutes": win_mins,
+        "enforceShiftWindow": enforce_win,
+        "status": status,
+        "canCheckIn": can_in,
+        "isPastWindow": now_dt > win_end,
+        "message": msg,
+    }
+
+
 
 def _get_attendance_config():
     cfg = get_module_config("staff_attendance")
@@ -4546,8 +4591,8 @@ def _get_attendance_config():
     cutoff = str(cfg.get("cutoffTimeIst", "10:30") or "10:30").strip()
     if not re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", cutoff):
         cutoff = "10:30"
-    enforce = True
-    req_face = True
+    enforce = bool(cfg.get("enforceGeofence", True))
+    req_face = cfg.get("requireFacialVerification", True) is not False
     try:
         face_tol = float(cfg.get("faceMatchTolerance", 0.55) or 0.55)
     except Exception:
@@ -4564,7 +4609,6 @@ def _get_attendance_config():
         "plantLng": plant_lng,
         "geofenceMeters": int(round(radius_m)),
         "cutoffTimeIst": cutoff,
-        "checkInWindowMinutes": ATTENDANCE_CHECKIN_WINDOW_MINUTES,
         "enforceGeofence": enforce,
         "requireFacialVerification": req_face,
         "faceMatchTolerance": face_tol,
@@ -4572,6 +4616,8 @@ def _get_attendance_config():
         "shiftRotationDays": rot_days,
         "shiftRotationStartDate": rot_start,
         "shiftRotationCycleOffset": rot_offset,
+        "checkInWindowMinutes": max(15, min(180, int(cfg.get("checkInWindowMinutes", 60) or 60))),
+        "enforceShiftWindow": cfg.get("enforceShiftWindow", True) is not False,
         "shiftSchedules": SHIFT_SCHEDULES,
     }
 
@@ -4650,8 +4696,7 @@ def _get_my_attendance_history(user_id, limit=30):
 def _get_my_today_attendance_status(data, actor):
     if not isinstance(actor, dict):
         return "Not Checked In"
-    now_dt = now_ist()
-    today_iso = now_dt.strftime("%Y-%m-%d")
+    today_iso = now_ist().strftime("%Y-%m-%d")
     uid_v = str(actor.get("id", "")).strip()
     with get_conn() as conn:
         row = conn.execute(
@@ -4660,21 +4705,9 @@ def _get_my_today_attendance_status(data, actor):
         ).fetchone()
     if row and row[0]:
         return str(row[0])
-    yesterday_iso = (now_dt.date() - timedelta(days=1)).strftime("%Y-%m-%d")
-    with get_conn() as conn:
-        open_row = conn.execute(
-            """
-            SELECT status FROM staff_attendance
-            WHERE user_id = ? AND work_date = ? AND check_in_ist != '' AND check_out_ist = ''
-            """,
-            (uid_v, yesterday_iso),
-        ).fetchone()
-    if open_row and open_row[0]:
-        return str(open_row[0])
     cfg = _get_attendance_config()
-    shift = _get_effective_shift(actor.get("shift"), today_iso, cfg)
-    _, closes_at = _attendance_checkin_window(shift, today_iso)
-    return "Absent" if now_dt >= closes_at else "Not Checked In"
+    now_hhmm = now_ist().strftime("%H:%M")
+    return "Absent" if now_hhmm >= cfg["cutoffTimeIst"] else "Not Checked In"
 
 
 def _get_attendance_quick_counts(data):
@@ -4729,11 +4762,8 @@ def _evaluate_daily_attendance(data, work_date):
     cfg = _get_attendance_config()
     now_dt = now_ist()
     today_iso = now_dt.strftime("%Y-%m-%d")
-    all_windows_closed = all(
-        now_dt >= _attendance_checkin_window(shift, today_iso)[1]
-        for shift in SHIFT_SCHEDULES
-    )
-    past_cutoff = (work_date < today_iso) or (work_date == today_iso and all_windows_closed)
+    now_hhmm = now_dt.strftime("%H:%M")
+    past_cutoff = (work_date < today_iso) or (work_date == today_iso and now_hhmm >= cfg["cutoffTimeIst"])
     is_future = work_date > today_iso
 
     staff = _get_plant_staff_list(data)
@@ -4770,10 +4800,6 @@ def _evaluate_daily_attendance(data, work_date):
         rec = by_uid.get(st_u["user_id"])
         eff_shift = _get_effective_shift(st_u.get("shift"), work_date, cfg)
         sched = SHIFT_SCHEDULES.get(eff_shift, SHIFT_SCHEDULES["General"])
-        _, shift_window_closes_at = _attendance_checkin_window(eff_shift, work_date)
-        shift_window_closed = (work_date < today_iso) or (
-            work_date == today_iso and now_dt >= shift_window_closes_at
-        )
         if rec:
             rec["staff_name"] = st_u["staff_name"]
             rec["role"] = st_u["role"]
@@ -4782,10 +4808,12 @@ def _evaluate_daily_attendance(data, work_date):
             rec["shift_timing"] = SHIFT_SCHEDULES.get(rec["shift"], sched)["display"]
             rec["designation"] = st_u["designation"]
         else:
+            win_info = _get_shift_window_info(eff_shift, work_date, now_dt, cfg)
+            shift_past_cutoff = (work_date < today_iso) or (work_date == today_iso and win_info["isPastWindow"])
             if is_future:
                 eff_status = "Pending"
                 auto_abs = False
-            elif shift_window_closed:
+            elif shift_past_cutoff:
                 eff_status = "Absent"
                 auto_abs = True
             else:
@@ -5292,10 +5320,12 @@ def api_attendance_today():
     cfg, records, summary, departments, past_cutoff = _evaluate_daily_attendance(data, work_date)
     my_uid = str(actor.get("id", "")).strip()
     my_rec = next((r for r in records if r["user_id"] == my_uid), None)
-    if not my_rec or not my_rec.get("check_in_ist"):
-        yesterday_iso = (now_dt.date() - timedelta(days=1)).strftime("%Y-%m-%d")
+
+    # Shift B midnight rollover: if viewing today and no punch today yet, surface yesterday's open check-in so staff can Check Out
+    if work_date == today_iso and (not my_rec or not my_rec.get("check_in_ist")):
+        yest_iso = (now_dt.date() - timedelta(days=1)).strftime("%Y-%m-%d")
         with get_conn() as conn:
-            open_row = conn.execute(
+            y_row = conn.execute(
                 """
                 SELECT id, user_id, login_id, staff_name, role, department, work_date, status,
                        check_in_ist, check_in_lat, check_in_lng, check_in_distance_m,
@@ -5305,24 +5335,18 @@ def api_attendance_today():
                 FROM staff_attendance
                 WHERE user_id = ? AND work_date = ? AND check_in_ist != '' AND check_out_ist = ''
                 """,
-                (my_uid, yesterday_iso),
+                (my_uid, yest_iso),
             ).fetchone()
-        if open_row:
-            my_rec = _row_to_attendance(open_row)
-            my_rec["shift"] = my_rec.get("shift_name") or _get_effective_shift(actor.get("shift"), yesterday_iso, cfg)
-            my_rec["shift_timing"] = SHIFT_SCHEDULES.get(my_rec["shift"], SHIFT_SCHEDULES["General"])["display"]
-    window_shift = (
-        (my_rec.get("shift") if my_rec else None)
-        or _get_effective_shift(actor.get("shift"), today_iso, cfg)
-    )
-    window_start, window_end = _attendance_checkin_window(window_shift, today_iso)
-    checkin_window = {
-        "shift": window_shift,
-        "startLabel": _attendance_time_label(window_start),
-        "endLabel": _attendance_time_label(window_end),
-        "isOpen": work_date == today_iso and window_start <= now_dt < window_end,
-        "opensLater": work_date == today_iso and now_dt < window_start,
-    }
+        if y_row:
+            carry = _row_to_attendance(y_row)
+            c_shift = carry.get("shift_name") or _get_effective_shift(actor.get("shift"), yest_iso, cfg)
+            carry["shift"] = c_shift
+            carry["shift_timing"] = SHIFT_SCHEDULES.get(c_shift, SHIFT_SCHEDULES["General"])["display"]
+            carry["active_carryover"] = True
+            my_rec = carry
+
+    my_eff_shift = (my_rec.get("shift") if my_rec else None) or _get_effective_shift(actor.get("shift"), work_date, cfg)
+    my_shift_window = _get_shift_window_info(my_eff_shift, today_iso, now_dt, cfg)
     my_history = _get_my_attendance_history(my_uid, 30)
     my_face_prof = _get_user_face_profile(my_uid)
     can_review_face = _can_review_face_updates(data, actor)
@@ -5335,12 +5359,12 @@ def api_attendance_today():
             "canReviewFaceUpdates": can_review_face,
             "pendingFaceCount": pending_face_cnt,
             "myFaceProfile": my_face_prof,
+            "myShiftWindow": my_shift_window,
             "workDate": work_date,
             "todayIst": today_iso,
             "nowIst": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST"),
             "pastCutoff": past_cutoff,
             "config": cfg,
-            "checkInWindow": checkin_window,
             "myRecord": my_rec,
             "myHistory": my_history,
             "summary": None,
@@ -5354,12 +5378,12 @@ def api_attendance_today():
         "canReviewFaceUpdates": can_review_face,
         "pendingFaceCount": pending_face_cnt,
         "myFaceProfile": my_face_prof,
+        "myShiftWindow": my_shift_window,
         "workDate": work_date,
         "todayIst": today_iso,
         "nowIst": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST"),
         "pastCutoff": past_cutoff,
         "config": cfg,
-        "checkInWindow": checkin_window,
         "myRecord": my_rec,
         "myHistory": my_history,
         "summary": summary,
@@ -5411,22 +5435,6 @@ def api_attendance_punch():
     if action not in ("in", "out"):
         return jsonify({"error": "Invalid punch action. Use 'in' or 'out'."}), 400
 
-    now_dt = now_ist()
-    today_iso = now_dt.strftime("%Y-%m-%d")
-    cfg = _get_attendance_config()
-    eff_shift_today = _get_effective_shift(actor.get("shift"), today_iso, cfg)
-    if action == "in":
-        window_start, window_end = _attendance_checkin_window(eff_shift_today, today_iso)
-        if not window_start <= now_dt < window_end:
-            return jsonify({
-                "error": (
-                    f"Shift {eff_shift_today} check-in is available from "
-                    f"{_attendance_time_label(window_start)} to "
-                    f"{_attendance_time_label(window_end)} IST only."
-                ),
-                "checkInWindowClosed": True,
-            }), 400
-
     try:
         lat = float(body.get("lat"))
         lng = float(body.get("lng"))
@@ -5436,6 +5444,7 @@ def api_attendance_punch():
     if not (-90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0):
         return jsonify({"error": "GPS coordinates out of valid range."}), 400
 
+    cfg = _get_attendance_config()
     dist_m = None
     if cfg["coordsConfigured"]:
         dist_m = haversine_meters(lat, lng, cfg["plantLat"], cfg["plantLng"])
@@ -5487,6 +5496,8 @@ def api_attendance_punch():
             }), 403
         face_verified_flag = 1
 
+    now_dt = now_ist()
+    today_iso = now_dt.strftime("%Y-%m-%d")
     now_hhmm = now_dt.strftime("%H:%M")
     ts_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
     lid_val = str(actor.get("loginId", "")).strip()
@@ -5495,8 +5506,18 @@ def api_attendance_punch():
     dept_val = _staff_department_label(actor)
     dist_rounded = round(dist_m, 1) if dist_m is not None else None
 
+    eff_shift_today = _get_effective_shift(actor.get("shift"), today_iso, cfg)
     target_work_date = today_iso
     overtime_mins = 0
+
+    if action == "in":
+        win_info = _get_shift_window_info(eff_shift_today, today_iso, now_dt, cfg)
+        if not win_info["canCheckIn"]:
+            return jsonify({
+                "error": f"{win_info['message']}. Check-In is allowed only during your {win_info['windowMinutes']}-minute shift window ({win_info['windowDisplay']} IST).",
+                "shiftWindowClosed": True,
+                "shiftWindow": win_info,
+            }), 400
 
     with get_conn() as conn:
         conn.execute("BEGIN IMMEDIATE")
@@ -5802,6 +5823,7 @@ def api_attendance_export_csv():
 
     now_dt = now_ist()
     today_iso = now_dt.strftime("%Y-%m-%d")
+    now_hhmm = now_dt.strftime("%H:%M")
     month_str = str(request.args.get("month", now_dt.strftime("%Y-%m")) or now_dt.strftime("%Y-%m")).strip()
     if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month_str):
         return jsonify({"error": "Invalid month format. Use YYYY-MM."}), 400
@@ -5880,9 +5902,7 @@ def api_attendance_export_csv():
                     cells.append("Sunday")
                 elif iso > today_iso:
                     cells.append("-")
-                elif iso < today_iso or now_dt >= _attendance_checkin_window(
-                    _get_effective_shift(st_u.get("shift"), iso, cfg), iso
-                )[1]:
+                elif iso < today_iso or now_hhmm >= cfg["cutoffTimeIst"]:
                     cnt_ab += 1
                     cells.append("Absent")
                 else:
