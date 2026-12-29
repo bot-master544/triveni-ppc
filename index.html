@@ -10645,6 +10645,7 @@ function renderAttendanceTab(el){
   const cfg = ad.config || {geofenceMeters:150, enforceGeofence:true, requireFacialVerification:true, faceMatchTolerance:0.55, coordsConfigured:false};
   const faceReqOn = true;
   const checkInWindow = ad.checkInWindow || null;
+  const myRec = ad.myRecord || null;
   const myShift = (myRec && myRec.shift) || (checkInWindow && checkInWindow.shift) || (state.user && state.user.shift) || "General";
   const myFace = ad.myFaceProfile || state.myFaceProfile || {face_status:"not_registered", has_active_face:false};
   const needsFaceReg = faceReqOn && !myFace.has_active_face;
@@ -10653,7 +10654,6 @@ function renderAttendanceTab(el){
   const summary = (canSeeAll && ad.summary) ? ad.summary : {totalStaff:0, onDuty:0, present:0, late:0, halfDay:0, onLeave:0, absent:0, notCheckedIn:0};
   const records = canSeeAll && Array.isArray(ad.records) ? ad.records : [];
   const depts = canSeeAll ? Array.from(new Set([...(Array.isArray(ad.departments) ? ad.departments : []), "Maintenance"])).sort() : [];
-  const myRec = ad.myRecord || null;
   const myHistory = Array.isArray(ad.myHistory) ? ad.myHistory : [];
   const isTodayView = (state.attendanceDate || todayISO()) === todayISO();
   const checkedIn = !!(myRec && myRec.check_in_ist);
