@@ -10642,8 +10642,10 @@ function renderAttendanceTab(el){
   if(sub === "face_requests" && canReviewFace && !state.faceRequestsLoaded && !state.faceRequestsLoading){
     fetchFaceUpdateRequests(true);
   }
-  const cfg = ad.config || {geofenceMeters:150, cutoffTimeIst:"10:30", enforceGeofence:true, requireFacialVerification:true, faceMatchTolerance:0.55, coordsConfigured:false};
-  const faceReqOn = cfg.requireFacialVerification !== false;
+  const cfg = ad.config || {geofenceMeters:150, enforceGeofence:true, requireFacialVerification:true, faceMatchTolerance:0.55, coordsConfigured:false};
+  const faceReqOn = true;
+  const checkInWindow = ad.checkInWindow || null;
+  const myShift = (myRec && myRec.shift) || (checkInWindow && checkInWindow.shift) || (state.user && state.user.shift) || "General";
   const myFace = ad.myFaceProfile || state.myFaceProfile || {face_status:"not_registered", has_active_face:false};
   const needsFaceReg = faceReqOn && !myFace.has_active_face;
   const pendingFaceCnt = canReviewFace ? (state.faceRequestsLoaded ? state.faceRequests.length : Number(ad.pendingFaceCount || state.pendingFaceUpdatesCount || 0)) : 0;
@@ -10672,7 +10674,7 @@ function renderAttendanceTab(el){
   el.innerHTML = `
     <div class="card" style="padding:10px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-        <span class="pill teal">${esc((myRec && myRec.shift) ? ("Shift " + myRec.shift) : ("Shift " + (state.user.shift || "General")))}${myRec && myRec.shift_timing ? " · " + esc(myRec.shift_timing) : ""}</span>
+        <span class="pill teal">${esc("Shift " + myShift)}${myRec && myRec.shift_timing ? " · " + esc(myRec.shift_timing) : ""}</span>
         <span class="pill">15-Day A↔B Rotation</span>
         ${myRec && myRec.overtime_minutes > 0 ? formatOvertimeBadge(myRec.overtime_minutes) : ""}
       </div>
@@ -10683,14 +10685,14 @@ function renderAttendanceTab(el){
         ${modIconBadge("attendance", "emerald", 20)}
         <div style="min-width:0;flex:1">
           <div class="att-bar-title">${checkedOut ? `Checked Out (${myRec.status})` : (checkedIn ? `Checked In (${myRec.status})` : "Ready to Check In")}</div>
-          <div class="att-bar-sub">${checkedIn ? esc(shortTimeLabel(myRec.check_in_ist)) + (checkedOut ? " → " + esc(shortTimeLabel(myRec.check_out_ist)) : " • Tap to Check Out") + (myRec.face_verified ? " • Face Verified" : "") : `Radius ${cfg.geofenceMeters} m • Cutoff ${cfg.cutoffTimeIst} IST${faceReqOn ? " • Face Scan ON" : ""}`}</div>
+          <div class="att-bar-sub">${checkedIn ? esc(shortTimeLabel(myRec.check_in_ist)) + (checkedOut ? " → " + esc(shortTimeLabel(myRec.check_out_ist)) : " • Tap to Check Out") + (myRec.face_verified ? " • Face Verified" : "") : `${checkInWindow ? (checkInWindow.isOpen ? "Check-in open until " + esc(checkInWindow.endLabel) : (checkInWindow.opensLater ? "Opens " + esc(checkInWindow.startLabel) : "Window closed at " + esc(checkInWindow.endLabel))) + " IST • " : ""}Radius ${cfg.geofenceMeters} m • GPS + Face Verification`}</div>
         </div>
       </div>
       ${isTodayView ? (
         needsFaceReg
           ? `<button type="button" class="teal sm" id="btnRegisterFaceFirst" style="height:36px;padding:0 12px">${appIcon("face", 15)}<span>Register Face in Profile First</span></button>`
           : (!checkedIn
-              ? `<button type="button" class="teal sm" id="btnGpsCheckIn" style="height:36px;padding:0 14px" ${state.attendanceGpsBusy?"disabled":""}>${state.attendanceGpsBusy ? btnSpinnerHtml("Locating...") : (faceReqOn ? "Verify & Check In" : "Check In")}</button>`
+              ? `<button type="button" class="teal sm" id="btnGpsCheckIn" style="height:36px;padding:0 14px" ${state.attendanceGpsBusy || (checkInWindow && !checkInWindow.isOpen)?"disabled":""}>${state.attendanceGpsBusy ? btnSpinnerHtml("Locating...") : (checkInWindow && !checkInWindow.isOpen ? "Window Closed" : (faceReqOn ? "Verify & Check In" : "Check In"))}</button>`
               : (!checkedOut
                   ? `<button type="button" class="primary sm" id="btnGpsCheckOut" style="height:36px;padding:0 14px" ${state.attendanceGpsBusy?"disabled":""}>${state.attendanceGpsBusy ? btnSpinnerHtml("Locating...") : (faceReqOn ? "Verify & Check Out" : "Check Out")}</button>`
                   : `<span class="pill ok">Done</span>`))
@@ -12794,27 +12796,11 @@ function renderAdminTab(el){
             const pLat = (cfg.plantLat !== undefined && cfg.plantLat !== null) ? cfg.plantLat : 0;
             const pLng = (cfg.plantLng !== undefined && cfg.plantLng !== null) ? cfg.plantLng : 0;
             const radM = Number(cfg.geofenceMeters || 150);
-            const cutoff = String(cfg.cutoffTimeIst || "10:30");
-            const enforce = cfg.enforceGeofence !== false;
-            const reqFace = cfg.requireFacialVerification !== false;
             const faceTol = Number(cfg.faceMatchTolerance || 0.55);
             advInner = `
-              <div class="mod-subtoggle" style="margin-top:0;margin-bottom:8px">
-                <span style="font-weight:700;font-size:12.5px;color:var(--brand)">Enforce GPS Geofence</span>
-                <label class="tgl-sw">
-                  <input type="checkbox" id="attCfgEnforce" ${enforce ? "checked" : ""}>
-                  <span class="tgl-track"></span>
-                </label>
-              </div>
               <div class="mod-subtoggle" style="margin-top:0;margin-bottom:9px">
-                <div>
-                  <div style="font-weight:700;font-size:12.5px;color:var(--brand)">Require Facial Verification for Attendance</div>
-                  <div class="muted" style="font-size:11px">Zero images stored · Turning OFF preserves saved face vectors</div>
-                </div>
-                <label class="tgl-sw">
-                  <input type="checkbox" id="attCfgFaceReq" ${reqFace ? "checked" : ""}>
-                  <span class="tgl-track"></span>
-                </label>
+                <div style="font-weight:700;font-size:12.5px;color:var(--brand)">GPS geofence and facial verification are required for every check-in and check-out.</div>
+                <span class="muted" style="font-size:11px">Face vectors only; no face images are saved.</span>
               </div>
               <div class="form-grid">
                 <label>Plant Latitude
@@ -12826,8 +12812,8 @@ function renderAdminTab(el){
                 <label>Radius (meters)
                   <input type="number" inputmode="numeric" id="attCfgRadius" min="10" max="50000" value="${esc(radM)}">
                 </label>
-                <label>Cutoff Time (IST)
-                  <input type="time" id="attCfgCutoff" value="${esc(cutoff)}">
+                <label class="span2">Check-in window (IST)
+                  <input type="text" value="Shift A: 7–8 AM · Shift B: 2–3 PM · General: 8–9 AM" readonly>
                 </label>
                 <label class="span2">Face Match Tolerance (0.35 strict – 0.70 lenient, default 0.55)
                   <input type="number" step="0.01" min="0.30" max="0.80" id="attCfgFaceTol" value="${esc(faceTol)}">
@@ -13166,23 +13152,19 @@ function renderAdminTab(el){
     const latEl = document.getElementById("attCfgLat");
     const lngEl = document.getElementById("attCfgLng");
     const radEl = document.getElementById("attCfgRadius");
-    const cutEl = document.getElementById("attCfgCutoff");
-    const enfEl = document.getElementById("attCfgEnforce");
-    const faceReqEl = document.getElementById("attCfgFaceReq");
     const faceTolEl = document.getElementById("attCfgFaceTol");
     if(latEl) obj.plantLat = Number(latEl.value || 0);
     if(lngEl) obj.plantLng = Number(lngEl.value || 0);
     if(radEl) obj.geofenceMeters = Math.max(10, Math.round(Number(radEl.value || 150)));
-    if(cutEl && cutEl.value) obj.cutoffTimeIst = cutEl.value;
-    if(enfEl) obj.enforceGeofence = !!enfEl.checked;
-    if(faceReqEl) obj.requireFacialVerification = !!faceReqEl.checked;
+    obj.enforceGeofence = true;
+    obj.requireFacialVerification = true;
     if(faceTolEl){
       const tv = Number(faceTolEl.value || 0.55);
       obj.faceMatchTolerance = Number(Math.max(0.30, Math.min(0.80, isFinite(tv) ? tv : 0.55)).toFixed(2));
     }
     ta.value = JSON.stringify(obj, null, 2);
   };
-  ["attCfgLat", "attCfgLng", "attCfgRadius", "attCfgCutoff", "attCfgEnforce", "attCfgFaceReq", "attCfgFaceTol"].forEach(id => {
+  ["attCfgLat", "attCfgLng", "attCfgRadius", "attCfgFaceTol"].forEach(id => {
     const node = document.getElementById(id);
     if(node){ node.oninput = syncAttCfgToJson; node.onchange = syncAttCfgToJson; }
   });
@@ -13837,8 +13819,10 @@ function splitSpeechSegments(text){
         if(!isDecimalOrDate && !isListIndex){
           shouldPause = true;
         }
-      }else if(ch === "।"){
-        // Hindi full stop (purna viram)
+      }else if(/[!?।;]/.test(ch)){
+        // Sentence endings in English and Hindi; semicolons get a natural pause too.
+        shouldPause = true;
+      }else if(ch === ":" && !(/\d/.test(prev) && /\d/.test(next))){
         shouldPause = true;
       }
 
@@ -13858,6 +13842,10 @@ function splitSpeechSegments(text){
   return segments;
 }
 
+function speechLanguageForText(text, fallbackLang){
+  return /[\u0900-\u097f]/.test(String(text || "")) ? "hi-IN" : (fallbackLang || "en-IN");
+}
+
 function aiStopSpeak(){
   _aiSpeakGen++;
   if(_aiSpeakTimer){ clearTimeout(_aiSpeakTimer); _aiSpeakTimer = null; }
@@ -13874,7 +13862,7 @@ function aiSpeakQueue(items){
       const lang = it.lang || "en-IN";
       const rate = it.rate || 0.92;
       splitSpeechSegments(it.text).forEach(seg => {
-        queue.push({text: seg, lang, rate});
+        queue.push({text: seg, lang: speechLanguageForText(seg, lang), rate});
       });
     });
     if(!queue.length) return;
