@@ -9,6 +9,7 @@ import csv
 import io
 import calendar
 import hashlib
+import hmac
 import base64
 import sqlite3
 import shutil
@@ -16,6 +17,7 @@ import threading
 from functools import wraps
 import urllib.request
 import urllib.error
+from urllib.parse import urlparse
 from datetime import datetime, timedelta, timezone
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -72,11 +74,11 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-p10"
-APP_UPDATE_TITLE = "Admin & Manager Face Approval Queue Everywhere"
+APP_VERSION = "2026.12.29-p11"
+APP_UPDATE_TITLE = "Security Hardening + Full Facial Verification Preserved"
 APP_UPDATE_NOTES = (
-    "• Explicitly enabled Face Update Approval for both Admin and Manager across Home alert banner, Members tab, Notifications, and Attendance tab.\n"
-    "• Updated all Face Update status labels and notifications to reflect Admin / Manager approval."
+    "• Preserved all plant modules, Zero-Image Facial Verification, Attendance Roster, Maintenance filter, and Leave Approval.\n"
+    "• Added login/OTP brute-force rate limiting, session invalidation on password reset, CSRF protection, Face-API–safe CSP headers, Telegram webhook secret verification, and server-side RBAC enforcement."
 )
 
 NOTICE_CATEGORIES = ("Factory Circular", "Overtime Instruction", "Safety Alert", "Holiday Notice", "General")
@@ -191,6 +193,99 @@ app.secret_key = _load_secret_key()
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
+app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5 MB request body cap
+
+
+@app.errorhandler(413)
+def handle_payload_too_large(_err):
+    return jsonify({"error": "Request payload too large (max 5 MB)."}), 413
+
+
+_SAFE_AVATAR_RE = re.compile(r"^data:image/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$", re.I)
+
+
+def _is_https_request():
+    if getattr(request, "is_secure", False):
+        return True
+    xfp = str(request.headers.get("X-Forwarded-Proto", "") or "").split(",")[0].strip().lower()
+    return xfp == "https"
+
+
+def _client_ip():
+    xff = str(request.headers.get("X-Forwarded-For", "") or "").split(",")[0].strip()
+    return (xff or str(getattr(request, "remote_addr", "") or "unknown"))[:64]
+
+
+def _csv_safe(val):
+    s = str(val if val is not None else "")
+    if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + s
+    return s
+
+
+def _rate_limit_check(rate_key, max_attempts, window_sec, lock_sec=900):
+    """Cross-worker SQLite rate limiter. Returns (allowed, retry_after_sec)."""
+    now_ts = int(time.time())
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT count, reset_at, locked_until FROM auth_rate_limits WHERE rate_key = ?",
+            (rate_key,),
+        ).fetchone()
+    if not row:
+        return True, 0
+    cnt, reset_at, locked_until = int(row[0] or 0), int(row[1] or 0), int(row[2] or 0)
+    if locked_until > now_ts:
+        return False, locked_until - now_ts
+    if reset_at <= now_ts:
+        return True, 0
+    if cnt >= max_attempts:
+        return False, max(1, reset_at - now_ts)
+    return True, 0
+
+
+def _rate_limit_hit(rate_key, max_attempts, window_sec, lock_sec=900):
+    """Increment rate-limit counter; locks out for lock_sec when max_attempts is reached."""
+    now_ts = int(time.time())
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT count, reset_at, locked_until FROM auth_rate_limits WHERE rate_key = ?",
+            (rate_key,),
+        ).fetchone()
+        if not row or int(row[1] or 0) <= now_ts:
+            new_cnt = 1
+            new_reset = now_ts + window_sec
+            new_lock = 0
+        else:
+            new_cnt = int(row[0] or 0) + 1
+            new_reset = int(row[1] or 0)
+            new_lock = int(row[2] or 0)
+        if new_cnt >= max_attempts:
+            new_lock = max(new_lock, now_ts + lock_sec)
+        conn.execute(
+            "INSERT OR REPLACE INTO auth_rate_limits (rate_key, count, reset_at, locked_until) VALUES (?, ?, ?, ?)",
+            (rate_key, new_cnt, new_reset, new_lock),
+        )
+        conn.commit()
+    return new_cnt, max(0, new_lock - now_ts)
+
+
+def _rate_limit_clear(rate_key):
+    try:
+        with get_conn() as conn:
+            conn.execute("DELETE FROM auth_rate_limits WHERE rate_key = ?", (rate_key,))
+            conn.commit()
+    except Exception:
+        pass
+
+
+def _is_valid_avatar_data(val):
+    if not val:
+        return True
+    s = str(val).strip()
+    if len(s) > 180_000:
+        return False
+    return bool(_SAFE_AVATAR_RE.match(s))
 
 DEFAULT_USERS = [
     {"id": "u_admin", "loginId": "admin",    "name": "System Admin",   "pin": "0000", "role": "admin",      "shop": "all", "shift": "AB", "responsibility": "Full Control, Modify & Delete",   "blocked": False, "pending": False},
@@ -238,13 +333,22 @@ def init_db():
             )
         """)
         conn.execute("""
+            CREATE TABLE IF NOT EXISTS auth_rate_limits (
+                rate_key TEXT PRIMARY KEY,
+                count INTEGER NOT NULL DEFAULT 0,
+                reset_at INTEGER NOT NULL DEFAULT 0,
+                locked_until INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS otps (
                 login_id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
                 mobile TEXT NOT NULL,
                 code TEXT NOT NULL,
                 expires_at INTEGER NOT NULL,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0
             )
         """)
         conn.execute("""
@@ -261,7 +365,8 @@ def init_db():
                 code TEXT NOT NULL,
                 verified INTEGER NOT NULL DEFAULT 0,
                 expires_at INTEGER NOT NULL,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0
             )
         """)
         conn.execute("""
@@ -604,6 +709,13 @@ def init_db():
                 conn.execute("ALTER TABLE staff_attendance ADD COLUMN face_verified INTEGER NOT NULL DEFAULT 0")
             except sqlite3.OperationalError:
                 pass
+        for tbl_name in ("otps", "reg_otps"):
+            t_cols = {r[1] for r in conn.execute(f"PRAGMA table_info({tbl_name})").fetchall()}
+            if "attempts" not in t_cols:
+                try:
+                    conn.execute(f"ALTER TABLE {tbl_name} ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
+                except sqlite3.OperationalError:
+                    pass
         conn.commit()
 
 
@@ -769,31 +881,59 @@ def _verify_user_pin(user, pin_plain):
     return False
 
 
+def _bump_session_ver(user):
+    if isinstance(user, dict):
+        user["sessionVer"] = int(user.get("sessionVer", 1) or 1) + 1
+
+
 def _set_user_pin(user, new_pin_plain):
     user["pinHash"] = generate_password_hash(str(new_pin_plain).strip())
     user["pin"] = ""
+    _bump_session_ver(user)
 
 
-def _sanitize_user(u):
+def _sanitize_user(u, viewer=None, can_see_private=True):
     out = dict(u)
     out.pop("pinHash", None)
+    out.pop("sessionVer", None)
     out["pin"] = ""
+    if viewer is not None and not can_see_private and out.get("id") != viewer.get("id"):
+        out["mobile"] = ""
+        out["telegramChatId"] = ""
+        out.pop("lastLogin", None)
     return out
 
 
-def _sanitize_state(data):
+def _sanitize_state(data, actor=None):
     if not isinstance(data, dict):
         return data
     out = dict(data)
+    is_adm = bool(actor and actor.get("role") == "admin")
+    can_see_contacts = bool(
+        actor is None
+        or is_adm
+        or _is_admin_or_manager_role(data, actor)
+        or _user_has_perm(data, actor, "approveMembers")
+        or _user_has_perm(data, actor, "modifyMembers")
+    )
     if isinstance(out.get("users"), list):
-        out["users"] = [_sanitize_user(u) for u in out["users"]]
+        users_src = out["users"]
+        if actor is not None and not is_adm:
+            users_src = [u for u in users_src if isinstance(u, dict) and u.get("role") != "admin"]
+        out["users"] = [_sanitize_user(u, viewer=actor, can_see_private=can_see_contacts) for u in users_src if isinstance(u, dict)]
     if isinstance(out.get("telegram"), dict):
         tg = dict(out["telegram"])
         has_tok = bool(str(tg.get("botToken", "")).strip() or os.environ.get("TELEGRAM_BOT_TOKEN", "").strip())
         tg["configured"] = has_tok
         tg["autoGroupUpdates"] = (tg.get("autoGroupUpdates", True) is not False)
         tg["botToken"] = ""
+        tg.pop("webhookSecret", None)
+        if actor is not None and not is_adm:
+            tg["defaultChatId"] = ""
         out["telegram"] = tg
+    if actor is not None and not is_adm:
+        out["loginLogs"] = []
+        out["audit"] = []
     out["appVersion"] = APP_VERSION
     out["appUpdateTitle"] = APP_UPDATE_TITLE
     out["appUpdateNotes"] = APP_UPDATE_NOTES
@@ -812,8 +952,16 @@ def _get_current_user(data):
     uid = session.get("user_id")
     if not uid or not isinstance(data, dict):
         return None
+    sess_sv = session.get("sv")
     for u in data.get("users", []):
         if u.get("id") == uid and not u.get("blocked") and not u.get("pending"):
+            user_sv = int(u.get("sessionVer", 1) or 1)
+            if sess_sv is not None and int(sess_sv) != user_sv:
+                session.clear()
+                return None
+            if sess_sv is None and user_sv > 1:
+                session.clear()
+                return None
             return u
     return None
 
@@ -898,9 +1046,11 @@ def _preserve_secrets_on_put(existing, incoming, actor):
                 continue
             u_copy = dict(ex_u)
             if uid_k == actor_id and isinstance(in_u, dict):
-                for self_field in ("name", "designation", "plant", "responsibility", "mobile", "shift", "department", "avatar", "aiLang", "aiVoice"):
+                for self_field in ("name", "designation", "plant", "responsibility", "mobile", "shift", "department", "aiLang", "aiVoice"):
                     if self_field in in_u:
                         u_copy[self_field] = in_u[self_field]
+                if "avatar" in in_u and _is_valid_avatar_data(in_u.get("avatar")):
+                    u_copy["avatar"] = str(in_u.get("avatar") or "").strip()
                 in_line = str(in_u.get("line", "") or "").strip().lower()
                 if in_line in ("body", "door", "both"):
                     if actor.get("role") in ("admin", "manager") or not u_copy.get("line"):
@@ -908,7 +1058,16 @@ def _preserve_secrets_on_put(existing, incoming, actor):
             preserved_users.append(u_copy)
         incoming["users"] = preserved_users
 
-    # Preserve Telegram botToken if incoming is blank (unless Admin explicitly clears via /api/telegram/config)
+    # Preserve sessionVer on all users and validate avatar URLs
+    for u in (incoming.get("users") or []):
+        if isinstance(u, dict):
+            prev = ex_users.get(u.get("id"))
+            if prev and prev.get("sessionVer") and not u.get("sessionVer"):
+                u["sessionVer"] = prev["sessionVer"]
+            if "avatar" in u and not _is_valid_avatar_data(u.get("avatar")):
+                u["avatar"] = prev.get("avatar", "") if prev else ""
+
+    # Preserve Telegram botToken & webhookSecret
     ex_tg = existing.get("telegram") if isinstance(existing.get("telegram"), dict) else {}
     in_tg = incoming.get("telegram") if isinstance(incoming.get("telegram"), dict) else {}
     if actor and actor.get("role") != "admin":
@@ -916,6 +1075,8 @@ def _preserve_secrets_on_put(existing, incoming, actor):
     else:
         if not str(in_tg.get("botToken", "")).strip() and ex_tg.get("botToken"):
             in_tg["botToken"] = ex_tg["botToken"]
+        if ex_tg.get("webhookSecret") and not str(in_tg.get("webhookSecret", "")).strip():
+            in_tg["webhookSecret"] = ex_tg["webhookSecret"]
         in_tg.pop("configured", None)
         if "autoGroupUpdates" not in in_tg:
             in_tg["autoGroupUpdates"] = (ex_tg.get("autoGroupUpdates", True) is not False)
@@ -943,9 +1104,83 @@ def _preserve_secrets_on_put(existing, incoming, actor):
         kept_key = str(in_ai.get("geminiApiKey", "")).strip() or str(ex_ai.get("geminiApiKey", "")).strip()
         incoming["ai"] = {"geminiApiKey": kept_key}
 
-    # Non-admins cannot alter role hierarchy
-    if actor and actor.get("role") != "admin" and isinstance(existing.get("roles"), list):
-        incoming["roles"] = existing["roles"]
+    # Strict Server-Side RBAC for non-admin PUT /api/doc payloads
+    if actor and actor.get("role") != "admin":
+        is_mod_del = _user_has_perm(existing, actor, "modifyDelete")
+        can_reg_lot = _user_has_perm(existing, actor, "registerLots")
+        can_target = _user_has_perm(existing, actor, "assignTargets")
+        can_submit = _user_has_perm(existing, actor, "submitReports")
+        can_verify = _user_has_perm(existing, actor, "verifyReports")
+
+        # Admin-only keys: roles, features, customFields, loginLogs
+        for adm_key in ("roles", "features", "customFields", "loginLogs"):
+            if adm_key in existing:
+                incoming[adm_key] = existing[adm_key]
+
+        # Audit log is strictly append-only for non-admins (prevent wiping audit trail)
+        ex_aud = existing.get("audit") if isinstance(existing.get("audit"), list) else []
+        in_aud = incoming.get("audit") if isinstance(incoming.get("audit"), list) else []
+        ex_aud_ids = {a.get("id") for a in ex_aud if isinstance(a, dict) and a.get("id")}
+        new_aud = [a for a in in_aud if isinstance(a, dict) and a.get("id") and a.get("id") not in ex_aud_ids]
+        incoming["audit"] = (new_aud[:10] + ex_aud)[:350]
+
+        # Buffer stock: only modifyDelete
+        if not is_mod_del and "bufferStock" in existing:
+            incoming["bufferStock"] = existing["bufferStock"]
+
+        # Targets: only assignTargets or modifyDelete
+        if not (can_target or is_mod_del):
+            incoming["targets"] = existing.get("targets", [])
+        elif not is_mod_del:
+            ex_t = existing.get("targets") if isinstance(existing.get("targets"), list) else []
+            in_t = incoming.get("targets") if isinstance(incoming.get("targets"), list) else []
+            ex_t_ids = {t.get("id") for t in ex_t if isinstance(t, dict) and t.get("id")}
+            new_t = [t for t in in_t if isinstance(t, dict) and t.get("id") and t.get("id") not in ex_t_ids]
+            incoming["targets"] = new_t + ex_t
+
+        # Lots: registerLots can add new lots; only modifyDelete can edit/delete existing lots
+        if not is_mod_del:
+            ex_l = existing.get("lots") if isinstance(existing.get("lots"), list) else []
+            if can_reg_lot:
+                in_l = incoming.get("lots") if isinstance(incoming.get("lots"), list) else []
+                ex_l_ids = {l.get("id") for l in ex_l if isinstance(l, dict) and l.get("id")}
+                new_l = [l for l in in_l if isinstance(l, dict) and l.get("id") and l.get("id") not in ex_l_ids]
+                incoming["lots"] = new_l + ex_l
+            else:
+                incoming["lots"] = ex_l
+
+        # Submissions & ExtraProductions: only modifyDelete can delete/modify existing entries
+        if not is_mod_del:
+            ex_s = existing.get("submissions") if isinstance(existing.get("submissions"), list) else []
+            in_s = incoming.get("submissions") if isinstance(incoming.get("submissions"), list) else []
+            in_s_map = {s.get("id"): s for s in in_s if isinstance(s, dict) and s.get("id")}
+            kept_s = []
+            for es in ex_s:
+                if not isinstance(es, dict):
+                    continue
+                es_copy = dict(es)
+                if can_verify and es_copy.get("id") in in_s_map:
+                    ins = in_s_map[es_copy.get("id")]
+                    if ins.get("verified") is True and not es_copy.get("verified"):
+                        es_copy["verified"] = True
+                        es_copy["verifiedBy"] = actor.get("name", "")
+                        es_copy["verifiedAt"] = ins.get("verifiedAt") or now_ist().strftime("%d/%m/%Y, %I:%M:%S %p")
+                kept_s.append(es_copy)
+            if can_submit:
+                ex_s_ids = {s.get("id") for s in ex_s if isinstance(s, dict) and s.get("id")}
+                new_s = [s for s in in_s if isinstance(s, dict) and s.get("id") and s.get("id") not in ex_s_ids]
+                incoming["submissions"] = new_s + kept_s
+            else:
+                incoming["submissions"] = kept_s
+
+            ex_ep = existing.get("extraProductions") if isinstance(existing.get("extraProductions"), list) else []
+            if can_submit:
+                in_ep = incoming.get("extraProductions") if isinstance(incoming.get("extraProductions"), list) else []
+                ex_ep_ids = {x.get("id") for x in ex_ep if isinstance(x, dict) and x.get("id")}
+                new_ep = [x for x in in_ep if isinstance(x, dict) and x.get("id") and x.get("id") not in ex_ep_ids]
+                incoming["extraProductions"] = new_ep + ex_ep
+            else:
+                incoming["extraProductions"] = ex_ep
 
     return incoming
 
@@ -963,10 +1198,59 @@ def _merge_concurrent_lists(existing, incoming, list_keys):
             incoming[key] = extras + in_list
 
 
+@app.before_request
+def enforce_same_origin_csrf():
+    """Block cross-origin CSRF on all state-changing /api/* routes (exempting Telegram webhook)."""
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return None
+    if not request.path.startswith("/api/") or request.path == "/api/telegram/webhook":
+        return None
+    expected_host = (request.headers.get("X-Forwarded-Host") or request.host or "").split(",")[0].strip().lower()
+    origin = str(request.headers.get("Origin", "") or "").strip()
+    referer = str(request.headers.get("Referer", "") or "").strip()
+    if origin and origin.lower() != "null":
+        orig_host = (urlparse(origin).netloc or "").strip().lower()
+        if orig_host and expected_host and orig_host != expected_host:
+            return jsonify({"error": "Cross-origin request blocked."}), 403
+    elif referer:
+        ref_host = (urlparse(referer).netloc or "").strip().lower()
+        if ref_host and expected_host and ref_host != expected_host:
+            return jsonify({"error": "Cross-origin referer blocked."}), 403
+    return None
+
+
 @app.after_request
 def add_headers(response):
     if request.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "geolocation=(self), microphone=(self), camera=(self), payment=(), usb=()")
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com data:; "
+        "img-src 'self' data: blob:; "
+        "media-src 'self' blob: mediastream:; "
+        "connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com; "
+        "worker-src 'self' blob:; "
+        "frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    )
+    if _is_https_request():
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        try:
+            cookies = response.headers.getlist("Set-Cookie")
+            if cookies:
+                del response.headers["Set-Cookie"]
+                for ck in cookies:
+                    if "secure" not in ck.lower():
+                        ck = ck + "; Secure"
+                    response.headers.add("Set-Cookie", ck)
+        except Exception:
+            pass
     return response
 
 
@@ -1021,14 +1305,12 @@ def icon_file():
 
 @app.route("/api/health", methods=["GET"])
 def api_health():
-    _, current_v, updated_at = get_doc("ppc/state")
-    backup_count = len(os.listdir(BACKUP_DIR)) if os.path.exists(BACKUP_DIR) else 0
-    return jsonify({
-        "status": "ok",
-        "version": current_v,
-        "updated_at": updated_at,
-        "backups": backup_count
-    })
+    data, current_v, updated_at = get_doc("ppc/state")
+    actor = _get_current_user(data) if isinstance(data, dict) else None
+    if actor and actor.get("role") == "admin":
+        backup_count = len(os.listdir(BACKUP_DIR)) if os.path.exists(BACKUP_DIR) else 0
+        return jsonify({"status": "ok", "version": current_v, "updated_at": updated_at, "backups": backup_count})
+    return jsonify({"status": "ok"})
 
 
 @app.route("/api/public/roles", methods=["GET"])
@@ -1067,23 +1349,37 @@ def api_auth_me():
 @app.route("/api/auth/login", methods=["POST"])
 def api_auth_login():
     body = request.get_json(silent=True) or {}
-    login_id = str(body.get("loginId", "")).strip().lower()
-    pin = str(body.get("pin", "")).strip()
+    login_id = str(body.get("loginId", "")).strip().lower()[:60]
+    pin = str(body.get("pin", "")).strip()[:80]
     device = str(body.get("device", "Web")).strip()[:30]
     if not login_id or not pin:
         return jsonify({"error": "Enter User ID and Password."}), 400
 
+    ip = _client_ip()
+    rk_pair = f"login:{ip}:{login_id}"
+    rk_ip = f"login_ip:{ip}"
+    ok_pair, wait_pair = _rate_limit_check(rk_pair, max_attempts=5, window_sec=900, lock_sec=900)
+    ok_ip, wait_ip = _rate_limit_check(rk_ip, max_attempts=25, window_sec=900, lock_sec=900)
+    if not ok_pair or not ok_ip:
+        wait_m = max(1, (max(wait_pair, wait_ip) + 59) // 60)
+        return jsonify({"error": f"Too many failed login attempts. Try again in {wait_m} minute(s)."}), 429
+
     data, _, _ = get_or_init_state()
     user = next((u for u in data.get("users", []) if str(u.get("loginId", "")).strip().lower() == login_id), None)
     if not user or not _verify_user_pin(user, pin):
+        _rate_limit_hit(rk_pair, max_attempts=5, window_sec=900, lock_sec=900)
+        _rate_limit_hit(rk_ip, max_attempts=25, window_sec=900, lock_sec=900)
         return jsonify({"error": "Invalid User ID or Password."}), 401
     if user.get("pending"):
         return jsonify({"error": "Account is pending Admin/Manager approval."}), 403
     if user.get("blocked"):
         return jsonify({"error": "Account disabled."}), 403
 
+    _rate_limit_clear(rk_pair)
     now_str = now_ist().strftime("%d/%m/%Y, %I:%M:%S %p")
     user["lastLogin"] = now_str
+    user_sv = int(user.get("sessionVer", 1) or 1)
+    user["sessionVer"] = user_sv
     logs = data.get("loginLogs") if isinstance(data.get("loginLogs"), list) else []
     logs.insert(0, {
         "id": f"lg_{int(time.time()*1000)}",
@@ -1098,9 +1394,11 @@ def api_auth_login():
     data["loginLogs"] = logs[:100]
     new_v, _ = save_doc("ppc/state", data)
 
+    session.clear()
     session.permanent = True
     session["user_id"] = user.get("id")
     session["role"] = user.get("role")
+    session["sv"] = user_sv
     return jsonify({"ok": True, "user": _sanitize_user(user), "v": new_v})
 
 
@@ -1118,6 +1416,15 @@ def api_reg_otp_send():
     mobile = clean_phone(body.get("mobile", ""))
     if not login_id or len(mobile) < 10:
         return jsonify({"error": "Enter valid User ID and 10-digit Mobile No."}), 400
+
+    ip = _client_ip()
+    ok_r, wait_r = _rate_limit_check(f"regotp:{ip}:{login_id}", max_attempts=3, window_sec=600, lock_sec=600)
+    ok_rip, wait_rip = _rate_limit_check(f"regotp_ip:{ip}", max_attempts=10, window_sec=600, lock_sec=600)
+    if not ok_r or not ok_rip:
+        wait_m = max(1, (max(wait_r, wait_rip) + 59) // 60)
+        return jsonify({"error": f"Too many OTP requests. Wait {wait_m} minute(s) and try again."}), 429
+    _rate_limit_hit(f"regotp:{ip}:{login_id}", max_attempts=3, window_sec=600, lock_sec=600)
+    _rate_limit_hit(f"regotp_ip:{ip}", max_attempts=10, window_sec=600, lock_sec=600)
 
     data, _, _ = get_or_init_state()
     if any(str(u.get("loginId", "")).strip().lower() == login_id for u in data.get("users", [])):
@@ -1172,7 +1479,7 @@ def api_reg_otp_verify():
     mob10 = mobile[-10:]
     with get_conn() as conn:
         row = conn.execute(
-            "SELECT mobile, code, expires_at FROM reg_otps WHERE login_id = ?", (login_id,)
+            "SELECT mobile, code, expires_at, attempts FROM reg_otps WHERE login_id = ?", (login_id,)
         ).fetchone()
         if not row:
             return jsonify({"error": "No active OTP found. Tap Send OTP first."}), 400
@@ -1182,8 +1489,15 @@ def api_reg_otp_verify():
             return jsonify({"error": "OTP expired. Tap Resend OTP."}), 400
         if row[0] != mob10:
             return jsonify({"error": "Mobile number changed. Tap Resend OTP."}), 400
-        if row[1] != otp:
-            return jsonify({"error": "Incorrect OTP. Please check Telegram and try again."}), 400
+        if not hmac.compare_digest(str(row[1]), otp):
+            tries = int(row[3] or 0) + 1
+            if tries >= 5:
+                conn.execute("DELETE FROM reg_otps WHERE login_id = ?", (login_id,))
+                conn.commit()
+                return jsonify({"error": "Too many incorrect OTP attempts. Request a new OTP."}), 429
+            conn.execute("UPDATE reg_otps SET attempts = ? WHERE login_id = ?", (tries, login_id))
+            conn.commit()
+            return jsonify({"error": f"Incorrect OTP ({5 - tries} attempts left)."}), 400
         conn.execute("UPDATE reg_otps SET verified = 1 WHERE login_id = ?", (login_id,))
         conn.commit()
     return jsonify({"ok": True, "verified": True})
@@ -1314,6 +1628,8 @@ def api_auth_change_password():
         return jsonify({"error": "Current password is incorrect."}), 400
 
     _set_user_pin(target, new_pin)
+    if is_self:
+        session["sv"] = int(target.get("sessionVer", 1) or 1)
     data.setdefault("audit", []).insert(0, {
         "id": f"pwd_{int(time.time()*1000)}",
         "at": now_ist().strftime("%d/%m/%Y, %I:%M:%S %p"),
@@ -1432,6 +1748,8 @@ def api_update_member(member_id):
     target["mobile"] = mob
     if new_pin:
         _set_user_pin(target, new_pin)
+        if is_self:
+            session["sv"] = int(target.get("sessionVer", 1) or 1)
     target["role"] = new_role
     target["blocked"] = new_blocked
     target["department"] = new_dept
@@ -1494,7 +1812,7 @@ def api_data():
         return jsonify({"v": 0, "authenticated": False, "docs": {"ppc/state": public_doc}})
     if client_v == current_v:
         return jsonify({"v": current_v, "authenticated": True})
-    return jsonify({"v": current_v, "authenticated": True, "docs": {"ppc/state": _sanitize_state(data)}})
+    return jsonify({"v": current_v, "authenticated": True, "docs": {"ppc/state": _sanitize_state(data, actor=actor)}})
 
 
 @app.route("/api/doc", methods=["PUT"])
@@ -1639,6 +1957,15 @@ def api_otp_request():
     if not login_id or not name or len(mobile) < 10:
         return jsonify({"error": "Enter User ID, Full Name, and 10-digit Mobile No."}), 400
 
+    ip = _client_ip()
+    ok_o, wait_o = _rate_limit_check(f"otpreq:{ip}:{login_id}", max_attempts=3, window_sec=600, lock_sec=600)
+    ok_oip, wait_oip = _rate_limit_check(f"otpreq_ip:{ip}", max_attempts=10, window_sec=600, lock_sec=600)
+    if not ok_o or not ok_oip:
+        wait_m = max(1, (max(wait_o, wait_oip) + 59) // 60)
+        return jsonify({"error": f"Too many OTP requests. Wait {wait_m} minute(s) and try again."}), 429
+    _rate_limit_hit(f"otpreq:{ip}:{login_id}", max_attempts=3, window_sec=600, lock_sec=600)
+    _rate_limit_hit(f"otpreq_ip:{ip}", max_attempts=10, window_sec=600, lock_sec=600)
+
     data, _, _ = get_or_init_state()
     users = (data or {}).get("users", [])
     user = next((u for u in users if str(u.get("loginId", "")).strip().lower() == login_id), None)
@@ -1735,7 +2062,7 @@ def api_otp_verify():
     now_ts = int(time.time())
     with get_conn() as conn:
         row = conn.execute(
-            "SELECT code, expires_at FROM otps WHERE login_id = ?", (login_id,)
+            "SELECT code, expires_at, attempts FROM otps WHERE login_id = ?", (login_id,)
         ).fetchone()
         if not row:
             return jsonify({"error": "No active OTP found. Request a new OTP."}), 400
@@ -1743,8 +2070,15 @@ def api_otp_verify():
             conn.execute("DELETE FROM otps WHERE login_id = ?", (login_id,))
             conn.commit()
             return jsonify({"error": "OTP expired. Please request a new OTP."}), 400
-        if row[0] != otp:
-            return jsonify({"error": "Incorrect OTP. Please check Telegram and try again."}), 400
+        if not hmac.compare_digest(str(row[0]), otp):
+            tries = int(row[2] or 0) + 1
+            if tries >= 5:
+                conn.execute("DELETE FROM otps WHERE login_id = ?", (login_id,))
+                conn.commit()
+                return jsonify({"error": "Too many incorrect OTP attempts. Request a new OTP."}), 429
+            conn.execute("UPDATE otps SET attempts = ? WHERE login_id = ?", (tries, login_id))
+            conn.commit()
+            return jsonify({"error": f"Incorrect OTP ({5 - tries} attempts left)."}), 400
         conn.execute("DELETE FROM otps WHERE login_id = ?", (login_id,))
         conn.commit()
 
@@ -2068,9 +2402,27 @@ def _tg_check_rate_limit(user_id):
         return True
 
 
+def _get_telegram_webhook_secret(data=None):
+    env_sec = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
+    if env_sec:
+        return env_sec
+    if data is None:
+        data, _, _ = get_doc("ppc/state")
+    if isinstance(data, dict) and isinstance(data.get("telegram"), dict):
+        return str(data["telegram"].get("webhookSecret", "") or "").strip()
+    return ""
+
+
 @app.route("/api/telegram/webhook", methods=["POST"])
 def api_telegram_webhook():
-    """Instant Telegram Webhook: links a member's private chat_id as soon as they tap Start."""
+    """Instant Telegram Webhook: verified via secret token; never overwrites an already-linked user's chat ID."""
+    data, _, _ = get_or_init_state()
+    expected_secret = _get_telegram_webhook_secret(data)
+    if expected_secret:
+        got_secret = str(request.headers.get("X-Telegram-Bot-Api-Secret-Token", "") or "").strip()
+        if not got_secret or not hmac.compare_digest(expected_secret, got_secret):
+            return jsonify({"error": "Invalid webhook secret."}), 403
+
     upd = request.get_json(silent=True) or {}
     msg = upd.get("message") or {}
     chat = msg.get("chat") or {}
@@ -2090,28 +2442,38 @@ def api_telegram_webhook():
         lid = low
 
     if lid:
-        save_tg_link(lid, cid)
-        data, _, _ = get_or_init_state()
-        matched_user = None
-        for u in data.get("users", []):
-            if str(u.get("loginId", "")).strip().lower() == lid:
-                u["telegramChatId"] = cid
-                matched_user = u
-                save_doc("ppc/state", data)
-                break
-        if token:
-            if matched_user:
+        matched_user = next(
+            (u for u in data.get("users", []) if str(u.get("loginId", "")).strip().lower() == lid),
+            None,
+        )
+        if matched_user:
+            existing_cid = str(matched_user.get("telegramChatId", "") or "").strip()
+            if _is_private_chat_id(existing_cid) and existing_cid != cid:
+                if token:
+                    _send_telegram_async(
+                        token,
+                        cid,
+                        f"Account '{lid}' is already linked to another Telegram chat. Contact Admin to update it.",
+                    )
+                return jsonify({"ok": True, "linked": False})
+            matched_user["telegramChatId"] = cid
+            save_tg_link(lid, cid)
+            save_doc("ppc/state", data)
+            if token:
                 _send_telegram_async(
                     token,
                     cid,
                     f"✅ Linked! Hello {matched_user.get('name', lid)}, you will receive approvals & OTPs here.",
                 )
-            else:
-                _send_telegram_async(
-                    token,
-                    cid,
-                    f"✅ Chat linked for User ID '{lid}'. Now submit your registration in the app to receive your approval message here.",
-                )
+            return jsonify({"ok": True, "linked": lid})
+
+        save_tg_link(lid, cid)
+        if token:
+            _send_telegram_async(
+                token,
+                cid,
+                f"✅ Chat linked for User ID '{lid}'. Now submit your registration in the app to receive your approval message here.",
+            )
         return jsonify({"ok": True, "linked": lid})
 
     if token and low == "/start":
@@ -2135,26 +2497,33 @@ def api_telegram_set_webhook():
         token, _ = _get_telegram_config()
     if not token:
         return jsonify({"error": "Save Bot Token first."}), 400
+    tg_cfg = data.setdefault("telegram", {})
+    wh_secret = str(tg_cfg.get("webhookSecret", "") or "").strip() or os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
+    if not wh_secret:
+        wh_secret = secrets.token_hex(24)
+        tg_cfg["webhookSecret"] = wh_secret
+        save_doc("ppc/state", data)
     host = request.host_url.rstrip("/")
     if host.startswith("http://"):
         host = "https://" + host[len("http://"):]
     webhook_url = f"{host}/api/telegram/webhook"
     url = f"https://api.telegram.org/bot{token}/setWebhook"
+    wh_payload = {"url": webhook_url, "secret_token": wh_secret}
     try:
         if _TG_SESSION is not None:
-            resp = _TG_SESSION.post(url, json={"url": webhook_url}, timeout=8)
+            resp = _TG_SESSION.post(url, json=wh_payload, timeout=8)
             res = resp.json() if resp.ok else {"ok": False, "description": f"HTTP {resp.status_code}"}
         else:
             req = urllib.request.Request(
                 url,
-                data=json.dumps({"url": webhook_url}).encode("utf-8"),
+                data=json.dumps(wh_payload).encode("utf-8"),
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=8) as r:
                 res = json.loads(r.read().decode("utf-8"))
         if res.get("ok"):
-            return jsonify({"ok": True, "webhookUrl": webhook_url})
+            return jsonify({"ok": True, "webhookUrl": webhook_url, "secretProtected": True})
         return jsonify({"error": res.get("description", "Failed to set webhook.")}), 502
     except Exception as e:
         return jsonify({"error": str(e)}), 502
@@ -5287,8 +5656,8 @@ def api_attendance_export_csv():
                 else:
                     cells.append("Pending")
         writer.writerow(
-            [st_u["staff_name"], st_u["login_id"], st_u["role"], st_u["department"]]
-            + cells
+            [_csv_safe(st_u["staff_name"]), _csv_safe(st_u["login_id"]), _csv_safe(st_u["role"]), _csv_safe(st_u["department"])]
+            + [_csv_safe(c) for c in cells]
             + [cnt_p, cnt_l, cnt_hd, cnt_ol, cnt_ab, cnt_ov]
         )
 
@@ -7424,7 +7793,7 @@ def api_backup():
         return jsonify({"error": "Only Admin can download full database backup."}), 403
     today = now_ist().strftime("%Y-%m-%d")
     return Response(
-        json.dumps(_sanitize_state(data), indent=2),
+        json.dumps(_sanitize_state(data, actor=actor), indent=2),
         mimetype="application/json",
         headers={"Content-Disposition": f"attachment; filename=triveni-ppc-backup-{today}-v{current_v}.json"},
     )

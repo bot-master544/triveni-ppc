@@ -4196,7 +4196,11 @@ function resetSessionState(nextAuthMode="choice"){
   state.leaveDeptFilter = "";
   state.ntDeptFilter = "";
   _initialSyncDone = false;
-  try{ localStorage.removeItem("triveni.ppc.session"); }catch(e){}
+  try{
+    localStorage.removeItem("triveni.ppc.session");
+    localStorage.removeItem(LS_KEY);
+    localStorage.removeItem(ACTIVE_MOD_LS_KEY);
+  }catch(e){}
 }
 
 function syncFromServer(forceFull){
@@ -4512,7 +4516,8 @@ function formatElapsedTime(createdTs, status){
 }
 
 function openPhotoLightbox(src, title="Photo"){
-  if(!src) return;
+  const sUrl = String(src || "").trim();
+  if(!sUrl || !(/^(?:\/uploads\/|data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$)/i.test(sUrl))) return;
   const old = document.querySelector(".photo-lightbox");
   if(old) old.remove();
   const bg = document.createElement("div");
@@ -4522,7 +4527,7 @@ function openPhotoLightbox(src, title="Photo"){
       <span>${esc(title)}</span>
       <button type="button" class="sm" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.3)" id="lbClose">✕ Close</button>
     </div>
-    <img src="${esc(src)}" alt="${esc(title)}">`;
+    <img src="${esc(sUrl)}" alt="${esc(title)}">`;
   document.body.appendChild(bg);
   const close = () => bg.remove();
   bg.querySelector("#lbClose").onclick = close;
@@ -5673,7 +5678,7 @@ function downloadLotRegisterCsv(){
     "MC Done Body","MC Done Door","MC Rem Body","MC Rem Door",
     "Fab Done Body","Fab Done Door","Fab Avail Body","Fab Avail Door","Status"
   ];
-  const escCsv = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const escCsv = v => { let s = String(v ?? ""); if(/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
   const rows = activeLots.map((l, i) => {
     const mc = mcLotStats(l, null);
     const fb = fabLotStats(l, null);
@@ -5701,10 +5706,11 @@ function downloadLotRegisterCsv(){
 /* Main Shell */
 function avatarHtml(u, cls=""){
   const init = (String((u && u.name) || "?").trim()[0] || "?").toUpperCase();
-  if(u && u.avatar && String(u.avatar).startsWith("data:image/")){
-    return `<span class="avatar ${cls}"><img src="${u.avatar}" alt="${esc(u.name || "")}"></span>`;
+  const av = u && u.avatar ? String(u.avatar).trim() : "";
+  if(av && /^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(av)){
+    return `<span class="avatar ${esc(cls)}"><img src="${esc(av)}" alt="${esc(u.name || "")}"></span>`;
   }
-  return `<span class="avatar ${cls}">${esc(init)}</span>`;
+  return `<span class="avatar ${esc(cls)}">${esc(init)}</span>`;
 }
 
 function compressProfileImage(file, cb){
@@ -9733,7 +9739,7 @@ function renderMatrixTableHtml(mx){
 
 function downloadMatrixReportCsv(mode){
   const mx = buildMatrixReportData(mode, state.reportShop || "mc", state.reportMetric || "body");
-  const escCsv = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const escCsv = v => { let s = String(v ?? ""); if(/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
   const h1 = ["Sr. No.", "Lot No.", "Model", "Qty", "Start Date", "Pending Qty", "End Date"];
   mx.dates.forEach(dt => {
     h1.push(`${fmtDMYDash(dt)} (Shift A)`);
