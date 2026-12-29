@@ -500,7 +500,7 @@ button.teal:hover{background:var(--teal-dark)}
 
 /* Modal */
 .modal-bg{position:fixed;inset:0;background:rgba(12,28,44,.52);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:14px;z-index:90;animation:fadeIn .15s ease}
-.modal-box{background:#fff;border-radius:16px;max-width:460px;width:100%;padding:16px;box-shadow:0 20px 44px rgba(0,0,0,.25);animation:modalPop .18s ease}
+.modal-box{background:#fff;border-radius:16px;max-width:460px;width:100%;max-height:88vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px;box-shadow:0 20px 44px rgba(0,0,0,.25);animation:modalPop .18s ease}
 
 @media print{.no-print{display:none!important}body{background:#fff}.card{box-shadow:none;border-color:#bbb}}
 
@@ -8310,7 +8310,7 @@ function renderMembersTab(el){
           ${pendingUsers.map(u => `
             <div class="item-row">
               <div class="item-main">
-                <div class="item-title">${esc(u.name)} <span class="pill warn">${esc(u.role.toUpperCase())}</span></div>
+                <div class="item-title">${esc(u.name)} <span class="pill warn">${esc(String(u.role || "").toUpperCase())}</span></div>
                 <div class="item-meta">ID: <b>${esc(u.loginId)}</b> · Dept: <b>${esc(staffDepartmentLabel(u))}</b> · Mobile: <b>${esc(u.mobile || "—")}</b> · Shop: ${esc(shopNameByKey(u.shop))}</div>
               </div>
               <div class="item-right">
@@ -8353,7 +8353,7 @@ function renderMembersTab(el){
             <div class="item-row">
               ${avatarHtml(u, "sm")}
               <div class="item-main">
-                <div class="item-title">${esc(u.name)} <span class="pill">${esc(u.role.toUpperCase())}</span> <span class="pill ${isMaintenanceUser(u)?"warn":"teal"}">${esc(staffDepartmentLabel(u))}</span> ${u.id===state.user.id?`<span class="pill teal">You</span>`:""} ${u.blocked?`<span class="pill bad">Blocked</span>`:""}</div>
+                <div class="item-title">${esc(u.name)} <span class="pill">${esc(String(u.role || "").toUpperCase())}</span> <span class="pill ${isMaintenanceUser(u)?"warn":"teal"}">${esc(staffDepartmentLabel(u))}</span> ${u.id===state.user.id?`<span class="pill teal">You</span>`:""} ${u.blocked?`<span class="pill bad">Blocked</span>`:""}</div>
                 <div class="item-meta">
                   ${canSeeId ? `ID: <b>${esc(u.loginId)}</b> · ` : ""}Shop: <b>${esc(shopNameByKey(u.shop))}</b> · <b>${esc(lineLabel(u.line))}</b> · ${u.designation ? `<b>${esc(u.designation)}</b> · ` : ""}${u.plant ? `Plant: <b>${esc(u.plant)}</b> · ` : ""}${u.mobile ? `Mob: <b>${esc(u.mobile)}</b> · ` : ""}${esc(u.responsibility || "—")}${isAdmin() && u.lastLogin ? ` · Last Login: ${esc(u.lastLogin)}` : ""}
                 </div>
@@ -8517,19 +8517,30 @@ function renderMembersTab(el){
     const u = state.users.find(x => x.id === b.dataset.edmb);
     if(!u || (!isAdmin() && u.role === "admin")) return;
     const selfAdmin = u.id === state.user.id;
-    const bg = document.createElement("div");
-    bg.className = "modal-bg no-print";
-    bg.innerHTML = `
-      <div class="modal-box">
-        <div class="card-hd"><h2>Admin Modify Member</h2><button class="sm" id="umX">✕</button></div>
+    const curD = staffDepartmentLabel(u);
+    const deptOpts = STAFF_DEPARTMENTS.includes(curD) ? STAFF_DEPARTMENTS : [curD, ...STAFF_DEPARTMENTS];
+    const roleOpts = isAdmin() ? ensureRoles(state.roles) : ensureRoles(state.roles).filter(r => r.key !== "admin");
+
+    openSlideSheet({
+      title: `Modify Member`,
+      subtitle: `${u.name} • ID: ${u.loginId}`,
+      badgeHtml: `<span class="pill ${isMaintenanceUser(u) ? "warn" : "teal"}">${esc(curD)}</span>`,
+      bodyHtml: `
         <div class="form-grid">
-          <label>Name<input id="umName" value="${esc(u.name)}"></label>
-          <label>Mobile No.<input type="tel" inputmode="numeric" id="umMobile" maxlength="15" value="${esc(u.mobile||"")}" placeholder="10-digit mobile"></label>
-          <label>Login User ID<input id="umLoginId" autocapitalize="none" spellcheck="false" value="${esc(u.loginId)}"></label>
-          <label>New Password (optional)<input id="umPin" type="password" value="" placeholder="Leave blank to keep"></label>
+          <label>Full Name *
+            <input id="umName" value="${esc(u.name)}" placeholder="Full Name">
+          </label>
+          <label>Login User ID *
+            <input id="umLoginId" autocapitalize="none" spellcheck="false" value="${esc(u.loginId)}" placeholder="User ID">
+          </label>
+          <label class="span2">Department *
+            <select id="umDept">
+              ${deptOpts.map(d => `<option value="${esc(d)}"${curD===d?" selected":""}>${esc(d)}</option>`).join("")}
+            </select>
+          </label>
           <label>Role
             <select id="umRole" ${selfAdmin?"disabled":""}>
-              ${(isAdmin() ? ensureRoles(state.roles) : ensureRoles(state.roles).filter(r => r.key !== "admin")).map(r => `<option value="${esc(r.key)}"${u.role===r.key?" selected":""}>${esc(r.name)} (L${r.level})</option>`).join("")}
+              ${roleOpts.map(r => `<option value="${esc(r.key)}"${u.role===r.key?" selected":""}>${esc(r.name)} (L${r.level})</option>`).join("")}
             </select>
           </label>
           <label>Status
@@ -8538,16 +8549,7 @@ function renderMembersTab(el){
               <option value="1"${u.blocked?" selected":""}>Blocked</option>
             </select>
           </label>
-          <label>Department
-            <select id="umDept">
-              ${(() => {
-                const curD = staffDepartmentLabel(u);
-                const opts = STAFF_DEPARTMENTS.includes(curD) ? STAFF_DEPARTMENTS : [curD, ...STAFF_DEPARTMENTS];
-                return opts.map(d => `<option value="${esc(d)}"${curD===d?" selected":""}>${esc(d)}</option>`).join("");
-              })()}
-            </select>
-          </label>
-          <label>Shop
+          <label>Shop Access
             <select id="umShop"><option value="all"${(!u.shop||u.shop==="all")?" selected":""}>All Shops</option>${SHOPS.map(s=>`<option value="${s.key}"${u.shop===s.key?" selected":""}>${esc(s.name)}</option>`).join("")}</select>
           </label>
           <label>Working Line
@@ -8558,46 +8560,129 @@ function renderMembersTab(el){
               <option value="both"${u.line==="both"?" selected":""}>Both Lines</option>
             </select>
           </label>
-          <label>Telegram Chat ID<input id="umTgId" inputmode="numeric" value="${esc(u.telegramChatId||"")}" placeholder="Optional"></label>
-          <label>Responsibility<input id="umResp" value="${esc(u.responsibility||"")}"></label>
+          <label>Designation
+            <input id="umDesig" value="${esc(u.designation||"")}" placeholder="e.g. Maintenance Tech">
+          </label>
+          <label>Mobile No.
+            <input type="tel" inputmode="numeric" id="umMobile" maxlength="15" value="${esc(u.mobile||"")}" placeholder="10-digit mobile">
+          </label>
+          <label>New Password (optional)
+            <input id="umPin" type="password" value="" placeholder="Leave blank to keep">
+          </label>
+          <label>Telegram Chat ID
+            <input id="umTgId" inputmode="numeric" value="${esc(u.telegramChatId||"")}" placeholder="Optional">
+          </label>
+          <label class="span2">Responsibility
+            <input id="umResp" value="${esc(u.responsibility||"")}" placeholder="Assigned duty">
+          </label>
         </div>
-        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
-          <button id="umCancel">Cancel</button>
-          <button class="teal" id="umSave">Save</button>
-        </div>
-      </div>`;
-    document.body.appendChild(bg);
-    const close = () => bg.remove();
-    bg.querySelector("#umX").onclick = close;
-    bg.querySelector("#umCancel").onclick = close;
-    bg.querySelector("#umSave").onclick = () => {
-      const nm = bg.querySelector("#umName").value.trim();
-      const mob = cleanPhone(bg.querySelector("#umMobile").value);
-      const lid = bg.querySelector("#umLoginId").value.trim().toLowerCase().replace(/\s+/g, "");
-      const pn = bg.querySelector("#umPin").value.trim();
-      if(!nm || !lid || (pn && pn.length < 4)){ notify("err", "Enter Name, User ID, and 4+ char Password."); return; }
-      if(state.users.some(x => x.id !== u.id && String(x.loginId || "").toLowerCase() === lid)){
-        notify("err", `User ID '${lid}' is already taken.`); return;
+        <div id="umErr" class="muted" style="color:var(--bad);margin-top:8px;font-weight:700"></div>`,
+      footerHtml: `
+        <button type="button" style="flex:1" id="umCancel">Cancel</button>
+        <button type="button" class="teal" style="flex:2" id="umSave">Save Changes</button>`,
+      onMount: (bg, close) => {
+        bg.querySelector("#umCancel").onclick = close;
+        const errEl = bg.querySelector("#umErr");
+        const saveBtn = bg.querySelector("#umSave");
+        saveBtn.onclick = () => {
+          errEl.textContent = "";
+          const nm = bg.querySelector("#umName").value.trim();
+          const mob = cleanPhone(bg.querySelector("#umMobile").value);
+          const lid = bg.querySelector("#umLoginId").value.trim().toLowerCase().replace(/\s+/g, "");
+          const pn = bg.querySelector("#umPin").value.trim();
+          const nextRole = bg.querySelector("#umRole").value;
+          const nextBlk = bg.querySelector("#umBlk").value === "1";
+          const nextDept = bg.querySelector("#umDept").value;
+          const nextShop = bg.querySelector("#umShop").value;
+          const nextLine = bg.querySelector("#umLine").value;
+          const nextDesig = bg.querySelector("#umDesig").value.trim();
+          const nextTg = bg.querySelector("#umTgId").value.trim();
+          const nextResp = bg.querySelector("#umResp").value.trim();
+
+          if(!nm || !lid){ errEl.textContent = "Enter Full Name and Login User ID."; return; }
+          if(pn && pn.length < 4){ errEl.textContent = "New Password must be at least 4 characters."; return; }
+          if(state.users.some(x => x.id !== u.id && String(x.loginId || "").toLowerCase() === lid)){
+            errEl.textContent = `User ID '${lid}' is already taken.`; return;
+          }
+
+          if(location.protocol !== "file:"){
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = btnSpinnerHtml("Saving...");
+            fetch(`/api/members/${encodeURIComponent(u.id)}`, {
+              method: "PUT",
+              headers: {"Content-Type": "application/json"},
+              body: JSON.stringify({
+                name: nm,
+                loginId: lid,
+                mobile: mob,
+                pin: pn,
+                role: nextRole,
+                blocked: nextBlk,
+                department: nextDept,
+                shop: nextShop,
+                line: nextLine,
+                designation: nextDesig,
+                telegramChatId: nextTg,
+                responsibility: nextResp
+              })
+            })
+              .then(r => r.json().then(j => ({ok: r.ok, j})))
+              .then(({ok, j}) => {
+                if(!ok){
+                  saveBtn.disabled = false;
+                  saveBtn.textContent = "Save Changes";
+                  errEl.textContent = (j && j.error) || "Could not update member.";
+                  return;
+                }
+                const updated = (j && j.user) ? j.user : {
+                  name: nm, loginId: lid, mobile: mob, role: nextRole, blocked: nextBlk,
+                  department: nextDept, shop: nextShop, line: nextLine,
+                  designation: nextDesig, telegramChatId: nextTg, responsibility: nextResp
+                };
+                Object.assign(u, updated);
+                if(state.user && state.user.id === u.id) Object.assign(state.user, updated);
+                if(j && typeof j.v === "number") state.serverVer = j.v;
+                state.complaintsLoaded = false;
+                state.attendanceLoaded = false;
+                state.leavesLoaded = false;
+                try{ localStorage.setItem(LS_KEY, JSON.stringify(buildPayload())); }catch(e){}
+                close();
+                fetchActiveModules();
+                render();
+                showSubmitPopup("Member Updated!", `${u.name} · ${staffDepartmentLabel(u)}`, `${roleLabel(u.role)} • ID: ${u.loginId}`);
+              })
+              .catch(() => {
+                saveBtn.disabled = false;
+                saveBtn.textContent = "Save Changes";
+                errEl.textContent = "Server unreachable. Check internet connection.";
+              });
+            return;
+          }
+
+          u.name = nm;
+          u.mobile = mob;
+          u.loginId = lid;
+          if(pn) u.pin = pn;
+          u.role = nextRole;
+          u.blocked = nextBlk;
+          u.department = nextDept;
+          u.shop = nextShop;
+          u.line = nextLine;
+          u.designation = nextDesig;
+          u.telegramChatId = nextTg;
+          u.responsibility = nextResp;
+          if(state.user && state.user.id === u.id) Object.assign(state.user, u);
+          state.complaintsLoaded = false;
+          state.attendanceLoaded = false;
+          state.leavesLoaded = false;
+          logAudit("Member Modified", nextDept, lid, `${nm} (${nextRole})`);
+          pushNotification("member", "Member Updated", `${nm} (${roleLabel(u.role)}) · ${staffDepartmentLabel(u)} · ${shopNameByKey(u.shop)}`);
+          close();
+          saveState(); render();
+          showSubmitPopup("Member Updated!", `${nm} · ${staffDepartmentLabel(u)}`, `${roleLabel(u.role)} • ID: ${lid}`);
+        };
       }
-      u.name = nm;
-      u.mobile = mob;
-      u.loginId = lid;
-      u.pin = pn;
-      u.role = bg.querySelector("#umRole").value;
-      u.blocked = bg.querySelector("#umBlk").value === "1";
-      if(bg.querySelector("#umDept")) u.department = bg.querySelector("#umDept").value;
-      if(bg.querySelector("#umShop")) u.shop = bg.querySelector("#umShop").value;
-      if(bg.querySelector("#umLine")) u.line = bg.querySelector("#umLine").value;
-      u.telegramChatId = (bg.querySelector("#umTgId") ? bg.querySelector("#umTgId").value.trim() : "");
-      u.responsibility = bg.querySelector("#umResp").value.trim();
-      state.complaintsLoaded = false;
-      state.attendanceLoaded = false;
-      state.leavesLoaded = false;
-      pushNotification("member", "Member Updated", `${nm} (${roleLabel(u.role)}) · ${staffDepartmentLabel(u)} · ${shopNameByKey(u.shop)}`);
-      close();
-      saveState(); render();
-      showSubmitPopup("Member Updated!", `${nm} (${u.role.toUpperCase()})`, `ID: ${lid}`);
-    };
+    });
   });
 }
 
