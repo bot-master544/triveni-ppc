@@ -2454,10 +2454,27 @@ input,select,textarea{min-width:0;max-width:100%}
 .face-status-bar.ok{color:var(--ok);border-color:rgba(16,185,129,.45);background:var(--ok-bg)}
 .face-status-bar.err{color:var(--bad);border-color:rgba(251,113,133,.45);background:var(--bad-bg)}
 
-@media print{
-  html,body{background:#fff!important;color:#111!important}
-  .card,.home-flow-card,.cmd-card{background:#fff!important;color:#111!important;border-color:#bbb!important;box-shadow:none!important}
+
+.greeting-strip{
+  background:linear-gradient(135deg,#0f2d4d 0%,#133b5c 62%,#0f766e 100%);
+  border:1px solid rgba(45,212,191,.28);border-radius:12px;
+  padding:11px 13px;margin-bottom:10px;box-shadow:var(--shadow);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
 }
+.greeting-title{font-size:15px;font-weight:800;color:#f8fafc;line-height:1.25}
+.greeting-sub{font-size:11.5px;color:#cbd5e1;margin-top:2px}
+.greeting-chip{
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.24);
+  color:#f8fafc;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;
+}
+.preview-kv-list{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.preview-kv-row{
+  display:flex;justify-content:space-between;gap:10px;padding:8px 10px;
+  border-radius:10px;background:var(--input);border:1px solid var(--line);font-size:12.5px;
+}
+.preview-kv-row span{color:var(--muted);font-weight:600}
+.preview-kv-row b{color:#f8fafc;text-align:right;word-break:break-word}
+body:not(.dark) .preview-kv-row b{color:#0c233c}
 
 </style>
 </head>
@@ -3135,6 +3152,75 @@ function fmtShortDate(iso){
   if(!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || "";
   const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   return `${parseInt(iso.slice(8,10), 10)} ${months[parseInt(iso.slice(5,7), 10) - 1] || ""}`;
+}
+
+
+function istGreetingMeta(){
+  const h = nowISTHour();
+  if(h >= 5 && h < 12) return {en:"Good Morning", hi:"सुप्रभात", shiftHint:"Shift A · Morning Ops"};
+  if(h >= 12 && h < 17) return {en:"Good Afternoon", hi:"नमस्कार", shiftHint:"Mid-Day · Production Check"};
+  if(h >= 17 && h < 21) return {en:"Good Evening", hi:"शुभ संध्या", shiftHint:"Shift B · Handover Window"};
+  return {en:"Good Night", hi:"शुभ रात्रि", shiftHint:"Night Ops · Low-Traffic Mode"};
+}
+
+function renderTimeGreetingHtml(){
+  if(!state.user) return "";
+  const g = istGreetingMeta();
+  const nm = state.user.name || state.user.loginId || "Member";
+  const dept = staffDepartmentLabel(state.user);
+  return `
+    <div class="greeting-strip">
+      <div style="min-width:0;flex:1">
+        <div class="greeting-title">${esc(g.en)}, ${esc(nm)} <span class="muted" style="font-size:12px;font-weight:600">· ${esc(g.hi)}</span></div>
+        <div class="greeting-sub">${esc(dept)} · ${esc(g.shiftHint)}</div>
+      </div>
+      <div class="greeting-chip">${esc(nowISTDateNice())}</div>
+    </div>`;
+}
+
+function openActionPreviewModal(opts){
+  const title = opts.title || "Preview & Confirm";
+  const subtitle = opts.subtitle || "Review details before submitting";
+  const confirmLabel = opts.confirmLabel || "Confirm & Submit";
+  const rows = Array.isArray(opts.rows) ? opts.rows : [];
+  const note = opts.note || "";
+  const photoSrc = opts.photoSrc || "";
+  const onConfirm = opts.onConfirm;
+
+  return openSlideSheet({
+    title,
+    subtitle,
+    badgeHtml: `<span class="pill teal">Preview</span>`,
+    bodyHtml: `
+      <div class="preview-kv-list">
+        ${rows.map(([k, v]) => `<div class="preview-kv-row"><span>${esc(k)}</span><b>${esc(v || "—")}</b></div>`).join("")}
+      </div>
+      ${note ? `<div class="detail-block"><small>Details / Note</small><p>${esc(note)}</p></div>` : ""}
+      ${photoSrc ? `<div class="detail-block"><small>Attached Photo Preview</small><img class="photo-prev-img" src="${esc(photoSrc)}" alt="Preview Photo"></div>` : ""}
+      <div class="muted" style="font-size:11.5px">Double-check values above. Tap <b>${esc(confirmLabel)}</b> to send.</div>
+    `,
+    footerHtml: `
+      <button type="button" style="flex:1" id="btnPrevBack">Edit / Back</button>
+      <button type="button" class="teal" style="flex:2" id="btnPrevConfirm">${esc(confirmLabel)}</button>
+    `,
+    onMount: (bg, close) => {
+      bg.querySelector("#btnPrevBack").onclick = close;
+      const cBtn = bg.querySelector("#btnPrevConfirm");
+      cBtn.onclick = () => {
+        cBtn.disabled = true;
+        cBtn.innerHTML = btnSpinnerHtml("Submitting...");
+        if(typeof onConfirm === "function"){
+          onConfirm(close, (errMsg) => {
+            cBtn.disabled = false;
+            cBtn.textContent = confirmLabel;
+            if(errMsg) notify("err", errMsg);
+          });
+        } else {
+          close();
+        }
+      };
+    }
+  });
 }
 
 function openSlideSheet(opts){
@@ -4626,6 +4712,16 @@ function requestHighAccuracyGps(){
   });
 }
 
+
+function formatOvertimeBadge(mins){
+  const m = Math.max(0, Number(mins || 0));
+  if(m <= 0) return "";
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  const txt = h > 0 ? `+${h}h ${r}m OT` : `+${r}m OT`;
+  return `<span class="pill warn" style="margin-left:4px">${esc(txt)}</span>`;
+}
+
 function attendanceStatusPillClass(st){
   if(st === "Present") return "ok";
   if(st === "Late") return "warn";
@@ -5370,8 +5466,8 @@ function loadState(){
       })
       .catch(() => syncFromServer(true));
   }
-  setInterval(() => { if(state.user) syncFromServer(false); }, 6000);
-  setInterval(() => { if(state.user && !document.hidden) fetchActiveModules(); }, 30000);
+  setInterval(() => { if(state.user && !document.hidden) syncFromServer(false); }, 15000);
+  setInterval(() => { if(state.user && !document.hidden) fetchActiveModules(); }, 60000);
   document.addEventListener("visibilitychange", () => {
     if(!document.hidden && state.user){
       syncFromServer(false);
@@ -5806,9 +5902,9 @@ function openMyProfileModal(){
         </label>
         <label>Shift
           <select id="mpShift">
-            <option value="A"${me.shift==="A"?" selected":""}>Shift A</option>
-            <option value="B"${me.shift==="B"?" selected":""}>Shift B</option>
-            <option value="AB"${(!me.shift || me.shift==="AB")?" selected":""}>Shift AB</option>
+            <option value="A"${me.shift==="A"?" selected":""}>Shift A (7:00 AM – 5:30 PM)</option>
+            <option value="B"${me.shift==="B"?" selected":""}>Shift B (2:00 PM – 12:30 AM)</option>
+            <option value="General"${(!me.shift || me.shift==="General" || me.shift==="AB")?" selected":""}>General Shift (8:00 AM – 5:30 PM)</option>
           </select>
         </label>
         <label>Department
@@ -7410,6 +7506,7 @@ function renderHomeTab(el){
         ${stages.map(s => {
           const isBn = s.key !== "mc" && (s.avB >= 100 || s.avD >= 100);
           return `
+    ${renderTimeGreetingHtml()}
             <div class="home-flow-row ${isBn ? "bottleneck" : ""}" data-go="${s.key}">
               <div class="home-flow-l">
                 ${modIconBadge(s.key, isBn ? "rose" : s.accent, 19)}
@@ -10570,6 +10667,14 @@ function renderAttendanceTab(el){
   const myStatusLabel = myRec ? (myRec.status === "Not Checked In" ? "Not Punched In" : myRec.status) : "Not Punched In";
 
   el.innerHTML = `
+    <div class="card" style="padding:10px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <span class="pill teal">${esc((myRec && myRec.shift) ? ("Shift " + myRec.shift) : ("Shift " + (state.user.shift || "General")))}${myRec && myRec.shift_timing ? " · " + esc(myRec.shift_timing) : ""}</span>
+        <span class="pill">15-Day A↔B Rotation</span>
+        ${myRec && myRec.overtime_minutes > 0 ? formatOvertimeBadge(myRec.overtime_minutes) : ""}
+      </div>
+      ${isAdminOrManagerUser(state.user) ? `<button type="button" class="sm" id="btnRotateShifts" title="Swap Shift A and Shift B now">Rotate A↔B</button>` : ""}
+    </div>
     <div class="att-bar-single no-print" style="margin-bottom:10px">
       <div class="att-bar-l">
         ${modIconBadge("attendance", "emerald", 20)}
@@ -15474,6 +15579,55 @@ function initAndroidBackHandler(){
 }
 
 initAndroidBackHandler();
+
+document.addEventListener("click", (e) => {
+  const btn = e.target && e.target.closest ? e.target.closest("button") : null;
+  if(!btn || btn.dataset.previewConfirmed === "1") return;
+  const id = btn.id || "";
+  if(id === "btnSubmitLeave"){
+    const lt = (document.getElementById("lvType") || {}).value || "";
+    const fd = (document.getElementById("lvFrom") || {}).value || "";
+    const td = (document.getElementById("lvTo") || {}).value || fd;
+    const rs = (document.getElementById("lvReason") || {}).value || "";
+    if(!fd || !rs.trim()) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    openActionPreviewModal({
+      title: "Preview Leave Request",
+      subtitle: "Confirm before sending to Admin/Manager",
+      confirmLabel: "Send Leave Request",
+      rows: [["Leave Type", lt], ["From Date", fd], ["To Date", td]],
+      note: rs.trim(),
+      onConfirm: (close) => {
+        close();
+        btn.dataset.previewConfirmed = "1";
+        btn.click();
+        setTimeout(() => { delete btn.dataset.previewConfirmed; }, 600);
+      }
+    });
+  }
+}, true);
+
+
+document.addEventListener("click", (e) => {
+  const rotBtn = e.target && e.target.closest ? e.target.closest("#btnRotateShifts") : null;
+  if(!rotBtn) return;
+  if(!confirm("Rotate Shift A ↔ Shift B for all rotating staff now? (General Shift stays unchanged)")) return;
+  rotBtn.disabled = true;
+  fetch("/api/attendance/shifts/rotate", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({rotateNow: true})
+  })
+    .then(r => r.json().then(j => ({ok: r.ok, j})))
+    .then(({ok, j}) => {
+      rotBtn.disabled = false;
+      if(!ok){ notify("err", (j && j.error) || "Could not rotate shifts."); return; }
+      notify("ok", "Shifts rotated (A ↔ B)!");
+      fetchAttendance(false, state.attendanceDate);
+    })
+    .catch(() => { rotBtn.disabled = false; notify("err", "Server unreachable."); });
+});
+
 loadState();
 render();
 </script>

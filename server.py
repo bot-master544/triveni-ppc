@@ -74,11 +74,12 @@ _tg_notify_reqs = {}
 _app_update_lock = threading.Lock()
 _last_tg_auto_attempt = 0.0
 
-APP_VERSION = "2026.12.29-p11"
-APP_UPDATE_TITLE = "Security Hardening + Full Facial Verification Preserved"
+APP_VERSION = "2026.12.29-p13"
+APP_UPDATE_TITLE = "15-Day Shift Rotation (A/B/General) & Automatic Overtime"
 APP_UPDATE_NOTES = (
-    "• Preserved all plant modules, Zero-Image Facial Verification, Attendance Roster, Maintenance filter, and Leave Approval.\n"
-    "• Added login/OTP brute-force rate limiting, session invalidation on password reset, CSRF protection, Face-API–safe CSP headers, Telegram webhook secret verification, and server-side RBAC enforcement."
+    "• Added 3 plant shifts: Shift A (7:00 AM–5:30 PM), Shift B (2:00 PM–12:30 AM), and General (8:00 AM–5:30 PM).\n"
+    "• Added 15-day automatic Shift A ↔ B rotation (General stays fixed) with Admin/Manager manual rotate control.\n"
+    "• Punching out after shift end time now automatically calculates and saves Overtime minutes (including Shift B post-midnight punch-outs)."
 )
 
 NOTICE_CATEGORIES = ("Factory Circular", "Overtime Instruction", "Safety Alert", "Holiday Notice", "General")
@@ -704,11 +705,16 @@ def init_db():
             except sqlite3.OperationalError:
                 pass
         sa_cols = {r[1] for r in conn.execute("PRAGMA table_info(staff_attendance)").fetchall()}
-        if "face_verified" not in sa_cols:
-            try:
-                conn.execute("ALTER TABLE staff_attendance ADD COLUMN face_verified INTEGER NOT NULL DEFAULT 0")
-            except sqlite3.OperationalError:
-                pass
+        for col_name, col_def in (
+            ("face_verified", "INTEGER NOT NULL DEFAULT 0"),
+            ("shift_name", "TEXT NOT NULL DEFAULT ''"),
+            ("overtime_minutes", "INTEGER NOT NULL DEFAULT 0"),
+        ):
+            if col_name not in sa_cols:
+                try:
+                    conn.execute(f"ALTER TABLE staff_attendance ADD COLUMN {col_name} {col_def}")
+                except sqlite3.OperationalError:
+                    pass
         for tbl_name in ("otps", "reg_otps"):
             t_cols = {r[1] for r in conn.execute(f"PRAGMA table_info({tbl_name})").fetchall()}
             if "attempts" not in t_cols:
@@ -4452,6 +4458,63 @@ def haversine_meters(lat1, lng1, lat2, lng2):
     return earth_radius_m * c
 
 
+
+SHIFT_SCHEDULES = {
+    "A":       {"label": "Shift A",       "start": "07:00", "end": "17:30", "crosses_midnight": False, "display": "7:00 AM – 5:30 PM"},
+    "B":       {"label": "Shift B",       "start": "14:00", "end": "00:30", "crosses_midnight": True,  "display": "2:00 PM – 12:30 AM"},
+    "General": {"label": "General Shift", "start": "08:00", "end": "17:30", "crosses_midnight": False, "display": "8:00 AM – 5:30 PM"},
+}
+
+
+def _normalize_base_shift(raw_shift):
+    s = str(raw_shift or "").strip().upper()
+    if s in ("A", "SHIFT A"):
+        return "A"
+    if s in ("B", "SHIFT B"):
+        return "B"
+    return "General"
+
+
+def _get_effective_shift(base_shift, work_date_iso, cfg):
+    """Apply 15-day automatic rotation to Shift A <-> B; General shift never rotates."""
+    norm = _normalize_base_shift(base_shift)
+    if norm == "General":
+        return "General"
+    rot_days = max(1, int(cfg.get("shiftRotationDays", 15) or 15))
+    start_iso = str(cfg.get("shiftRotationStartDate", "2026-12-01") or "2026-12-01").strip()
+    offset = int(cfg.get("shiftRotationCycleOffset", 0) or 0)
+    try:
+        d0 = datetime.strptime(start_iso, "%Y-%m-%d").date()
+        d1 = datetime.strptime(work_date_iso, "%Y-%m-%d").date()
+        delta_days = (d1 - d0).days
+        cycles = (delta_days // rot_days) + offset
+    except Exception:
+        cycles = offset
+    if cycles % 2 != 0:
+        return "B" if norm == "A" else "A"
+    return norm
+
+
+def _compute_shift_end_dt(work_date_iso, shift_key):
+    sched = SHIFT_SCHEDULES.get(shift_key, SHIFT_SCHEDULES["General"])
+    eh, em = [int(x) for x in sched["end"].split(":")]
+    d = datetime.strptime(work_date_iso, "%Y-%m-%d").date()
+    if sched["crosses_midnight"]:
+        d = d + timedelta(days=1)
+    return datetime(d.year, d.month, d.day, eh, em, 0, tzinfo=IST)
+
+
+def _compute_overtime_minutes(work_date_iso, shift_key, punch_out_dt):
+    try:
+        end_dt = _compute_shift_end_dt(work_date_iso, shift_key)
+        diff_sec = (punch_out_dt - end_dt).total_seconds()
+        if diff_sec > 0:
+            return int(diff_sec // 60)
+    except Exception:
+        pass
+    return 0
+
+
 def _get_attendance_config():
     cfg = get_module_config("staff_attendance")
     try:
@@ -4478,6 +4541,11 @@ def _get_attendance_config():
         face_tol = 0.55
     face_tol = round(max(0.30, min(0.80, face_tol)), 2)
     coords_ok = not (abs(plant_lat) < 1e-6 and abs(plant_lng) < 1e-6)
+    rot_days = max(1, min(60, int(cfg.get("shiftRotationDays", 15) or 15)))
+    rot_start = str(cfg.get("shiftRotationStartDate", "2026-12-01") or "2026-12-01").strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", rot_start):
+        rot_start = "2026-12-01"
+    rot_offset = int(cfg.get("shiftRotationCycleOffset", 0) or 0)
     return {
         "plantLat": plant_lat,
         "plantLng": plant_lng,
@@ -4487,6 +4555,10 @@ def _get_attendance_config():
         "requireFacialVerification": req_face,
         "faceMatchTolerance": face_tol,
         "coordsConfigured": coords_ok,
+        "shiftRotationDays": rot_days,
+        "shiftRotationStartDate": rot_start,
+        "shiftRotationCycleOffset": rot_offset,
+        "shiftSchedules": SHIFT_SCHEDULES,
     }
 
 
@@ -4550,7 +4622,7 @@ def _get_my_attendance_history(user_id, limit=30):
                    check_in_ist, check_in_lat, check_in_lng, check_in_distance_m,
                    check_out_ist, check_out_lat, check_out_lng, check_out_distance_m,
                    is_override, override_remark, override_by, override_at_ist, updated_at_ist,
-                   face_verified
+                   face_verified, shift_name, overtime_minutes
             FROM staff_attendance
             WHERE user_id = ?
             ORDER BY work_date DESC, id DESC
@@ -4620,6 +4692,8 @@ def _row_to_attendance(r):
         "override_at_ist": r[19] or "",
         "updated_at_ist": r[20] or "",
         "face_verified": bool(r[21]) if len(r) > 21 else False,
+        "shift_name": (r[22] or "") if len(r) > 22 else "",
+        "overtime_minutes": int(r[23] or 0) if len(r) > 23 else 0,
         "auto_absent": False,
     }
 
@@ -4640,7 +4714,7 @@ def _evaluate_daily_attendance(data, work_date):
                    check_in_ist, check_in_lat, check_in_lng, check_in_distance_m,
                    check_out_ist, check_out_lat, check_out_lng, check_out_distance_m,
                    is_override, override_remark, override_by, override_at_ist, updated_at_ist,
-                   face_verified
+                   face_verified, shift_name, overtime_minutes
             FROM staff_attendance
             WHERE work_date = ?
             """,
@@ -4664,11 +4738,14 @@ def _evaluate_daily_attendance(data, work_date):
     for st_u in staff:
         dept_set.add(st_u["department"])
         rec = by_uid.get(st_u["user_id"])
+        eff_shift = _get_effective_shift(st_u.get("shift"), work_date, cfg)
+        sched = SHIFT_SCHEDULES.get(eff_shift, SHIFT_SCHEDULES["General"])
         if rec:
             rec["staff_name"] = st_u["staff_name"]
             rec["role"] = st_u["role"]
             rec["department"] = st_u["department"]
-            rec["shift"] = st_u["shift"]
+            rec["shift"] = rec.get("shift_name") or eff_shift
+            rec["shift_timing"] = SHIFT_SCHEDULES.get(rec["shift"], sched)["display"]
             rec["designation"] = st_u["designation"]
         else:
             if is_future:
@@ -4687,7 +4764,10 @@ def _evaluate_daily_attendance(data, work_date):
                 "staff_name": st_u["staff_name"],
                 "role": st_u["role"],
                 "department": st_u["department"],
-                "shift": st_u["shift"],
+                "shift": eff_shift,
+                "shift_name": eff_shift,
+                "shift_timing": sched["display"],
+                "overtime_minutes": 0,
                 "designation": st_u["designation"],
                 "work_date": work_date,
                 "status": eff_status,
@@ -5335,11 +5415,15 @@ def api_attendance_punch():
     dept_val = _staff_department_label(actor)
     dist_rounded = round(dist_m, 1) if dist_m is not None else None
 
+    eff_shift_today = _get_effective_shift(actor.get("shift"), today_iso, cfg)
+    target_work_date = today_iso
+    overtime_mins = 0
+
     with get_conn() as conn:
         conn.execute("BEGIN IMMEDIATE")
         existing = conn.execute(
             """
-            SELECT id, status, check_in_ist, check_out_ist, is_override, face_verified
+            SELECT id, status, check_in_ist, check_out_ist, is_override, face_verified, shift_name, work_date
             FROM staff_attendance
             WHERE user_id = ? AND work_date = ?
             """,
@@ -5350,17 +5434,20 @@ def api_attendance_punch():
             if existing and existing[2]:
                 conn.rollback()
                 return jsonify({"error": f"Already checked in today at {existing[2]}."}), 400
-            punch_status = "Late" if now_hhmm > cfg["cutoffTimeIst"] else "Present"
+            sched = SHIFT_SCHEDULES.get(eff_shift_today, SHIFT_SCHEDULES["General"])
+            sh_h, sh_m = [int(x) for x in sched["start"].split(":")]
+            grace_dt = datetime(now_dt.year, now_dt.month, now_dt.day, sh_h, sh_m, 0, tzinfo=IST) + timedelta(minutes=15)
+            punch_status = "Late" if now_dt > grace_dt else "Present"
             if existing:
                 conn.execute(
                     """
                     UPDATE staff_attendance
                     SET staff_name = ?, role = ?, department = ?, status = ?,
                         check_in_ist = ?, check_in_lat = ?, check_in_lng = ?, check_in_distance_m = ?,
-                        face_verified = ?, updated_at_ist = ?
+                        face_verified = ?, shift_name = ?, updated_at_ist = ?
                     WHERE id = ?
                     """,
-                    (name_val, role_val, dept_val, punch_status, ts_ist, lat, lng, dist_rounded, face_verified_flag, ts_ist, existing[0]),
+                    (name_val, role_val, dept_val, punch_status, ts_ist, lat, lng, dist_rounded, face_verified_flag, eff_shift_today, ts_ist, existing[0]),
                 )
             else:
                 conn.execute(
@@ -5368,13 +5455,26 @@ def api_attendance_punch():
                     INSERT INTO staff_attendance (
                         user_id, login_id, staff_name, role, department, work_date, status,
                         check_in_ist, check_in_lat, check_in_lng, check_in_distance_m,
-                        face_verified, updated_at_ist
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        face_verified, shift_name, overtime_minutes, updated_at_ist
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
                     """,
                     (uid_val, lid_val, name_val, role_val, dept_val, today_iso, punch_status,
-                     ts_ist, lat, lng, dist_rounded, face_verified_flag, ts_ist),
+                     ts_ist, lat, lng, dist_rounded, face_verified_flag, eff_shift_today, ts_ist),
                 )
         else:
+            if not existing or not existing[2]:
+                yest_iso = (now_dt.date() - timedelta(days=1)).strftime("%Y-%m-%d")
+                yest_row = conn.execute(
+                    """
+                    SELECT id, status, check_in_ist, check_out_ist, is_override, face_verified, shift_name, work_date
+                    FROM staff_attendance
+                    WHERE user_id = ? AND work_date = ? AND check_in_ist != '' AND check_out_ist = ''
+                    """,
+                    (uid_val, yest_iso),
+                ).fetchone()
+                if yest_row:
+                    existing = yest_row
+                    target_work_date = yest_iso
             if not existing or not existing[2]:
                 conn.rollback()
                 return jsonify({"error": "Please Check In first before Checking Out."}), 400
@@ -5382,14 +5482,16 @@ def api_attendance_punch():
                 conn.rollback()
                 return jsonify({"error": f"Already checked out today at {existing[3]}."}), 400
             final_fv = 1 if (face_verified_flag == 1 or bool(existing[5])) else 0
+            rec_shift = (existing[6] or "").strip() or _get_effective_shift(actor.get("shift"), target_work_date, cfg)
+            overtime_mins = _compute_overtime_minutes(target_work_date, rec_shift, now_dt)
             conn.execute(
                 """
                 UPDATE staff_attendance
                 SET check_out_ist = ?, check_out_lat = ?, check_out_lng = ?, check_out_distance_m = ?,
-                    face_verified = ?, updated_at_ist = ?
+                    face_verified = ?, shift_name = ?, overtime_minutes = ?, updated_at_ist = ?
                 WHERE id = ?
                 """,
-                (ts_ist, lat, lng, dist_rounded, final_fv, ts_ist, existing[0]),
+                (ts_ist, lat, lng, dist_rounded, final_fv, rec_shift, overtime_mins, ts_ist, existing[0]),
             )
 
         updated_row = conn.execute(
@@ -5398,11 +5500,11 @@ def api_attendance_punch():
                    check_in_ist, check_in_lat, check_in_lng, check_in_distance_m,
                    check_out_ist, check_out_lat, check_out_lng, check_out_distance_m,
                    is_override, override_remark, override_by, override_at_ist, updated_at_ist,
-                   face_verified
+                   face_verified, shift_name, overtime_minutes
             FROM staff_attendance
             WHERE user_id = ? AND work_date = ?
             """,
-            (uid_val, today_iso),
+            (uid_val, target_work_date),
         ).fetchone()
         conn.commit()
 
@@ -5427,11 +5529,59 @@ def api_attendance_punch():
         "ok": True,
         "action": action,
         "record": rec,
+        "shiftName": rec.get("shift_name") or eff_shift_today,
+        "overtimeMinutes": int(rec.get("overtime_minutes") or overtime_mins),
         "faceVerified": bool(face_verified_flag),
         "distanceMeters": int(round(dist_m)) if dist_m is not None else None,
         "onDutyToday": on_duty,
         "totalStaff": total_st,
     })
+
+
+
+@app.route("/api/attendance/shifts/rotate", methods=["POST"])
+@require_module("staff_attendance")
+def api_attendance_rotate_shifts():
+    """Admin/Manager control to manually rotate Shift A <-> Shift B or update 15-day rotation schedule."""
+    data, _, _ = get_or_init_state()
+    actor = _get_current_user(data)
+    if not actor or not _is_admin_or_manager_role(data, actor):
+        return jsonify({"error": "Only Admin or Manager can rotate plant shifts."}), 403
+
+    body = request.get_json(silent=True) or {}
+    raw_cfg = get_module_config("staff_attendance")
+    if body.get("rotateNow"):
+        raw_cfg["shiftRotationCycleOffset"] = int(raw_cfg.get("shiftRotationCycleOffset", 0) or 0) + 1
+    if body.get("shiftRotationStartDate") and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(body.get("shiftRotationStartDate")).strip()):
+        raw_cfg["shiftRotationStartDate"] = str(body.get("shiftRotationStartDate")).strip()
+    if body.get("shiftRotationDays") is not None:
+        try:
+            raw_cfg["shiftRotationDays"] = max(1, min(60, int(body.get("shiftRotationDays"))))
+        except Exception:
+            pass
+
+    now_dt = now_ist()
+    ts_ist = now_dt.strftime("%d/%m/%Y, %I:%M:%S %p IST")
+    actor_name = str(actor.get("name") or actor.get("loginId") or "Admin").strip()
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE module_settings SET config_json = ?, updated_by = ?, updated_at_ist = ? WHERE module_key = 'staff_attendance'",
+            (json.dumps(raw_cfg, separators=(",", ":")), actor_name, ts_ist),
+        )
+        conn.commit()
+
+    data.setdefault("audit", []).insert(0, {
+        "id": f"shrot_{int(time.time()*1000)}",
+        "at": now_dt.strftime("%d/%m/%Y, %I:%M:%S %p"),
+        "by": f"{actor_name} ({actor.get('role', '')})",
+        "action": "Shift Rotation Updated",
+        "shop": "Attendance",
+        "ref": f"{raw_cfg.get('shiftRotationDays', 15)}-Day Cycle",
+        "detail": "Swapped Shift A <-> B" if body.get("rotateNow") else f"Start: {raw_cfg.get('shiftRotationStartDate', '')}",
+    })
+    data["audit"] = data["audit"][:350]
+    save_doc("ppc/state", data)
+    return jsonify({"ok": True, "config": _get_attendance_config()})
 
 
 @app.route("/api/attendance/override", methods=["POST"])
@@ -5530,7 +5680,7 @@ def api_attendance_override():
                    check_in_ist, check_in_lat, check_in_lng, check_in_distance_m,
                    check_out_ist, check_out_lat, check_out_lng, check_out_distance_m,
                    is_override, override_remark, override_by, override_at_ist, updated_at_ist,
-                   face_verified
+                   face_verified, shift_name, overtime_minutes
             FROM staff_attendance
             WHERE user_id = ? AND work_date = ?
             """,
@@ -5591,7 +5741,7 @@ def api_attendance_export_csv():
     with get_conn() as conn:
         rows = conn.execute(
             """
-            SELECT user_id, work_date, status, is_override, check_in_ist, check_out_ist, override_remark
+            SELECT user_id, work_date, status, is_override, check_in_ist, check_out_ist, override_remark, overtime_minutes
             FROM staff_attendance
             WHERE work_date >= ? AND work_date <= ?
             """,
@@ -5606,6 +5756,7 @@ def api_attendance_export_csv():
             "check_in_ist": r[4] or "",
             "check_out_ist": r[5] or "",
             "override_remark": r[6] or "",
+            "overtime_minutes": int(r[7] or 0),
         }
 
     buf = io.StringIO()
@@ -5622,16 +5773,17 @@ def api_attendance_export_csv():
     writer.writerow(
         ["Staff Name", "User ID", "Role", "Department"]
         + day_cols
-        + ["Present", "Late", "Half-Day", "On Leave", "Absent", "Overrides"]
+        + ["Present", "Late", "Half-Day", "On Leave", "Absent", "Overrides", "Total OT (hrs)"]
     )
 
     for st_u in staff:
-        cnt_p = cnt_l = cnt_hd = cnt_ol = cnt_ab = cnt_ov = 0
+        cnt_p = cnt_l = cnt_hd = cnt_ol = cnt_ab = cnt_ov = cnt_ot = 0
         cells = []
         for iso, is_sun in date_list:
             rec = rec_map.get((st_u["user_id"], iso))
             if rec:
                 sv = rec["status"]
+                cnt_ot += int(rec.get("overtime_minutes") or 0)
                 if rec["is_override"]:
                     cnt_ov += 1
                 if sv == "Present":
@@ -5658,7 +5810,7 @@ def api_attendance_export_csv():
         writer.writerow(
             [_csv_safe(st_u["staff_name"]), _csv_safe(st_u["login_id"]), _csv_safe(st_u["role"]), _csv_safe(st_u["department"])]
             + [_csv_safe(c) for c in cells]
-            + [cnt_p, cnt_l, cnt_hd, cnt_ol, cnt_ab, cnt_ov]
+            + [cnt_p, cnt_l, cnt_hd, cnt_ol, cnt_ab, cnt_ov, round(cnt_ot / 60.0, 2)]
         )
 
     csv_text = "\ufeff" + buf.getvalue()
